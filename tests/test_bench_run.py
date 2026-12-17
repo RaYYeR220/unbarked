@@ -58,3 +58,27 @@ def test_render_table_and_replace_block():
     readme = "intro\n<!-- results:start -->\nold\n<!-- results:end -->\nend\n"
     out = replace_block(readme, table)
     assert "old" not in out and "21/30" in out and out.startswith("intro") and out.endswith("end\n")
+
+
+async def test_case_claimed_by_another_process_is_skipped(tmp_git_repo, head_sha, tmp_path):
+    from bench.run import Busy
+
+    case = make_case(tmp_git_repo, head_sha)
+    lock = tmp_path / "runs" / "full-fork" / case.id / "vuln.lock"
+    lock.parent.mkdir(parents=True)
+    lock.write_text("12345")
+    sav = FakeSavant(default_handler())
+    import pytest
+
+    with pytest.raises(Busy):
+        await run_case("full-fork", case, "vuln", savant=sav, snap=None, results=tmp_path / "results",
+                       runs=tmp_path / "runs", cache=tmp_path / "cache", allow_file=True)
+    assert sav.requests == []
+    assert lock.exists()  # someone else's claim is left alone
+
+
+async def test_claim_released_after_run(tmp_git_repo, head_sha, tmp_path):
+    case = make_case(tmp_git_repo, head_sha)
+    await run_case("full-fork", case, "vuln", savant=FakeSavant(default_handler()), snap=None,
+                   results=tmp_path / "results", runs=tmp_path / "runs", cache=tmp_path / "cache", allow_file=True)
+    assert not (tmp_path / "runs" / "full-fork" / case.id / "vuln.lock").exists()

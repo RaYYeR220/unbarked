@@ -20,6 +20,26 @@ LE100 = {"payload-puck-ghsa-65w6-pf7x-5g85", "git-proxy-ghsa-39p2-8hq9-fwj6", "a
          "rallly-ghsa-4j32-25f9-qgfm", "khoj-ghsa-6whj-7qmg-86qj"}
 
 
+class Busy(RuntimeError):
+    """Another process has claimed this case/commit."""
+
+
+def _claim(lock: Path, stale_s: float = 4 * 3600) -> None:
+    import os
+    import time
+
+    lock.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        fd = os.open(lock, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
+    except FileExistsError:
+        if time.time() - lock.stat().st_mtime < stale_s:
+            raise Busy(str(lock)) from None
+        lock.unlink(missing_ok=True)
+        fd = os.open(lock, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
+    os.write(fd, str(os.getpid()).encode())
+    os.close(fd)
+
+
 def result_path(results: Path, arm: str, case_id: str, kind: str, rep: int | None = None) -> Path:
     return Path(results) / arm / case_id / (f"{kind}-r{rep}.json" if rep else f"{kind}.json")
 
@@ -50,6 +70,17 @@ async def run_case(arm: str, case: Case, kind: str, *, savant, snap, results: Pa
     done = load_result(path)
     if done is not None and (done.status == "ok" or done.error == "out_of_window"):
         return done
+    lock = Path(runs) / arm / case.id / (kind + (f"-r{rep}" if rep else "") + ".lock")
+    _claim(lock)
+    try:
+        return await _run_claimed(arm, case, kind, path, savant=savant, snap=snap, results=results, runs=runs,
+                                  cache=cache, rep=rep, allow_file=allow_file, pack_budget=pack_budget, on_event=on_event)
+    finally:
+        lock.unlink(missing_ok=True)
+
+
+async def _run_claimed(arm: str, case: Case, kind: str, path: Path, *, savant, snap, results: Path, runs: Path,
+                       cache: Path, rep: int | None, allow_file: bool, pack_budget: int, on_event) -> RunResult:
     sha = case.vulnerable_commit if kind == "vuln" else case.fixed_commit
     repo_dir = fetch_commit(case.repo, sha, Path(cache), allow_file=allow_file)
     pack = pack_repo(repo_dir, repo=case.repo, commit=sha, budget=pack_budget)

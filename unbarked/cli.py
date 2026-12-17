@@ -151,6 +151,7 @@ def bench_run(arms: str = typer.Option("full-fork", help="Comma-separated arms, 
               concurrency: int = typer.Option(8, help="Max concurrent Savant requests in this process"),
               model: str = typer.Option("subq-savant-1.4", help="Savant model id (the -latest alias uses a separate limit pool)"),
               shard: str = typer.Option("", help="i/n: run only every n-th selected case starting at i (parallel processes)"),
+              reverse: bool = typer.Option(False, help="Walk the selected cases from the end (helper processes)"),
               results: Path = typer.Option(Path("results")), runs: Path = typer.Option(Path("runs")),
               cache: Path = typer.Option(CACHE)) -> None:
     """Run arms over cases; complete results are skipped, partial ones resume."""
@@ -166,6 +167,8 @@ def bench_run(arms: str = typer.Option("full-fork", help="Comma-separated arms, 
     if shard:
         i, n = (int(x) for x in shard.split("/"))
         selected = selected[i::n]
+    if reverse:
+        selected = selected[::-1]
     key = load_key()
     budget = Budget(budget_usd)
     savant, snap = Savant(key, budget, model=model), Snap(key, budget)
@@ -184,6 +187,9 @@ def bench_run(arms: str = typer.Option("full-fork", help="Comma-separated arms, 
                             console.print(f"  -> {r.status} {r.error or ''} findings={sum(not f.refuted for f in r.findings)}"
                                           f" ${r.cost_usd:.3f} {r.wall_s:.0f}s  (spent ${budget.spent:.2f})")
                         except Exception as e:  # keep going; the run is resumable
+                            if type(e).__name__ == "Busy":
+                                console.print("  -> busy (claimed by another process), skipped")
+                                continue
                             console.print(f"  [red]error[/] {type(e).__name__}: {e}")
                             if type(e).__name__ == "BudgetExceeded":
                                 return
