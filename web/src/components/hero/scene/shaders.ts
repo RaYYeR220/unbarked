@@ -50,7 +50,8 @@ void main() {
   float rd = uRead < 0.0 ? 0.0 : exp(-pow((aOrder - uRead) * 22.0, 2.0));
 
   float dx = p.x - uScan;
-  float plane = uScanAmp * exp(-dx * dx / 0.0012);
+  // outline points (aFile < 0) belong to no file: the scan only lights code
+  float plane = uScanAmp * exp(-dx * dx / 0.0012) * step(-0.5, aFile);
   float site = step(0.99, aGuard);
   float passed = dx < 0.0 ? exp(dx * 4.0) : 0.0;
   float glint = uGuardAmp * aGuard * passed;
