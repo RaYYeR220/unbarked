@@ -1,0 +1,99 @@
+import os
+
+import pytest
+
+from unbarked.pack import pack_repo
+from unbarked.source import fetch_commit
+
+APP = {
+    "server/api/files.py": "def get_file(id):\n    return db.get(id)\n",
+    "server/auth.py": "def require_user():\n    pass\n",
+    "web/app/api/items/route.ts": "export async function GET() { return Response.json([]) }\n",
+    "web/components/Button.tsx": "export const Button = () => <button/>\n",
+}
+
+
+def paths(pack):
+    return [f.path for f in pack.files]
+
+
+def test_tier1_keeps_frontend_code(tmp_git_repo, head_sha):
+    repo = tmp_git_repo(APP)
+    pack = pack_repo(repo, repo="t/app", commit=head_sha(repo))
+    assert pack.tier == 1
+    assert "web/app/api/items/route.ts" in paths(pack)
+    assert "web/components/Button.tsx" in paths(pack)
+    assert pack.over_budget is False
+
+
+def test_drops_noise(tmp_git_repo, head_sha):
+    noise = {
+        "tests/test_a.py": "def test_x(): pass\n",
+        "src/x.test.ts": "it('x', () => {})\n",
+        "app/migrations/0001_init.py": "ops = []\n",
+        "app/locale/de.po": "msgid ''\n",
+        "node_modules/a/index.js": "module.exports = 1\n",
+        "public/vendor.min.js": "var a=1;\n",
+        "package-lock.json": "{}\n",
+        "app/big.py": "x = 1\n" * 400_000,  # > 2 MB
+        "app/blob.py": b"\x00\x01binary",
+        "docs/guide.py": "print('doc')\n",
+    }
+    repo = tmp_git_repo({**APP, **noise})
+    pack = pack_repo(repo, repo="t/app", commit=head_sha(repo))
+    kept = set(paths(pack))
+    for p in noise:
+        assert p not in kept, p
+    assert pack.dropped["test"] >= 2
+    assert pack.dropped["migration"] == 1
+    assert pack.dropped["vendored"] >= 3
+    assert pack.dropped["too_large"] == 1
+    assert pack.dropped["binary"] == 1
+
+
+def test_tier2_when_over_budget(tmp_git_repo, head_sha):
+    repo = tmp_git_repo(APP)
+    full = pack_repo(repo, repo="t/app", commit=head_sha(repo))
+    ui_tokens = next(f.tokens for f in full.files if f.path.endswith("Button.tsx"))
+    pack = pack_repo(repo, repo="t/app", commit=head_sha(repo), budget=full.total_tokens - ui_tokens + 1)
+    assert pack.tier == 2
+    assert "web/components/Button.tsx" not in paths(pack)
+    assert "web/app/api/items/route.ts" in paths(pack)
+    assert pack.over_budget is False
+
+
+def test_over_budget_flag(tmp_git_repo, head_sha):
+    repo = tmp_git_repo(APP)
+    pack = pack_repo(repo, repo="t/app", commit=head_sha(repo), budget=5)
+    assert pack.over_budget is True
+
+
+def test_pack_format_and_order(tmp_git_repo, head_sha):
+    repo = tmp_git_repo({"b.py": "x = 1\n", "a.py": "def f():\n    return 1\n"})
+    pack = pack_repo(repo, repo="t/app", commit=head_sha(repo))
+    assert pack.text.startswith("<<<FILE path=a.py lines=2>>>\ndef f():\n    return 1\n<<<END FILE>>>\n")
+    assert paths(pack) == ["a.py", "b.py"]
+    assert pack.total_tokens == sum(f.tokens for f in pack.files)
+
+
+def test_symlink_not_followed(tmp_git_repo, head_sha, tmp_path):
+    secret = tmp_path / "secret.py"
+    secret.write_text("TOKEN = 'leak'\n")
+    repo = tmp_git_repo({"app/main.py": "x = 1\n"})
+    try:
+        os.symlink(secret, repo / "app" / "link.py")
+    except (OSError, NotImplementedError):
+        pytest.skip("symlinks not permitted on this machine")
+    pack = pack_repo(repo, repo="t/app", commit=head_sha(repo))
+    assert "leak" not in pack.text
+
+
+def test_fetch_commit_from_local_repo(tmp_git_repo, head_sha, tmp_path):
+    origin = tmp_git_repo({"app/main.py": "x = 1\n"}, name="origin")
+    sha = head_sha(origin)
+    import subprocess
+
+    subprocess.run(["git", "config", "uploadpack.allowAnySHA1InWant", "true"], cwd=origin, check=True)
+    out = fetch_commit(origin.as_uri(), sha, tmp_path / "cache", allow_file=True)
+    assert (out / "app" / "main.py").read_text() == "x = 1\n"
+    assert head_sha(out) == sha
