@@ -148,6 +148,8 @@ def bench_run(arms: str = typer.Option("full-fork", help="Comma-separated arms, 
               repeat: int = typer.Option(0, help="Extra repetitions (r1..rN) for pass@k"),
               budget_usd: float = typer.Option(40.0, help="Hard cap on list-price spend for this invocation"),
               tpm: int = typer.Option(4_500_000, help="Client-side input tokens per minute"),
+              concurrency: int = typer.Option(8, help="Max concurrent Savant requests in this process"),
+              shard: str = typer.Option("", help="i/n: run only every n-th selected case starting at i (parallel processes)"),
               results: Path = typer.Option(Path("results")), runs: Path = typer.Option(Path("runs")),
               cache: Path = typer.Option(CACHE)) -> None:
     """Run arms over cases; complete results are skipped, partial ones resume."""
@@ -160,10 +162,14 @@ def bench_run(arms: str = typer.Option("full-fork", help="Comma-separated arms, 
     all_cases = load_cases()
     pick = {"all": None, "dev": DEV_CASES, "le100": LE100}.get(cases, set(cases.split(",")))
     selected = [c for c in all_cases if pick is None or c.id in pick]
+    if shard:
+        i, n = (int(x) for x in shard.split("/"))
+        selected = selected[i::n]
     key = load_key()
     budget = Budget(budget_usd)
     savant, snap = Savant(key, budget), Snap(key, budget)
     savant.limiter = TokenRateLimiter(tpm)
+    savant.max_concurrency = concurrency
 
     async def go() -> None:
         for arm in arms.split(","):
