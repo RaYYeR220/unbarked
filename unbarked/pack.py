@@ -23,7 +23,7 @@ MAX_FILE_BYTES = 2 * 1024 * 1024
 MAX_CONFIG_BYTES = 200 * 1024
 
 CODE_EXT = {".py", ".js", ".ts", ".mjs", ".cjs", ".tsx", ".jsx", ".go", ".rb", ".php", ".java",
-            ".kt", ".rs", ".cs", ".astro", ".vue", ".svelte", ".prisma", ".graphql", ".gql"}
+            ".kt", ".rs", ".cs", ".prisma", ".graphql", ".gql"}
 JSLIKE_EXT = {".js", ".ts", ".mjs", ".cjs", ".tsx", ".jsx", ".astro", ".vue", ".svelte"}
 CONFIG_EXT = {".yaml", ".yml", ".toml", ".json"}
 CONFIG_HINTS = ("route", "auth", "permission", "polic", "settings", "config")

@@ -121,3 +121,11 @@ def test_token_counts_stable_across_nonces(tmp_git_repo, head_sha):
     repo = tmp_git_repo(APP)
     totals = {pack_repo(repo, repo="t/app", commit=head_sha(repo)).total_tokens for _ in range(5)}
     assert len(totals) == 1
+
+
+def test_component_templates_dropped(tmp_git_repo, head_sha):
+    repo = tmp_git_repo({**APP, "web/src/routes/+page.svelte": "<script>let a</script>\n", "web/App.vue": "<template/>\n",
+                         "site/pages/index.astro": "---\nconst a = 1\n---\n", "web/src/routes/+page.server.ts": "export const load = () => {}\n"})
+    kept = set(paths(pack_repo(repo, repo="t/app", commit=head_sha(repo))))
+    assert "web/src/routes/+page.server.ts" in kept
+    assert not kept & {"web/src/routes/+page.svelte", "web/App.vue", "site/pages/index.astro"}
