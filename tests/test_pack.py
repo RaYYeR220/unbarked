@@ -144,3 +144,27 @@ def test_each_commit_gets_its_own_checkout(tmp_git_repo, head_sha, tmp_path):
     b = fetch_commit(origin.as_uri(), second, tmp_path / "c", allow_file=True)
     assert a != b
     assert (a / "app" / "main.py").read_text() == "x = 1\n" and (b / "app" / "main.py").read_text() == "x = 2\n"
+
+
+def test_existing_checkout_is_reused_without_network(tmp_git_repo, head_sha, tmp_path):
+
+    import subprocess
+
+    origin = tmp_git_repo({"app/main.py": "x = 1\n"}, name="origin3")
+    sha = head_sha(origin)
+    subprocess.run(["git", "config", "uploadpack.allowAnySHA1InWant", "true"], cwd=origin, check=True)
+    a = fetch_commit(origin.as_uri(), sha, tmp_path / "c", allow_file=True)
+    origin.rename(origin.with_name("origin3-moved"))  # a second fetch would now fail
+    assert fetch_commit(origin.as_uri(), sha, tmp_path / "c", allow_file=True) == a
+
+
+def test_concurrent_fetches_of_one_commit_both_succeed(tmp_git_repo, head_sha, tmp_path):
+    import subprocess
+    from concurrent.futures import ThreadPoolExecutor
+
+    origin = tmp_git_repo({"app/main.py": "x = 1\n"}, name="origin4")
+    sha = head_sha(origin)
+    subprocess.run(["git", "config", "uploadpack.allowAnySHA1InWant", "true"], cwd=origin, check=True)
+    with ThreadPoolExecutor(4) as ex:
+        outs = list(ex.map(lambda _: fetch_commit(origin.as_uri(), sha, tmp_path / "c", allow_file=True), range(4)))
+    assert len(set(outs)) == 1 and (outs[0] / "app" / "main.py").exists()

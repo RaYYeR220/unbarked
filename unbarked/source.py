@@ -32,6 +32,36 @@ def _hardening(allow_file: bool, hooks_dir: Path) -> list[str]:
     return flags
 
 
+class _dir_lock:
+    """Cross-process lock via an exclusively created lock file (stale after 30 minutes)."""
+
+    def __init__(self, path: Path, stale_s: float = 1800, poll_s: float = 0.5):
+        self.path, self.stale_s, self.poll_s = Path(path), stale_s, poll_s
+
+    def __enter__(self):
+        import time
+
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        while True:
+            try:
+                fd = os.open(self.path, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
+                os.write(fd, str(os.getpid()).encode())
+                os.close(fd)
+                return self
+            except FileExistsError:
+                try:
+                    if time.time() - self.path.stat().st_mtime > self.stale_s:
+                        self.path.unlink(missing_ok=True)
+                        continue
+                except FileNotFoundError:
+                    continue
+                time.sleep(self.poll_s)
+
+    def __exit__(self, *exc):
+        self.path.unlink(missing_ok=True)
+        return False
+
+
 def repo_dirname(repo_url: str) -> str:
     tail = repo_url.rstrip("/").removesuffix(".git").split("/")[-2:]
     return _SAFE_DIR.sub("_", "__".join(tail)) or "repo"
@@ -58,13 +88,20 @@ def fetch_commit(repo_url: str, commit: str, cache_dir: Path, *, allow_file: boo
             raise RuntimeError(f"git {' '.join(args[:2])} failed: {r.stderr.strip()[:500]}")
         return r.stdout.strip()
 
-    if not (dest / ".git").exists():
-        dest.mkdir(parents=True, exist_ok=True)
-        git("init", "-q")
-        git("remote", "add", "origin", repo_url)
-    git("fetch", "-q", "--depth", "1", "--filter=blob:none", "origin", commit)
-    git("checkout", "-q", "-f", "FETCH_HEAD")
-    git("clean", "-q", "-fdx")
+    done_marker = dest / ".git" / "unbarked-ready"
+    if done_marker.exists() and done_marker.read_text().strip() == commit:
+        return dest
+    with _dir_lock(cache_dir / f".{dest.name}.lock"):
+        if done_marker.exists() and done_marker.read_text().strip() == commit:
+            return dest
+        if not (dest / ".git").exists():
+            dest.mkdir(parents=True, exist_ok=True)
+            git("init", "-q")
+            git("remote", "add", "origin", repo_url)
+        git("fetch", "-q", "--depth", "1", "--filter=blob:none", "origin", commit)
+        git("checkout", "-q", "-f", "FETCH_HEAD")
+        git("clean", "-q", "-fdx")
+        done_marker.write_text(commit)
     return dest
 
 
