@@ -151,3 +151,17 @@ def json_schema(model: type[BaseModel]) -> dict:
     schema = copy.deepcopy(model.model_json_schema())
     _strictify(schema, schema.get("$defs", {}))
     return schema
+
+
+class SingleFinding(BaseModel):
+    route: str
+    file: str
+    title: str
+    cwe: str
+    claim: str
+    request_shape: str
+    evidence: list[Evidence]
+
+
+class SingleOut(BaseModel):
+    findings: list[SingleFinding]
