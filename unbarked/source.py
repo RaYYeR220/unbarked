@@ -38,9 +38,9 @@ def repo_dirname(repo_url: str) -> str:
 
 
 def fetch_commit(repo_url: str, commit: str, cache_dir: Path, *, allow_file: bool = False) -> Path:
-    """Shallow-fetch `commit` of `repo_url` into `cache_dir/<owner>__<repo>` and check it out.
+    """Shallow-fetch `commit` of `repo_url` into `cache_dir/<owner>__<repo>@<sha12>` and check it out.
 
-    Reuses the directory across commits of the same repo. Never runs hooks,
+    One directory per commit, so parallel runs never share a checkout. Never runs hooks,
     never fetches submodules or LFS objects, checks symlinks out as plain files.
     """
     if not re.fullmatch(r"[0-9a-f]{7,40}", commit):
@@ -48,7 +48,7 @@ def fetch_commit(repo_url: str, commit: str, cache_dir: Path, *, allow_file: boo
     cache_dir = Path(cache_dir)
     hooks_dir = cache_dir / ".no-hooks"
     hooks_dir.mkdir(parents=True, exist_ok=True)
-    dest = cache_dir / repo_dirname(repo_url)
+    dest = cache_dir / f"{repo_dirname(repo_url)}@{commit[:12]}"  # one checkout per commit: safe across processes
     flags = _hardening(allow_file, hooks_dir)
     env = _git_env()
 

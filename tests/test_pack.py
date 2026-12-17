@@ -129,3 +129,18 @@ def test_component_templates_dropped(tmp_git_repo, head_sha):
     kept = set(paths(pack_repo(repo, repo="t/app", commit=head_sha(repo))))
     assert "web/src/routes/+page.server.ts" in kept
     assert not kept & {"web/src/routes/+page.svelte", "web/App.vue", "site/pages/index.astro"}
+
+
+def test_each_commit_gets_its_own_checkout(tmp_git_repo, head_sha, tmp_path):
+    import subprocess
+
+    origin = tmp_git_repo({"app/main.py": "x = 1\n"}, name="origin2")
+    first = head_sha(origin)
+    (origin / "app" / "main.py").write_text("x = 2\n")
+    subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qam", "two"], cwd=origin, check=True)
+    second = head_sha(origin)
+    subprocess.run(["git", "config", "uploadpack.allowAnySHA1InWant", "true"], cwd=origin, check=True)
+    a = fetch_commit(origin.as_uri(), first, tmp_path / "c", allow_file=True)
+    b = fetch_commit(origin.as_uri(), second, tmp_path / "c", allow_file=True)
+    assert a != b
+    assert (a / "app" / "main.py").read_text() == "x = 1\n" and (b / "app" / "main.py").read_text() == "x = 2\n"
