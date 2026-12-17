@@ -50,7 +50,7 @@ class _Run:
     def _load(self, prev: RunResult) -> None:
         self.calls = list(prev.calls)
         self.auth_model = prev.auth_model
-        self.scout_rid = next((c.response_id for c in prev.calls if c.label == "scout" and c.ok), None)
+        self.scout_rid = next((c.response_id for c in reversed(prev.calls) if c.label in ("scout", "scout-retry") and c.ok), None)
         self.routes = list(prev.routes)
         self.unmatched = list(prev.pack.get("unmatched_files", []))
         self.unmatched_done = bool(prev.pack.get("unmatched_done", False))
@@ -293,6 +293,14 @@ async def audit(pack: Pack, *, savant, snap=None, context: Context = "full", reu
                                          max_output_tokens=64_000, est_input_tokens=pack.total_tokens)
                 run.calls.append(r.log)
                 run.auth_model, run.scout_rid = lenient(AuthModel, r.parsed), r.response_id
+                if not run.auth_model.route_patterns and not run.auth_model.route_files:
+                    # An all-reasoning, near-empty answer happens occasionally; one fresh attempt.
+                    r = await savant.respond(prompts.scout_prompt(pack.text, pack.nonce), label="scout-retry",
+                                             schema=json_schema(AuthModel), schema_name="auth_model",
+                                             cache_key=run.run_id, max_output_tokens=64_000,
+                                             est_input_tokens=pack.total_tokens)
+                    run.calls.append(r.log)
+                    run.auth_model, run.scout_rid = lenient(AuthModel, r.parsed), r.response_id
                 run.save()
         else:
             if reuse is None or reuse.auth_model is None:

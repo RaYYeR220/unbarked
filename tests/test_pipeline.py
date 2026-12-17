@@ -113,12 +113,12 @@ async def test_foreign_ids_ignored():
 
 async def test_zero_routes_reports_no_routes_not_clean():
     def h(label, text, prev):
-        return {**SCOUT, "route_patterns": [], "route_files": []} if label == "scout" else AssertionError(label)
+        return {**SCOUT, "route_patterns": [], "route_files": []} if label.startswith("scout") else AssertionError(label)
 
     sav = FakeSavant(h)
     run = await audit(make_pack(), savant=sav, snap=None)
     assert run.status == "partial" and run.error == "no_routes_found"
-    assert [r["label"] for r in sav.requests] == ["scout"]
+    assert [r["label"] for r in sav.requests] == ["scout", "scout-retry"]
 
 
 async def test_resume_skips_scout(tmp_path):
@@ -162,3 +162,19 @@ async def test_refutation_without_verifiable_quote_is_ignored():
     sav = FakeSavant(default_handler(flag=("R0003",), refute_drop=("F001",), refute_quote="check_permission(user)"))
     run = await audit(make_pack(), savant=sav, snap=None)
     assert not run.findings[0].refuted and "ignored" in run.findings[0].refute_note
+
+
+async def test_empty_scout_is_retried_once():
+    calls = {"scout": 0}
+
+    def h(label, text, prev):
+        if label.startswith("scout"):
+            calls["scout"] += 1
+            return {} if calls["scout"] == 1 else SCOUT
+        return default_handler()(label, text, prev)
+
+    sav = FakeSavant(h)
+    run = await audit(make_pack(), savant=sav, snap=None)
+    assert calls["scout"] == 2 and run.ledger.total == 3 and run.status == "ok"
+    forks = [r for r in sav.requests if r["label"].startswith("fork")]
+    assert forks and all(r["prev"] == "resp_scout-retry" for r in forks)
