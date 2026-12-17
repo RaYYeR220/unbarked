@@ -8,7 +8,7 @@ import re
 
 from . import prompts
 from .inventory import _glob_hit
-from .models import AuthModel, CallLog, ForkOut, Route, json_schema
+from .models import AuthModel, CallLog, ForkOut, Route, json_schema, lenient
 from .pack import Pack
 from .tokens import count_tokens
 
@@ -107,7 +107,7 @@ async def run_fork(batch: list[Route], auth_model: AuthModel, pack: Pack, *, sav
             transcript.append({"type": "function_call", "call_id": c["call_id"], "name": c["name"], "arguments": c["arguments"]})
             if c["name"] == "submit_verdicts":
                 try:
-                    return ForkOut.model_validate(json.loads(c["arguments"])), logs
+                    return lenient(ForkOut, json.loads(c["arguments"])), logs
                 except (ValueError, TypeError):
                     transcript.append({"type": "function_call_output", "call_id": c["call_id"],
                                        "output": "invalid arguments: must match the ForkOut schema"})

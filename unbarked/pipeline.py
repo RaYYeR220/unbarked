@@ -20,7 +20,7 @@ from .events import Event
 from .inventory import batch_routes, build_inventory
 from .llm import CallFailed
 from .models import (AuthModel, CallLog, Evidence, Finding, ForkOut, Ledger, RefuteOut, Route, RunResult, SingleOut,
-                     Verdict, json_schema)
+                     Verdict, json_schema, lenient)
 from .pack import Pack
 
 MISSING = "verdict not returned"
@@ -110,7 +110,7 @@ async def _fork_full(run: _Run, savant, batch: list[Route], unmatched: list[str]
                              label=f"fork-{k}", previous_response_id=run.scout_rid, schema=json_schema(ForkOut),
                              schema_name="fork_verdicts", cache_key=run.run_id, est_input_tokens=run.pack.total_tokens)
     run.calls.append(r.log)
-    return ForkOut.model_validate(r.parsed)
+    return lenient(ForkOut, r.parsed)
 
 
 async def _fork_short(run: _Run, savant, context: Context, batch: list[Route], unmatched: list[str], k: int, n: int) -> ForkOut:
@@ -121,7 +121,7 @@ async def _fork_short(run: _Run, savant, context: Context, batch: list[Route], u
         r = await savant.respond([{"role": "user", "content": text}], label=f"fork-{k}", schema=json_schema(ForkOut),
                                  schema_name="fork_verdicts", cache_key=f"{run.run_id}-{k}", est_input_tokens=125_000)
         run.calls.append(r.log)
-        return ForkOut.model_validate(r.parsed)
+        return lenient(ForkOut, r.parsed)
     from .tools_agent import run_fork
 
     out, logs = await run_fork(batch, run.auth_model, run.pack, savant=savant, unmatched=unmatched, k=k, n=n)
@@ -229,7 +229,7 @@ async def _refute(run: _Run, savant, context: Context) -> None:
         run.emit("refute", ok=False, error=str(e)[:300])
         return
     run.calls.append(r.log)
-    items = {i.finding_id: i for i in RefuteOut.model_validate(r.parsed).items}
+    items = {i.finding_id: i for i in lenient(RefuteOut, r.parsed).items}
     out = []
     for f in run.findings:
         it = items.get(f.id)
@@ -292,7 +292,7 @@ async def audit(pack: Pack, *, savant, snap=None, context: Context = "full", reu
                                          schema=json_schema(AuthModel), schema_name="auth_model", cache_key=run.run_id,
                                          max_output_tokens=64_000, est_input_tokens=pack.total_tokens)
                 run.calls.append(r.log)
-                run.auth_model, run.scout_rid = AuthModel.model_validate(r.parsed), r.response_id
+                run.auth_model, run.scout_rid = lenient(AuthModel, r.parsed), r.response_id
                 run.save()
         else:
             if reuse is None or reuse.auth_model is None:
@@ -347,8 +347,9 @@ async def audit_single(pack: Pack, *, savant, context: Literal["full", "rag"] = 
                                  cache_key=run.run_id, max_output_tokens=64_000,
                                  est_input_tokens=pack.total_tokens if context == "full" else 125_000)
         run.calls.append(r.log)
-        out = SingleOut.model_validate(r.parsed)
-        run.findings = [Finding(id=f"F{i:03d}", route_ids=[sf.route], title=sf.title, cwe=sf.cwe, claim=sf.claim,
+        out = lenient(SingleOut, r.parsed)
+        run.findings = [Finding(id=f"F{i:03d}", route_ids=[sf.route] if sf.route else [],
+                                title=sf.title or f"{sf.route}: {_first_sentence(sf.claim)}", cwe=sf.cwe, claim=sf.claim,
                                 request_shape=sf.request_shape,
                                 evidence=verify_all(sf.evidence or [Evidence(file=sf.file, quote="")], pack),
                                 refuted=False, refute_note="", p_vuln=None, severity=None, rank=i)

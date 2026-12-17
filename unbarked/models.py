@@ -165,3 +165,61 @@ class SingleFinding(BaseModel):
 
 class SingleOut(BaseModel):
     findings: list[SingleFinding]
+
+
+def _coerce(annotation, value):
+    """Best-effort conversion of one model-output value to `annotation`'s shape."""
+    import types
+    import typing
+
+    origin = typing.get_origin(annotation)
+    args = typing.get_args(annotation)
+    if origin in (typing.Union, types.UnionType):
+        non_none = [a for a in args if a is not type(None)]
+        if value is None:
+            return None
+        return _coerce(non_none[0], value) if non_none else None
+    if origin is typing.Literal:
+        return value if value in args else ("unsure" if "unsure" in args else args[0])
+    if origin is list:
+        if not isinstance(value, list):
+            return []
+        return [_coerce(args[0], v) for v in value] if args else value
+    if isinstance(annotation, type) and issubclass(annotation, BaseModel):
+        return lenient(annotation, value if isinstance(value, dict) else {})
+    if annotation is str:
+        return "" if value is None else (value if isinstance(value, str) else str(value))
+    if annotation is bool:
+        return bool(value) if value is not None else False
+    if annotation is int:
+        try:
+            return int(value)
+        except (TypeError, ValueError):
+            return 0
+    if annotation is float:
+        try:
+            return float(value)
+        except (TypeError, ValueError):
+            return 0.0
+    if annotation is dict:
+        return value if isinstance(value, dict) else {}
+    return value
+
+
+def lenient(model: type[BaseModel], data: dict):
+    """Validate model output that may omit fields or use null/wrong types (structured outputs are not always strict)."""
+    import typing
+
+    data = data if isinstance(data, dict) else {}
+    hints = typing.get_type_hints(model)
+    values = {}
+    for name, field in model.model_fields.items():
+        ann = hints.get(name, field.annotation)
+        if name in data:
+            values[name] = _coerce(ann, data[name])
+        elif not field.is_required():
+            values[name] = field.get_default(call_default_factory=True)
+        else:
+            values[name] = _coerce(ann, None) if typing.get_origin(ann) is not None or ann in (str, bool, int, float, dict) \
+                or (isinstance(ann, type) and issubclass(ann, BaseModel)) else None
+    return model.model_validate(values)

@@ -12,7 +12,7 @@ from pydantic import BaseModel
 
 from . import prompts
 from .llm import CallFailed
-from .models import AuthModel, CallLog, Finding, ForkOut, Route, Verdict, json_schema
+from .models import AuthModel, CallLog, Finding, ForkOut, Route, Verdict, json_schema, lenient
 from .pack import pack_repo
 
 FIX_TASK = """TASK (fix {fid}): write the smallest patch that closes this finding, reusing the application's existing guards and conventions.
@@ -57,7 +57,7 @@ async def propose_fix(finding: Finding, *, savant, scout_response_id: str, repo_
     task = FIX_TASK.format(fid=finding.id, title=finding.title, claim=finding.claim, routes=rlines)
     r = await savant.respond([{"role": "user", "content": task}], label=f"fix-{finding.id}",
                              previous_response_id=scout_response_id, schema=json_schema(FixOut), schema_name="patch")
-    out = FixOut.model_validate(r.parsed)
+    out = lenient(FixOut, r.parsed)
     logs = [r.log]
     repo_dir = Path(repo_dir)
     work = Path(tempfile.mkdtemp(prefix="unbarked-fix-"))
@@ -80,7 +80,7 @@ async def propose_fix(finding: Finding, *, savant, scout_response_id: str, repo_
             rr = await savant.respond([{"role": "user", "content": text}], label=f"recheck-{finding.id}",
                                       schema=json_schema(ForkOut), schema_name="fork_verdicts")
             logs.append(rr.log)
-            fo = ForkOut.model_validate(rr.parsed)
+            fo = lenient(ForkOut, rr.parsed)
             recheck = next((v for v in fo.verdicts if v.route_id in finding.route_ids), None)
         except (CallFailed, subprocess.CalledProcessError):
             recheck = None

@@ -59,3 +59,30 @@ def test_strict_schema():
             assert o.get("additionalProperties") is False
             assert set(o.get("required", [])) == set(o.get("properties", {}))
         assert "default" not in str(s)
+
+
+def test_lenient_fills_missing_fields_recursively():
+    from unbarked.models import SingleOut, lenient
+
+    data = {"findings": [{"route": "DELETE /a/:id", "claim": "x", "evidence": [{"quote": "db.delete(id)"}]}]}
+    out = lenient(SingleOut, data)
+    f = out.findings[0]
+    assert (f.title, f.cwe, f.file, f.request_shape) == ("", "", "", "")
+    assert f.evidence[0].file == "" and f.evidence[0].verified is False
+
+
+def test_lenient_handles_nulls_and_wrong_scalar_types():
+    from unbarked.models import ForkOut, lenient
+
+    data = {"verdicts": [{"route_id": "R0001", "status": "flagged", "invariant": None, "enforcement": None,
+                          "violation": "v", "request_shape": None, "evidence": [], "siblings": None}]}
+    out = lenient(ForkOut, data)
+    v = out.verdicts[0]
+    assert v.invariant == "" and v.enforcement == [] and v.siblings == [] and out.extra_routes == []
+
+
+def test_lenient_bad_enum_becomes_unsure():
+    from unbarked.models import ForkOut, lenient
+
+    out = lenient(ForkOut, {"verdicts": [{"route_id": "R1", "status": "maybe"}], "extra_routes": []})
+    assert out.verdicts[0].status == "unsure"
