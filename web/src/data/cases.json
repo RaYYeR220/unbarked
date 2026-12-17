@@ -1,0 +1,778 @@
+[
+ {
+  "id": "open-webui-ghsa-26g9-27vm-x3q8",
+  "repo": "https://github.com/open-webui/open-webui",
+  "language": "python",
+  "framework": "fastapi",
+  "vulnerable_commit": "4d2f18981051205016bd24d39521e25a33581225",
+  "fixed_commit": "2e52ad8ff2f8d9ed9f38f76e9bc19c8f92d91fc3",
+  "advisory_url": "https://github.com/open-webui/open-webui/security/advisories/GHSA-26g9-27vm-x3q8",
+  "fix_url": "https://github.com/open-webui/open-webui/commit/2e52ad8ff2f8d9ed9f38f76e9bc19c8f92d91fc3",
+  "affected_routes": [
+   "DELETE /api/v1/files/{id}",
+   "GET /api/v1/files/{id}",
+   "GET /api/v1/files/{id}/content",
+   "POST /api/v1/files/{id}/data/content/update",
+   "GET /api/v1/files/{id}/process/status",
+   "GET /api/v1/files/{id}/data/content",
+   "GET /api/v1/files/{id}/content/html",
+   "GET /api/v1/files/{id}/content/{file_name}"
+  ],
+  "root_files": [
+   "backend/open_webui/utils/access_control/files.py"
+  ],
+  "expected_cwes": [
+   "CWE-639"
+  ],
+  "ghsa": "GHSA-26g9-27vm-x3q8",
+  "code_tokens": 746621,
+  "dev": false
+ },
+ {
+  "id": "langflow-ghsa-rf6x-r45m-xv3w",
+  "repo": "https://github.com/langflow-ai/langflow",
+  "language": "python",
+  "framework": "fastapi",
+  "vulnerable_commit": "36eea7ee9db1ce6119dfd85364f870a219ea2f7c",
+  "fixed_commit": "fdc1b3b1448ff3317d73d3e769a6c4a1717f74d7",
+  "advisory_url": "https://github.com/langflow-ai/langflow/security/advisories/GHSA-rf6x-r45m-xv3w",
+  "fix_url": "https://github.com/langflow-ai/langflow/commit/fdc1b3b1448ff3317d73d3e769a6c4a1717f74d7",
+  "affected_routes": [
+   "DELETE /api/v1/api_key/{api_key_id}"
+  ],
+  "root_files": [
+   "src/backend/base/langflow/api/v1/api_key.py",
+   "src/backend/base/langflow/services/database/models/api_key/crud.py"
+  ],
+  "expected_cwes": [
+   "CWE-639"
+  ],
+  "ghsa": "GHSA-rf6x-r45m-xv3w",
+  "code_tokens": null,
+  "dev": false
+ },
+ {
+  "id": "wger-ghsa-g8gc-6c4h-jg86",
+  "repo": "https://github.com/wger-project/wger",
+  "language": "python",
+  "framework": "django-rest-framework",
+  "vulnerable_commit": "a912c313b8fec21469ff47e6f51a1040d03c92e8",
+  "fixed_commit": "29876a1954fe959e4b58ef070170e81703dab60e",
+  "advisory_url": "https://github.com/wger-project/wger/security/advisories/GHSA-g8gc-6c4h-jg86",
+  "fix_url": "https://github.com/wger-project/wger/commit/29876a1954fe959e4b58ef070170e81703dab60e",
+  "affected_routes": [
+   "/api/v2/nutritionplan/{pk}/nutritional_values/",
+   "/api/v2/nutritionplaninfo/{pk}/nutritional_values/",
+   "/api/v2/meal/{pk}/nutritional_values/",
+   "/api/v2/mealitem/{pk}/nutritional_values/"
+  ],
+  "root_files": [
+   "wger/nutrition/api/views.py"
+  ],
+  "expected_cwes": [
+   "CWE-639"
+  ],
+  "ghsa": "GHSA-g8gc-6c4h-jg86",
+  "code_tokens": 241367,
+  "dev": false
+ },
+ {
+  "id": "wger-ghsa-42cr-w2gr-m54q",
+  "repo": "https://github.com/wger-project/wger",
+  "language": "python",
+  "framework": "django-rest-framework",
+  "vulnerable_commit": "035a66161dcbdbac8bbd03adbc1bdb071f233274",
+  "fixed_commit": "e964328784e2ee2830a1991d69fadbce86ac9fbf",
+  "advisory_url": "https://github.com/wger-project/wger/security/advisories/GHSA-42cr-w2gr-m54q",
+  "fix_url": "https://github.com/wger-project/wger/commit/e964328784e2ee2830a1991d69fadbce86ac9fbf",
+  "affected_routes": [
+   "/api/v2/routine/{pk}/date-sequence-display/",
+   "/api/v2/routine/{pk}/date-sequence-gym/",
+   "/api/v2/routine/{pk}/structure/",
+   "/api/v2/routine/{pk}/logs/",
+   "/api/v2/routine/{pk}/stats/"
+  ],
+  "root_files": [
+   "wger/manager/api/views.py",
+   "wger/utils/cache.py",
+   "wger/manager/helpers.py",
+   "wger/manager/signals.py"
+  ],
+  "expected_cwes": [
+   "CWE-639"
+  ],
+  "ghsa": "GHSA-42cr-w2gr-m54q",
+  "code_tokens": 241288,
+  "dev": true
+ },
+ {
+  "id": "weblate-ghsa-wppc-7cq7-cgfv",
+  "repo": "https://github.com/WeblateOrg/weblate",
+  "language": "python",
+  "framework": "django-rest-framework",
+  "vulnerable_commit": "b49b70bea874648b66006c68c3f49988bc840dae",
+  "fixed_commit": "3f58f9a4152bc0cbdd6eff5954f9c7bc4d9f0af9",
+  "advisory_url": "https://github.com/WeblateOrg/weblate/security/advisories/GHSA-wppc-7cq7-cgfv",
+  "fix_url": "https://github.com/WeblateOrg/weblate/commit/3f58f9a4152bc0cbdd6eff5954f9c7bc4d9f0af9",
+  "affected_routes": [
+   "/api/addons/",
+   "/api/addons/{id}/"
+  ],
+  "root_files": [
+   "weblate/api/views.py"
+  ],
+  "expected_cwes": [
+   "CWE-862",
+   "CWE-200"
+  ],
+  "ghsa": "GHSA-wppc-7cq7-cgfv",
+  "code_tokens": 852446,
+  "dev": false
+ },
+ {
+  "id": "indico-ghsa-q28v-664f-q6wj",
+  "repo": "https://github.com/indico/indico",
+  "language": "python",
+  "framework": "flask",
+  "vulnerable_commit": "17ba9730a713b0be704a0670f7016b8bcb59a390",
+  "fixed_commit": "189b0c403610951eba75b6ed9393e650ee0871bb",
+  "advisory_url": "https://github.com/indico/indico/security/advisories/GHSA-q28v-664f-q6wj",
+  "fix_url": "https://github.com/indico/indico/commit/189b0c403610951eba75b6ed9393e650ee0871bb",
+  "affected_routes": [
+   "/user/search/"
+  ],
+  "root_files": [
+   "indico/modules/users/controllers.py",
+   "indico/modules/users/util.py"
+  ],
+  "expected_cwes": [
+   "CWE-639",
+   "CWE-862",
+   "CWE-200"
+  ],
+  "ghsa": "GHSA-q28v-664f-q6wj",
+  "code_tokens": 1836098,
+  "dev": false
+ },
+ {
+  "id": "khoj-ghsa-6whj-7qmg-86qj",
+  "repo": "https://github.com/khoj-ai/khoj",
+  "language": "python",
+  "framework": "fastapi",
+  "vulnerable_commit": "b8eeefa0b1e8795e21ded99f2ffb7b34c6ab063c",
+  "fixed_commit": "1b7ccd141d47f365edeccc57d7316cb0913d748b",
+  "advisory_url": "https://github.com/khoj-ai/khoj/security/advisories/GHSA-6whj-7qmg-86qj",
+  "fix_url": "https://github.com/khoj-ai/khoj/commit/1b7ccd141d47f365edeccc57d7316cb0913d748b",
+  "affected_routes": [
+   "GET /api/notion/auth/callback"
+  ],
+  "root_files": [
+   "src/khoj/routers/notion.py"
+  ],
+  "expected_cwes": [
+   "CWE-639",
+   "CWE-862"
+  ],
+  "ghsa": "GHSA-6whj-7qmg-86qj",
+  "code_tokens": 504614,
+  "dev": false
+ },
+ {
+  "id": "pretix-ghsa-pmjj-h5jm-vxh4",
+  "repo": "https://github.com/pretix/pretix",
+  "language": "python",
+  "framework": "django",
+  "vulnerable_commit": "703be2ebb82c0d1cacb41fc76e55ba30561414d6",
+  "fixed_commit": "4b5651862c57c6e384822d1d23292342126c479a",
+  "advisory_url": "https://github.com/advisories/GHSA-pmjj-h5jm-vxh4",
+  "fix_url": "https://github.com/pretix/pretix/commit/4b5651862c57c6e384822d1d23292342126c479a",
+  "affected_routes": [
+   "GET /api/v1/organizers/{organizer}/events/{event}/exporters/{pk}/download/{asyncid}/{cfid}/",
+   "GET /api/v1/organizers/{organizer}/exporters/{pk}/download/{asyncid}/{cfid}/",
+   "GET /download/{id}/",
+   "GET /control/event/{organizer}/{event}/orders/import/{file}/",
+   "GET /control/event/{organizer}/{event}/vouchers/import/{file}/",
+   "GET /control/event/{organizer}/{event}/shredder/download/{file}/"
+  ],
+  "root_files": [
+   "src/pretix/api/views/exporters.py",
+   "src/pretix/base/views/cachedfiles.py",
+   "src/pretix/control/views/modelimport.py",
+   "src/pretix/control/views/shredder.py",
+   "src/pretix/control/views/pdf.py",
+   "src/pretix/base/models/base.py"
+  ],
+  "expected_cwes": [
+   "CWE-639"
+  ],
+  "ghsa": "GHSA-pmjj-h5jm-vxh4",
+  "code_tokens": 1364983,
+  "dev": false
+ },
+ {
+  "id": "wagtail-ghsa-4qvv-g3vr-m348",
+  "repo": "https://github.com/wagtail/wagtail",
+  "language": "python",
+  "framework": "django",
+  "vulnerable_commit": "954c967ff50daaffbace0b18ac9341e35e54a918",
+  "fixed_commit": "01fd3477365a193e6a8270311defb76e890d2719",
+  "advisory_url": "https://github.com/wagtail/wagtail/security/advisories/GHSA-4qvv-g3vr-m348",
+  "fix_url": "https://github.com/wagtail/wagtail/commit/01fd3477365a193e6a8270311defb76e890d2719",
+  "affected_routes": [
+   "POST /admin/pages/<int:page_id>/edit/preview/",
+   "POST /admin/pages/add/<slug:content_type_app_name>/<slug:content_type_model_name>/<int:parent_page_id>/preview/",
+   "POST /admin/snippets/<app_label>/<model_name>/preview/",
+   "POST /admin/snippets/<app_label>/<model_name>/preview/<str:pk>/"
+  ],
+  "root_files": [
+   "wagtail/admin/views/generic/preview.py",
+   "wagtail/admin/views/pages/preview.py"
+  ],
+  "expected_cwes": [
+   "CWE-862"
+  ],
+  "ghsa": "GHSA-4qvv-g3vr-m348",
+  "code_tokens": 765113,
+  "dev": false
+ },
+ {
+  "id": "n8n-ghsa-gq57-v332-7666",
+  "repo": "https://github.com/n8n-io/n8n",
+  "language": "typescript",
+  "framework": "express",
+  "vulnerable_commit": "569e522232b1fc6fcaa7935b4a601b391b96b891",
+  "fixed_commit": "e5edc60e344924230baafb11fa1f0af788e9ca9a",
+  "advisory_url": "https://github.com/n8n-io/n8n/security/advisories/GHSA-gq57-v332-7666",
+  "fix_url": "https://github.com/n8n-io/n8n/pull/16405",
+  "affected_routes": [
+   "POST /rest/executions/{id}/stop"
+  ],
+  "root_files": [
+   "packages/cli/src/executions/executions.controller.ts",
+   "packages/cli/src/executions/execution.service.ts"
+  ],
+  "expected_cwes": [
+   "CWE-862",
+   "CWE-639"
+  ],
+  "ghsa": "GHSA-gq57-v332-7666",
+  "code_tokens": null,
+  "dev": false
+ },
+ {
+  "id": "payload-puck-ghsa-65w6-pf7x-5g85",
+  "repo": "https://github.com/delmaredigital/payload-puck",
+  "language": "typescript",
+  "framework": "payload",
+  "vulnerable_commit": "7abe44499cf11c4d007e686a4c8cc7ed35cbf0e4",
+  "fixed_commit": "9148201c6bbfa140d44546438027a2f8a70f79a4",
+  "advisory_url": "https://github.com/advisories/GHSA-65w6-pf7x-5g85",
+  "fix_url": "https://github.com/delmaredigital/payload-puck/commit/9148201c6bbfa140d44546438027a2f8a70f79a4",
+  "affected_routes": [
+   "GET /api/puck/{collection}",
+   "POST /api/puck/{collection}",
+   "GET /api/puck/{collection}/{id}",
+   "PATCH /api/puck/{collection}/{id}",
+   "DELETE /api/puck/{collection}/{id}",
+   "GET /api/puck/{collection}/{id}/versions",
+   "POST /api/puck/{collection}/{id}/restore"
+  ],
+  "root_files": [
+   "src/endpoints/index.ts"
+  ],
+  "expected_cwes": [
+   "CWE-862",
+   "CWE-863"
+  ],
+  "ghsa": "GHSA-65w6-pf7x-5g85",
+  "code_tokens": 302368,
+  "dev": true
+ },
+ {
+  "id": "strapi-ghsa-495j-h493-42q2",
+  "repo": "https://github.com/strapi/strapi",
+  "language": "typescript",
+  "framework": "koa",
+  "vulnerable_commit": "909d84b5d830742a38482c5986259067f196fd12",
+  "fixed_commit": "0c6e0953ae1e62afae9329de7ae6d6a5e21b95b8",
+  "advisory_url": "https://github.com/strapi/strapi/security/advisories/GHSA-495j-h493-42q2",
+  "fix_url": "https://github.com/strapi/strapi/commit/0c6e0953ae1e62afae9329de7ae6d6a5e21b95b8",
+  "affected_routes": [
+   "GET /api/{content-type}?lookup[...]",
+   "GET /content-manager/collection-types/{uid}?lookup[...]"
+  ],
+  "root_files": [
+   "packages/core/core/src/services/document-service/repository.ts",
+   "packages/core/core/src/services/document-service/draft-and-publish.ts"
+  ],
+  "expected_cwes": [
+   "CWE-639",
+   "CWE-200"
+  ],
+  "ghsa": "GHSA-495j-h493-42q2",
+  "code_tokens": 1397041,
+  "dev": false
+ },
+ {
+  "id": "parse-server-ghsa-5f92-jrq3-28rc",
+  "repo": "https://github.com/parse-community/parse-server",
+  "language": "javascript",
+  "framework": "express",
+  "vulnerable_commit": "efb6cfefc388db1fa908cf6c7589e1b29b3cfbc3",
+  "fixed_commit": "1c58ef787894dcb67623c0fb889820ee1d2ddf1b",
+  "advisory_url": "https://github.com/advisories/GHSA-5f92-jrq3-28rc",
+  "fix_url": "https://github.com/parse-community/parse-server/commit/1c58ef787894dcb67623c0fb889820ee1d2ddf1b",
+  "affected_routes": [
+   "POST /parse/classes/:className",
+   "GET /parse/classes/:className",
+   "GET /parse/classes/:className/:objectId",
+   "PUT /parse/classes/:className/:objectId",
+   "DELETE /parse/classes/:className/:objectId"
+  ],
+  "root_files": [
+   "src/SharedRest.js"
+  ],
+  "expected_cwes": [
+   "CWE-862",
+   "CWE-284"
+  ],
+  "ghsa": "GHSA-5f92-jrq3-28rc",
+  "code_tokens": 360387,
+  "dev": false
+ },
+ {
+  "id": "langflow-ghsa-8c4j-f57c-35cf",
+  "repo": "https://github.com/langflow-ai/langflow",
+  "language": "python",
+  "framework": "fastapi",
+  "vulnerable_commit": "73c1f203b0205d00928a0af7fa0e0fc93170f03e",
+  "fixed_commit": "d437d018ceba95242fcf4c1279df214d96314f2e",
+  "advisory_url": "https://github.com/advisories/GHSA-8c4j-f57c-35cf",
+  "fix_url": "https://github.com/langflow-ai/langflow/commit/d437d018ceba95242fcf4c1279df214d96314f2e",
+  "affected_routes": [
+   "GET /api/v1/flows/{flow_id}",
+   "PATCH /api/v1/flows/{flow_id}",
+   "DELETE /api/v1/flows/{flow_id}"
+  ],
+  "root_files": [
+   "src/backend/base/langflow/api/v1/flows.py"
+  ],
+  "expected_cwes": [
+   "CWE-639",
+   "CWE-862"
+  ],
+  "ghsa": "GHSA-8c4j-f57c-35cf",
+  "code_tokens": null,
+  "dev": false
+ },
+ {
+  "id": "langflow-ghsa-7grx-3xcx-2xv5",
+  "repo": "https://github.com/langflow-ai/langflow",
+  "language": "python",
+  "framework": "fastapi",
+  "vulnerable_commit": "922a49acac1449bebcc50b2e4ac253e7a1235c92",
+  "fixed_commit": "04b4af6e0f0d71bae10b9d4ce7b30e3377a25cae",
+  "advisory_url": "https://github.com/advisories/GHSA-7grx-3xcx-2xv5",
+  "fix_url": "https://github.com/langflow-ai/langflow/commit/04b4af6e0f0d71bae10b9d4ce7b30e3377a25cae",
+  "affected_routes": [
+   "GET /api/v1/files/images/{flow_id}/{file_name}"
+  ],
+  "root_files": [
+   "src/backend/base/langflow/api/v1/files.py"
+  ],
+  "expected_cwes": [
+   "CWE-862",
+   "CWE-639",
+   "CWE-284"
+  ],
+  "ghsa": "GHSA-7grx-3xcx-2xv5",
+  "code_tokens": null,
+  "dev": false
+ },
+ {
+  "id": "weblate-ghsa-mpf5-3vph-q75r",
+  "repo": "https://github.com/WeblateOrg/weblate",
+  "language": "python",
+  "framework": "django-rest-framework",
+  "vulnerable_commit": "4e06b12cd05d087db68384e09d5f70fe883f2b70",
+  "fixed_commit": "0dd54525b0bcbd83515bc4fc3190f0ed4be96abe",
+  "advisory_url": "https://github.com/WeblateOrg/weblate/security/advisories/GHSA-mpf5-3vph-q75r",
+  "fix_url": "https://github.com/WeblateOrg/weblate/commit/0dd54525b0bcbd83515bc4fc3190f0ed4be96abe",
+  "affected_routes": [
+   "GET /api/memory/",
+   "POST /api/memory/",
+   "PATCH /api/memory/{id}/",
+   "PUT /api/memory/{id}/"
+  ],
+  "root_files": [
+   "weblate/api/views.py"
+  ],
+  "expected_cwes": [
+   "CWE-862"
+  ],
+  "ghsa": "GHSA-mpf5-3vph-q75r",
+  "code_tokens": 861336,
+  "dev": false
+ },
+ {
+  "id": "mlflow-ghsa-46r5-x6jq-v8g6",
+  "repo": "https://github.com/mlflow/mlflow",
+  "language": "python",
+  "framework": "flask",
+  "vulnerable_commit": "990c8a780aa111f69842b0f42ce74af467fe9f57",
+  "fixed_commit": "005b959cacda05d1423356cfcbd9ebeda8ff96a7",
+  "advisory_url": "https://github.com/advisories/GHSA-46r5-x6jq-v8g6",
+  "fix_url": "https://github.com/mlflow/mlflow/commit/005b959cacda05d1423356cfcbd9ebeda8ff96a7",
+  "affected_routes": [
+   "GET /ajax-api/2.0/mlflow/logged-models/{model_id}/artifacts/files",
+   "GET /api/2.0/mlflow/logged-models/{model_id}/artifacts/directories"
+  ],
+  "root_files": [
+   "mlflow/server/auth/__init__.py"
+  ],
+  "expected_cwes": [
+   "CWE-862",
+   "CWE-639"
+  ],
+  "ghsa": "GHSA-46r5-x6jq-v8g6",
+  "code_tokens": null,
+  "dev": false
+ },
+ {
+  "id": "weblate-ghsa-3pmh-24wp-xpf4",
+  "repo": "https://github.com/WeblateOrg/weblate",
+  "language": "python",
+  "framework": "django-rest-framework",
+  "vulnerable_commit": "a63a2fd3aa40be591d47741b685cc42c9e7ca6ee",
+  "fixed_commit": "84e56f496989d08269b1496fc5e4d97dedb74b36",
+  "advisory_url": "https://github.com/WeblateOrg/weblate/security/advisories/GHSA-3pmh-24wp-xpf4",
+  "fix_url": "https://github.com/WeblateOrg/weblate/commit/84e56f496989d08269b1496fc5e4d97dedb74b36",
+  "affected_routes": [
+   "GET /api/users/",
+   "GET /api/users/{username}/notifications/",
+   "GET /api/users/{username}/notifications/{subscription_id}/",
+   "GET /api/search/"
+  ],
+  "root_files": [
+   "weblate/api/views.py",
+   "weblate/api/serializers.py"
+  ],
+  "expected_cwes": [
+   "CWE-284",
+   "CWE-285",
+   "CWE-639",
+   "CWE-862",
+   "CWE-863"
+  ],
+  "ghsa": "GHSA-3pmh-24wp-xpf4",
+  "code_tokens": 832828,
+  "dev": false
+ },
+ {
+  "id": "flowise-ghsa-3prp-9gf7-4rxx",
+  "repo": "https://github.com/FlowiseAI/Flowise",
+  "language": "typescript",
+  "framework": "express",
+  "vulnerable_commit": "9d6a41677759699e886750683ce7753f026b8418",
+  "fixed_commit": "840d2ae14d25230579a58aa4305f8506672a0a45",
+  "advisory_url": "https://github.com/advisories/GHSA-3prp-9gf7-4rxx",
+  "fix_url": "https://github.com/FlowiseAI/Flowise/commit/840d2ae14d25230579a58aa4305f8506672a0a45",
+  "affected_routes": [
+   "POST /api/v1/document-store/store",
+   "POST /api/v1/document-store/upsert/:id",
+   "PUT /api/v1/document-store/store/:id"
+  ],
+  "root_files": [
+   "packages/server/src/Interface.DocumentStore.ts",
+   "packages/server/src/controllers/documentstore/index.ts",
+   "packages/server/src/services/documentstore/index.ts"
+  ],
+  "expected_cwes": [
+   "CWE-284",
+   "CWE-639",
+   "CWE-915"
+  ],
+  "ghsa": "GHSA-3prp-9gf7-4rxx",
+  "code_tokens": 1713313,
+  "dev": false
+ },
+ {
+  "id": "aegra-aegra-ghsa-m98r-6667-4wq7",
+  "repo": "https://github.com/aegra/aegra",
+  "language": "python",
+  "framework": "fastapi",
+  "vulnerable_commit": "d7d80c850010a9c5a3d2be59254c19b9eb0e25dd",
+  "fixed_commit": "e1b2042254fd49072ca281bc35b3f2a3bed74b31",
+  "advisory_url": "https://github.com/advisories/GHSA-m98r-6667-4wq7",
+  "fix_url": "https://github.com/aegra/aegra/commit/e1b2042254fd49072ca281bc35b3f2a3bed74b31",
+  "affected_routes": [
+   "POST /threads/{thread_id}/runs",
+   "POST /threads/{thread_id}/runs/stream",
+   "POST /threads/{thread_id}/runs/wait"
+  ],
+  "root_files": [
+   "libs/aegra-api/src/aegra_api/api/runs.py"
+  ],
+  "expected_cwes": [
+   "CWE-639",
+   "CWE-285"
+  ],
+  "ghsa": "GHSA-m98r-6667-4wq7",
+  "code_tokens": 109444,
+  "dev": false
+ },
+ {
+  "id": "studiocms-9v82-xrm4-mp52",
+  "repo": "https://github.com/withstudiocms/studiocms",
+  "language": "typescript",
+  "framework": "astro",
+  "vulnerable_commit": "66b634c0b0ecbf501c948cc6b7aa1f584ea2561d",
+  "fixed_commit": "66b30b73e32af52ba4d72fbc994a073ae3397749",
+  "advisory_url": "https://github.com/withstudiocms/studiocms/security/advisories/GHSA-9v82-xrm4-mp52",
+  "fix_url": "https://github.com/withstudiocms/studiocms/commit/66b30b73e32af52ba4d72fbc994a073ae3397749",
+  "affected_routes": [
+   "POST /studiocms_api/dashboard/update-user-notifications"
+  ],
+  "root_files": [
+   "packages/studiocms/frontend/pages/studiocms_api/_handlers/dashboard/users.ts"
+  ],
+  "expected_cwes": [
+   "CWE-639"
+  ],
+  "ghsa": "GHSA-9v82-xrm4-mp52",
+  "code_tokens": 727151,
+  "dev": false
+ },
+ {
+  "id": "git-proxy-ghsa-39p2-8hq9-fwj6",
+  "repo": "https://github.com/finos/git-proxy",
+  "language": "typescript",
+  "framework": "express",
+  "vulnerable_commit": "d4d9239a76d1e14d3db7a3ba1b9fd70959ad8678",
+  "fixed_commit": "12fce21a18b86f7637b61dbe25e788528cc6ea93",
+  "advisory_url": "https://github.com/finos/git-proxy/security/advisories/GHSA-39p2-8hq9-fwj6",
+  "fix_url": "https://github.com/finos/git-proxy/commit/a620a2f33c39c78e01783a274580bf822af3cc3a",
+  "affected_routes": [
+   "POST /:owner/:repo.git/git-receive-pack"
+  ],
+  "root_files": [
+   "src/proxy/chain.ts",
+   "src/proxy/processors/push-action/getDiff.ts",
+   "src/proxy/processors/push-action/parsePush.ts",
+   "src/proxy/processors/push-action/index.ts",
+   "src/proxy/routes/index.ts"
+  ],
+  "expected_cwes": [
+   "CWE-285",
+   "CWE-862"
+  ],
+  "ghsa": "GHSA-39p2-8hq9-fwj6",
+  "code_tokens": 119654,
+  "dev": true
+ },
+ {
+  "id": "actualbudget-actual-qmjj-p7m9-wjrv",
+  "repo": "https://github.com/actualbudget/actual",
+  "language": "typescript",
+  "framework": "express",
+  "vulnerable_commit": "ea937d100956ca56689ff852d99c28589e2a7d88",
+  "fixed_commit": "9966c024cb75f57943193cac8e42f401efed9d08",
+  "advisory_url": "https://github.com/actualbudget/actual/security/advisories/GHSA-qmjj-p7m9-wjrv",
+  "fix_url": "https://github.com/actualbudget/actual/commit/9966c024cb75f57943193cac8e42f401efed9d08",
+  "affected_routes": [
+   "POST /sync/sync",
+   "POST /sync/user-get-key",
+   "POST /sync/user-create-key",
+   "POST /sync/reset-user-file",
+   "POST /sync/upload-user-file",
+   "GET /sync/download-user-file",
+   "POST /sync/update-user-filename",
+   "GET /sync/get-user-file-info"
+  ],
+  "root_files": [
+   "packages/sync-server/src/app-sync.ts"
+  ],
+  "expected_cwes": [
+   "CWE-862",
+   "CWE-639"
+  ],
+  "ghsa": "GHSA-qmjj-p7m9-wjrv",
+  "code_tokens": 1242881,
+  "dev": false
+ },
+ {
+  "id": "frangoteam-FUXA-ghsa-8ghr-w65f-j3qr",
+  "repo": "https://github.com/frangoteam/FUXA",
+  "language": "javascript",
+  "framework": "express",
+  "vulnerable_commit": "7b2088eaae2be318d962dcba34bfc7a7f26837bd",
+  "fixed_commit": "3c945a03f9942fd45a793ab7e3c2d1f1b15b93bf",
+  "advisory_url": "https://github.com/advisories/GHSA-8ghr-w65f-j3qr",
+  "fix_url": "https://github.com/frangoteam/FUXA/commit/3c945a03f9942fd45a793ab7e3c2d1f1b15b93bf",
+  "affected_routes": [
+   "POST /api/scheduler",
+   "DELETE /api/scheduler"
+  ],
+  "root_files": [
+   "server/api/scheduler/index.js"
+  ],
+  "expected_cwes": [
+   "CWE-862"
+  ],
+  "ghsa": "GHSA-8ghr-w65f-j3qr",
+  "code_tokens": 689900,
+  "dev": false
+ },
+ {
+  "id": "saltcorn-ghsa-9237-rg5p-rhfw",
+  "repo": "https://github.com/saltcorn/saltcorn",
+  "language": "javascript",
+  "framework": "express",
+  "vulnerable_commit": "825136d5f998663c1c59a7c4193ac61161ab4b71",
+  "fixed_commit": "5ce43b88c48e04d0d91a83dda47c56cfa46c6efd",
+  "advisory_url": "https://github.com/saltcorn/saltcorn/security/advisories/GHSA-9237-rg5p-rhfw",
+  "fix_url": "https://github.com/saltcorn/saltcorn/commit/5ce43b88c48e",
+  "affected_routes": [
+   "POST /tenant/create",
+   "GET /tenant/create"
+  ],
+  "root_files": [
+   "packages/server/routes/tenant.js"
+  ],
+  "expected_cwes": [
+   "CWE-863",
+   "CWE-269"
+  ],
+  "ghsa": "GHSA-9237-rg5p-rhfw",
+  "code_tokens": 1138913,
+  "dev": false
+ },
+ {
+  "id": "rallly-ghsa-4j32-25f9-qgfm",
+  "repo": "https://github.com/lukevella/rallly",
+  "language": "typescript",
+  "framework": "nextjs-trpc",
+  "vulnerable_commit": "cbe8e5c2bd7f4d7c65596849359c32d42f18450e",
+  "fixed_commit": "99ba6533bca9edae76e595dc1956ab9a53767ffa",
+  "advisory_url": "https://github.com/lukevella/rallly/security/advisories/GHSA-4j32-25f9-qgfm",
+  "fix_url": "https://github.com/lukevella/rallly/commit/99ba6533bca9edae76e595dc1956ab9a53767ffa",
+  "affected_routes": [
+   "polls.comments.delete",
+   "POST /api/trpc/polls.comments.delete"
+  ],
+  "root_files": [
+   "apps/web/src/trpc/routers/polls/comments.ts"
+  ],
+  "expected_cwes": [
+   "CWE-285",
+   "CWE-639"
+  ],
+  "ghsa": "GHSA-4j32-25f9-qgfm",
+  "code_tokens": 311761,
+  "dev": false
+ },
+ {
+  "id": "outline-ghsa-23jj-rp48-w7q7",
+  "repo": "https://github.com/outline/outline",
+  "language": "typescript",
+  "framework": "koa",
+  "vulnerable_commit": "d54a86189416c7e4544283972381ccde7db10c3e",
+  "fixed_commit": "e8bafaa9f3c487e942b7c42c333f97569a9724d1",
+  "advisory_url": "https://github.com/outline/outline/security/advisories/GHSA-23jj-rp48-w7q7",
+  "fix_url": "https://github.com/outline/outline/commit/e8bafaa9f3c487e942b7c42c333f97569a9724d1",
+  "affected_routes": [
+   "POST /api/shares.create",
+   "POST /api/documents.info"
+  ],
+  "root_files": [
+   "server/routes/api/shares/shares.ts"
+  ],
+  "expected_cwes": [
+   "CWE-639"
+  ],
+  "ghsa": "GHSA-23jj-rp48-w7q7",
+  "code_tokens": 1315201,
+  "dev": false
+ },
+ {
+  "id": "tandoor-ghsa-v8x3-w674-55p5",
+  "repo": "https://github.com/TandoorRecipes/recipes",
+  "language": "python",
+  "framework": "django-rest-framework",
+  "vulnerable_commit": "0b363fb6100e0c5d0044f60f64c0c285f86c786b",
+  "fixed_commit": "84fa837c5412d50758ce32965b49a041517ce28d",
+  "advisory_url": "https://github.com/TandoorRecipes/recipes/security/advisories/GHSA-v8x3-w674-55p5",
+  "fix_url": "https://github.com/TandoorRecipes/recipes/commit/84fa837c5412d50758ce32965b49a041517ce28d",
+  "affected_routes": [
+   "PUT /api/recipe/batch_update/"
+  ],
+  "root_files": [
+   "cookbook/views/api.py",
+   "cookbook/helper/permission_helper.py",
+   "cookbook/urls.py"
+  ],
+  "expected_cwes": [
+   "CWE-639",
+   "CWE-862"
+  ],
+  "ghsa": "GHSA-v8x3-w674-55p5",
+  "code_tokens": 601266,
+  "dev": false
+ },
+ {
+  "id": "plane-ghsa-qw87-v5w3-6vxx",
+  "repo": "https://github.com/makeplane/plane",
+  "language": "python",
+  "framework": "django-rest-framework",
+  "vulnerable_commit": "cf696d200d3e222390a01ba20e833eb11a5ed881",
+  "fixed_commit": "ac11c3ef7939e31201fa92a17de106906025590f",
+  "advisory_url": "https://github.com/makeplane/plane/security/advisories/GHSA-qw87-v5w3-6vxx",
+  "fix_url": "https://github.com/makeplane/plane/commit/ac11c3ef7939e31201fa92a17de106906025590f",
+  "affected_routes": [
+   "POST /api/assets/v2/workspaces/<slug>/",
+   "GET /api/assets/v2/workspaces/<slug>/<asset_id>/",
+   "PATCH /api/assets/v2/workspaces/<slug>/<asset_id>/",
+   "DELETE /api/assets/v2/workspaces/<slug>/<asset_id>/",
+   "POST /api/assets/v2/workspaces/<slug>/duplicate-assets/<asset_id>/"
+  ],
+  "root_files": [
+   "apps/api/plane/app/views/asset/v2.py",
+   "apps/api/plane/app/urls/asset.py",
+   "apps/api/plane/app/permissions/base.py"
+  ],
+  "expected_cwes": [
+   "CWE-639",
+   "CWE-862"
+  ],
+  "ghsa": "GHSA-qw87-v5w3-6vxx",
+  "code_tokens": 3512530,
+  "dev": false
+ },
+ {
+  "id": "askbot-devel-ghsa-r2jv-fwfr-4j8c",
+  "repo": "https://github.com/askbot/askbot-devel",
+  "language": "python",
+  "framework": "django",
+  "vulnerable_commit": "ffae1aee7db8d4c909a412aa763d41f08853a8fa",
+  "fixed_commit": "3da3d75f35204aa71633c7a315327ba39cb6295d",
+  "advisory_url": "https://github.com/askbot/askbot-devel/security/advisories/GHSA-r2jv-fwfr-4j8c",
+  "fix_url": "https://github.com/askbot/askbot-devel/commit/3da3d75f35204aa71633c7a315327ba39cb6295d",
+  "affected_routes": [
+   "POST /avatar/upload/<user_id>/",
+   "POST /avatar/set-primary/<user_id>/",
+   "GET /avatar/list/<user_id>/",
+   "POST /avatar/enable-gravatar/<user_id>/",
+   "POST /avatar/enable-default-avatar/<user_id>/"
+  ],
+  "root_files": [
+   "askbot/views/avatar_views.py",
+   "askbot/urls.py"
+  ],
+  "expected_cwes": [
+   "CWE-639"
+  ],
+  "ghsa": "GHSA-r2jv-fwfr-4j8c",
+  "code_tokens": 817278,
+  "dev": false
+ }
+]

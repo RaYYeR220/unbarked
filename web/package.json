@@ -1,12 +1,15 @@
 {
-  "name": "web",
+  "name": "unbarked-web",
   "version": "0.1.0",
   "private": true,
   "scripts": {
     "dev": "next dev",
+    "prebuild": "node scripts/sync-results.mjs",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "data:fixtures": "node scripts/sync-results.mjs --fixtures",
+    "mock-worker": "node scripts/mock-worker.mjs"
   },
   "dependencies": {
     "next": "16.5.3",

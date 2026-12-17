@@ -19,8 +19,28 @@ refute. Every file, route, fork batch and quoted line comes from `src/data/hero.
 - `?bare=1` hides the caption and the finding card.
 - `prefers-reduced-motion` shows a single composed frame of the finding.
 
-## Benchmark table
+## Data
 
-`src/components/sections/WhyOneRequest.tsx` reads `src/data/summary.json` at build time (the file written by
-`unbarked bench score`). Until it exists, the table shows the published BAC-Bench baselines and a
-"Benchmark running" note.
+- `src/data/cases.json`: the public facts of the 30 BAC-Bench cases (`Case.public()` in `bench/cases.py`, plus a
+  size estimate).
+- `npm run prebuild` (`scripts/sync-results.mjs`) copies `../results/summary.json`, `scores.json` and a compact
+  copy of every `results/<arm>/<case>/<vuln|fixed>.json` into `public/data/`, without the conversation ids. The
+  main arm keeps its whole coverage ledger; the other arms keep their findings. `/bench`, `/bench/[case]` and
+  the landing table read it at build time; until `summary.json` exists they show "Benchmark running".
+- `public/data/` is generated and ignored by git.
+
+## Live runs
+
+`/run/[id]` talks to the worker (`worker/app.py`) at `NEXT_PUBLIC_WORKER_URL`: `GET /runs/{id}` and the
+`/runs/{id}/events` stream. Without a worker, `bench-<case>` runs are played back from `public/data/`.
+
+For local work without the worker:
+
+```bash
+npm run mock-worker                # http://localhost:8787, replays runs from .fixtures/
+echo NEXT_PUBLIC_WORKER_URL=http://localhost:8787 > .env.local
+npm run data:fixtures              # optional: fill public/data from .fixtures/ to preview /bench
+```
+
+`.fixtures/` holds full RunResult files named `full-<case>-vuln.json`; it is ignored by git, and the next
+`npm run build` rebuilds `public/data/` from `../results` only.

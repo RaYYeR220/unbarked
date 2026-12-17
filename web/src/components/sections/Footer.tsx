@@ -11,7 +11,7 @@ export function Footer() {
           <div className="max-w-[34rem]">
             <p className="h2">Point it at your backend.</p>
             <div className="mt-8 flex flex-wrap gap-3">
-              <Button href="/run" aux="open-webui">
+              <Button href="/run?case=open-webui-ghsa-26g9-27vm-x3q8" aux="open-webui">
                 Run it live
               </Button>
               <Button href={site.github} variant="ghost">

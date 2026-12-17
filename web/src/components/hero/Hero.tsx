@@ -17,7 +17,7 @@ export function Hero() {
               each inherit all of it. Every route is judged against its siblings.
             </p>
             <div className={`enter enter-3 ${s.ctas}`}>
-              <Button href="/run" aux="open-webui">
+              <Button href="/run?case=open-webui-ghsa-26g9-27vm-x3q8" aux="open-webui">
                 Run it live
               </Button>
               <Button href="/bench" variant="ghost">

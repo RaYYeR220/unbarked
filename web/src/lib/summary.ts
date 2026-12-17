@@ -44,13 +44,23 @@ export const ARMS: { id: string; label: string; context: string }[] = [
   { id: "rag-single", label: "Retrieved context, one request", context: "128K" },
 ];
 
-/** Reads src/data/summary.json at build time; null until the benchmark has run. */
+/**
+ * Reads the scored summary at build time: public/data/summary.json (synced from ../results by
+ * `npm run prebuild`), else src/data/summary.json. Null until the benchmark has been scored.
+ */
 export function readSummary(): Summary | null {
+  const ok = (v: unknown): v is Summary => Boolean(v && typeof v === "object" && (v as Summary).arms);
   try {
-    const raw = fs.readFileSync(path.join(process.cwd(), "src", "data", "summary.json"), "utf8");
-    const parsed = JSON.parse(raw) as Summary;
-    return parsed && typeof parsed === "object" && parsed.arms ? parsed : null;
+    const v = JSON.parse(fs.readFileSync(path.join(process.cwd(), "public", "data", "summary.json"), "utf8"));
+    if (ok(v)) return v;
   } catch {
-    return null;
+    // not synced yet
   }
+  try {
+    const v = JSON.parse(fs.readFileSync(path.join(process.cwd(), "src", "data", "summary.json"), "utf8"));
+    if (ok(v)) return v;
+  } catch {
+    // not there either
+  }
+  return null;
 }

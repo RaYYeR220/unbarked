@@ -1,0 +1,153 @@
+.model {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+}
+
+.modelFacts {
+  display: grid;
+  grid-template-columns: 92px minmax(0, 1fr);
+  gap: 10px 16px;
+  align-content: start;
+  padding: 16px 18px 18px;
+  border-right: 1px solid var(--line);
+  font-size: var(--text-small);
+  line-height: 1.5;
+}
+
+.modelFacts dt {
+  color: var(--ink-3);
+}
+
+.modelFacts dd {
+  color: var(--ink-2);
+  text-wrap: pretty;
+}
+
+.guards {
+  display: grid;
+  align-content: start;
+}
+
+.guards li {
+  border-bottom: 1px solid var(--line);
+}
+
+.guards li:last-child {
+  border-bottom: 0;
+}
+
+.guardHead {
+  width: 100%;
+  display: grid;
+  grid-template-columns: minmax(120px, auto) 82px minmax(0, 1fr) 84px;
+  gap: 12px;
+  align-items: baseline;
+  padding: 11px 18px;
+  text-align: left;
+  font-size: 0.8125rem;
+  cursor: pointer;
+  transition: background-color 0.14s ease;
+}
+
+.guardHead:hover {
+  background: rgb(236 238 241 / 0.03);
+}
+
+.guardHead :global(.mono) {
+  font-size: 0.75rem;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+
+.guardKind {
+  color: var(--ink-3);
+  font-size: 0.75rem;
+}
+
+.guardWhat {
+  color: var(--ink-2);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.guards li[data-open="true"] .guardWhat {
+  white-space: normal;
+}
+
+.guardEv {
+  color: var(--ink-3);
+  font-size: 0.71875rem;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.guardBody {
+  display: grid;
+  gap: 8px;
+  padding: 0 18px 16px;
+}
+
+.noGuards {
+  padding: 16px 18px;
+  font-size: var(--text-small);
+  color: var(--ink-3);
+}
+
+.decl {
+  color: var(--ink-3);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  display: inline-block;
+  max-width: 48ch;
+  vertical-align: bottom;
+}
+
+.failed {
+  margin-left: 8px;
+}
+
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.method {
+  display: inline-block;
+  min-width: 56px;
+  color: var(--ink-3);
+}
+
+.loc {
+  color: var(--ink-3);
+}
+
+.loc:hover {
+  color: var(--ink);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.more {
+  padding: 12px 18px 16px;
+  border-top: 1px solid var(--line);
+}
+
+@media (max-width: 900px) {
+  .model {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .modelFacts {
+    border-right: 0;
+    border-bottom: 1px solid var(--line);
+  }
+  .guardHead {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .guardKind,
+  .guardWhat {
+    display: none;
+  }
+}

@@ -1,0 +1,277 @@
+.list {
+  display: grid;
+}
+
+.row {
+  border-bottom: 1px solid var(--line);
+}
+
+.row:last-child {
+  border-bottom: 0;
+}
+
+.row[data-open="true"] {
+  background: rgb(236 238 241 / 0.018);
+}
+
+.rowHead {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 34px minmax(0, 1fr) 76px 168px 16px;
+  align-items: center;
+  gap: 14px;
+  padding: 13px 18px;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 0.14s ease;
+}
+
+.rowHead:hover:not(:disabled) {
+  background: rgb(236 238 241 / 0.03);
+}
+
+.rowHead:disabled {
+  cursor: default;
+}
+
+.rank {
+  font-size: 0.75rem;
+  color: var(--ink-3);
+}
+
+.rowTitle {
+  font-size: 0.875rem;
+  line-height: 1.4;
+  color: var(--ink);
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+
+.rowDim .rowTitle {
+  color: var(--ink-3);
+}
+
+.match {
+  margin-left: 10px;
+  vertical-align: 1px;
+}
+
+.cwe {
+  font-size: 0.71875rem;
+  color: var(--ink-3);
+  text-align: right;
+}
+
+.p {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 38px;
+  align-items: center;
+  gap: 10px;
+}
+
+.pBar {
+  height: 3px;
+}
+
+.pVal {
+  font-size: 0.75rem;
+  color: var(--ink);
+  text-align: right;
+}
+
+.pNone {
+  font-size: 0.75rem;
+  color: var(--ink-4);
+  text-align: right;
+}
+
+.chev {
+  width: 7px;
+  height: 7px;
+  border-right: 1.25px solid var(--ink-3);
+  border-bottom: 1.25px solid var(--ink-3);
+  transform: rotate(45deg) translateY(-2px);
+  transition: transform 0.18s ease;
+  justify-self: end;
+}
+
+.rowHead:disabled .chev {
+  opacity: 0;
+}
+
+.row[data-open="true"] .chev {
+  transform: rotate(225deg) translateY(-2px);
+}
+
+.body {
+  padding: 2px 18px 20px 66px;
+}
+
+.claim {
+  font-size: 0.9375rem;
+  line-height: 1.55;
+  color: var(--ink);
+  max-width: 62rem;
+  text-wrap: pretty;
+}
+
+.facts {
+  margin-top: 14px;
+  display: grid;
+  grid-template-columns: 76px minmax(0, 1fr);
+  gap: 8px 16px;
+  font-size: var(--text-small);
+  line-height: 1.5;
+}
+
+.facts dt {
+  color: var(--ink-3);
+}
+
+.facts dd {
+  color: var(--ink-2);
+  min-width: 0;
+}
+
+.facts dd:global(.mono) {
+  font-size: 0.78125rem;
+  overflow-wrap: anywhere;
+}
+
+.refute {
+  max-width: 60rem;
+}
+
+.snap {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 18px;
+}
+
+.snap :global(.mono) {
+  color: var(--ink);
+  font-size: 0.78125rem;
+}
+
+.routes {
+  display: grid;
+  gap: 4px;
+}
+
+.routes li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  align-items: baseline;
+}
+
+.routes :global(.mono) {
+  font-size: 0.75rem;
+}
+
+.rMethod {
+  min-width: 48px;
+  color: var(--ember-2);
+}
+
+.rLoc {
+  color: var(--ink-3);
+  text-decoration: underline;
+  text-decoration-color: var(--line-2);
+  text-underline-offset: 3px;
+}
+
+.rLoc:hover {
+  color: var(--ink);
+}
+
+.evs {
+  margin-top: 16px;
+  display: grid;
+  gap: 10px;
+}
+
+.ev {
+  border-radius: var(--r-2);
+  box-shadow: inset 0 0 0 1px var(--line);
+  background: var(--ground);
+  overflow: hidden;
+}
+
+.evHead {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 10px 8px 12px;
+  border-bottom: 1px solid var(--line);
+}
+
+.evFile {
+  font-size: 0.75rem;
+  color: var(--ink-2);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+
+.evFile:hover {
+  color: var(--ink);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.quote {
+  margin: 0;
+  padding: 10px 12px 12px;
+  font-size: 0.75rem;
+  line-height: 1.6;
+  color: var(--ink);
+  white-space: pre;
+  overflow-x: auto;
+}
+
+.refutedWrap {
+  padding: 14px 18px;
+  border-top: 1px solid var(--line);
+  display: grid;
+  gap: 10px;
+  justify-items: start;
+}
+
+.refutedWrap .list {
+  width: 100%;
+}
+
+@media (max-width: 760px) {
+  .rowHead {
+    grid-template-columns: 26px minmax(0, 1fr) 16px;
+    row-gap: 8px;
+    padding: 12px 14px;
+  }
+  .cwe {
+    display: none;
+  }
+  .p,
+  .pNone {
+    grid-column: 2;
+    grid-row: 2;
+  }
+  .chev {
+    grid-column: 3;
+    grid-row: 1;
+  }
+  .body {
+    padding: 2px 14px 18px;
+  }
+  .facts {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 2px;
+  }
+  .facts dd {
+    margin-bottom: 8px;
+  }
+}
