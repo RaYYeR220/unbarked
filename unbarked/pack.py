@@ -189,7 +189,8 @@ def pack_repo(repo_dir: Path, *, repo: str, commit: str, budget: int = DEFAULT_B
 
     nonce = secrets.token_hex(8)
     wrapped = {p: _wrap(p, texts[p], nonce) for p in tier1}
-    tok = dict(zip(tier1, count_tokens([wrapped[p] for p in tier1])))
+    # count with a fixed placeholder nonce so totals don't jitter with the random one
+    tok = dict(zip(tier1, count_tokens([_wrap(p, texts[p], "0" * len(nonce)) for p in tier1])))
 
     def build(paths: list[str], tier: int, extra: Counter) -> Pack:
         files = [RepoFile(p, texts[p], tok[p]) for p in paths]

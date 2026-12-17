@@ -115,3 +115,9 @@ def test_path_sanitized_in_header():
 
     header = _wrap("a>b\nc\x07.py", "x\n", "n0nce").splitlines()[0]
     assert header == "<<<FILE n0nce path=a_b_c_.py lines=1>>>"
+
+
+def test_token_counts_stable_across_nonces(tmp_git_repo, head_sha):
+    repo = tmp_git_repo(APP)
+    totals = {pack_repo(repo, repo="t/app", commit=head_sha(repo)).total_tokens for _ in range(5)}
+    assert len(totals) == 1
