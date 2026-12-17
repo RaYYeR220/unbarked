@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Unbarked report · {{ repo_short }}</title>
+<style>
+:root{--bg:#f4f3ef;--ink:#16150f;--mute:#6b675d;--line:rgba(22,21,15,.12);--acc:#e2336b;--ok:#0f9d58}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif}
+main{max-width:1080px;margin:0 auto;padding:48px 24px 96px}h1{font-size:34px;letter-spacing:-.02em;margin:0 0 6px;font-weight:600}
+.meta{color:var(--mute);font-size:13px}.meta code{font-size:12px}
+.stats{display:flex;flex-wrap:wrap;gap:28px;margin:28px 0;padding:18px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.stat b{display:block;font-size:24px;font-weight:600;font-variant-numeric:tabular-nums}.stat span{color:var(--mute);font-size:12px;text-transform:uppercase;letter-spacing:.06em}
+h2{font-size:18px;margin:40px 0 12px;font-weight:600}.f{border:1px solid var(--line);border-radius:10px;padding:18px 20px;margin:14px 0;background:#fbfaf7}
+.f h3{margin:0 0 6px;font-size:16px;font-weight:600}.f.refuted{opacity:.55}.p{float:right;font-variant-numeric:tabular-nums;font-weight:600;color:var(--acc)}
+.tag{display:inline-block;font-size:11px;padding:1px 8px;border:1px solid var(--line);border-radius:999px;margin-right:6px;color:var(--mute)}
+.tag.v{color:var(--ok);border-color:rgba(15,157,88,.35)}pre{background:#16150f;color:#f1efe8;padding:12px 14px;border-radius:8px;overflow:auto;font:12.5px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace}
+table{width:100%;border-collapse:collapse;font-size:13px}td,th{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line)}th{color:var(--mute);font-weight:500}
+.flagged{color:var(--acc);font-weight:600}.cleared{color:var(--ok)}.unsure{color:var(--mute)}
+</style></head><body><main>
+<h1>{{ repo_short }}</h1>
+<div class="meta">commit <code>{{ run.commit[:12] }}</code> · {{ run.arm }} · status {{ run.status }}{% if run.error %} ({{ run.error }}){% endif %}</div>
+<div class="stats">
+<div class="stat"><b>{{ "{:,}".format(run.pack.get("total_tokens", 0)) }}</b><span>tokens read</span></div>
+<div class="stat"><b>{{ run.ledger.total }}</b><span>routes</span></div>
+<div class="stat"><b>{{ run.ledger.cleared }}</b><span>cleared</span></div>
+<div class="stat"><b>{{ run.ledger.flagged }}</b><span>flagged</span></div>
+<div class="stat"><b>{{ run.ledger.unsure }}</b><span>unsure</span></div>
+<div class="stat"><b>{{ live|length }}</b><span>findings</span></div>
+<div class="stat"><b>${{ "%.2f"|format(run.cost_usd) }}</b><span>list-price cost</span></div>
+</div>
+<h2>Findings</h2>
+{% for f in findings %}
+<div class="f{% if f.refuted %} refuted{% endif %}">
+{% if f.p_vuln is not none %}<span class="p">p = {{ "%.2f"|format(f.p_vuln) }}</span>{% endif %}
+<h3>{% if f.rank %}#{{ f.rank }} · {% endif %}{{ f.title }}</h3>
+<div>{% if f.cwe %}<span class="tag">{{ f.cwe }}</span>{% endif %}{% if f.refuted %}<span class="tag">refuted</span>{% endif %}
+{% for r in f.route_ids %}<span class="tag">{{ routes.get(r, r) }}</span>{% endfor %}</div>
+<p>{{ f.claim }}</p>{% if f.request_shape %}<p class="meta">Request: {{ f.request_shape }}</p>{% endif %}
+{% if f.refute_note %}<p class="meta">Refute pass: {{ f.refute_note }}</p>{% endif %}
+{% for e in f.evidence %}<div class="meta"><span class="tag{% if e.verified %} v{% endif %}">{% if e.verified %}quote verified{% else %}unverified{% endif %}</span>{{ e.file }}{% if e.line_start %}:{{ e.line_start }}{% if e.line_end and e.line_end != e.line_start %}–{{ e.line_end }}{% endif %}{% endif %}</div><pre>{{ e.quote }}</pre>{% endfor %}
+</div>
+{% else %}<p class="meta">No findings.</p>{% endfor %}
+<h2>Route ledger</h2>
+<table><tr><th>id</th><th>route</th><th>file</th><th>verdict</th></tr>
+{% for r in run.routes %}<tr><td>{{ r.id }}</td><td>{{ routes[r.id] }}</td><td>{{ r.file }}:{{ r.line }}</td><td class="{{ verdicts.get(r.id, 'unsure') }}">{{ verdicts.get(r.id, 'no verdict') }}</td></tr>{% endfor %}
+</table>
+</main></body></html>

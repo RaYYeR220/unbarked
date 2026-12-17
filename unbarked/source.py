@@ -5,6 +5,7 @@ from __future__ import annotations
 import os
 import re
 import subprocess
+import tempfile
 from pathlib import Path
 
 _SAFE_DIR = re.compile(r"[^A-Za-z0-9_.-]+")
@@ -65,3 +66,35 @@ def fetch_commit(repo_url: str, commit: str, cache_dir: Path, *, allow_file: boo
     git("checkout", "-q", "-f", "FETCH_HEAD")
     git("clean", "-q", "-fdx")
     return dest
+
+
+_GH = re.compile(r"https://github\.com/([A-Za-z0-9_.-]+)/([A-Za-z0-9_.-]+?)(?:\.git)?(?:@([A-Za-z0-9_.][A-Za-z0-9_./-]*))?")
+
+
+def parse_github_url(url: str) -> tuple[str, str | None]:
+    """Accept only https://github.com/<owner>/<repo>[.git][@ref]. Returns (canonical url, ref or None)."""
+    m = _GH.fullmatch(url.strip())
+    if not m:
+        raise ValueError("expected https://github.com/<owner>/<repo>[@ref]")
+    owner, repo, ref = m.groups()
+    if owner in {".", ".."} or repo in {".", ".."} or ".." in (ref or "") or (ref or "").startswith("-"):
+        raise ValueError("invalid owner, repo or ref")
+    return f"https://github.com/{owner}/{repo}", ref
+
+
+def resolve_ref(repo_url: str, ref: str | None, *, allow_file: bool = False) -> str:
+    """Turn a branch/tag (or None = default branch) into a commit sha with `git ls-remote`."""
+    if ref and re.fullmatch(r"[0-9a-f]{40}", ref):
+        return ref
+    with tempfile.TemporaryDirectory() as hooks:
+        flags = _hardening(allow_file, Path(hooks))
+        target = ref or "HEAD"
+        r = subprocess.run(["git", *flags, "ls-remote", "--", repo_url, target, f"refs/heads/{target}", f"refs/tags/{target}"],
+                           env=_git_env(), capture_output=True, text=True)
+    if r.returncode != 0:
+        raise RuntimeError(f"git ls-remote failed: {r.stderr.strip()[:300]}")
+    lines = [ln.split("\t") for ln in r.stdout.splitlines() if "\t" in ln]
+    if not lines:
+        raise ValueError(f"ref {target!r} not found in {repo_url}")
+    peeled = [sha for sha, name in lines if name.endswith("^{}")]
+    return peeled[0] if peeled else lines[0][0]

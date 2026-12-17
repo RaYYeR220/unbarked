@@ -1,0 +1,64 @@
+import json
+
+from typer.testing import CliRunner
+
+from tests.test_models import sample_run
+from unbarked.cli import app
+from unbarked.models import Evidence, Finding, Route, Verdict
+from unbarked.report import diff_runs, write_reports
+
+
+def run_with_findings():
+    run = sample_run()
+    ev = Evidence(file="api/files.py", quote="db.delete(id)", line_start=18, line_end=18, verified=True)
+    f1 = run.findings[0].model_copy(update={"evidence": [ev], "title": "DELETE /files/{id}: no owner check", "p_vuln": 0.91})
+    f2 = Finding(id="F002", route_ids=["R0001"], title="Refuted one", cwe="CWE-862", claim="x", request_shape="y",
+                 evidence=[], refuted=True, refute_note="global middleware", p_vuln=None, severity=None, rank=None)
+    return run.model_copy(update={"findings": [f1, f2]})
+
+
+def test_sarif_required_keys(tmp_path):
+    paths = write_reports(run_with_findings(), tmp_path)
+    sarif = json.loads(paths["sarif"].read_text())
+    assert sarif["version"] == "2.1.0"
+    r0 = sarif["runs"][0]
+    assert r0["tool"]["driver"]["name"] == "Unbarked" and r0["tool"]["driver"]["rules"][0]["id"] == "CWE-639"
+    assert len(r0["results"]) == 1  # refuted findings are not reported
+    res = r0["results"][0]
+    assert res["ruleId"] == "CWE-639" and res["level"] == "error"
+    loc = res["locations"][0]["physicalLocation"]
+    assert loc["artifactLocation"]["uri"] == "api/files.py" and loc["region"]["startLine"] == 18
+    assert res["properties"]["p_vuln"] == 0.91
+
+
+def test_html_contains_findings_and_ledger(tmp_path):
+    html = write_reports(run_with_findings(), tmp_path)["html"].read_text(encoding="utf-8")
+    assert "DELETE /files/{id}: no owner check" in html and "Refuted one" in html and "db.delete(id)" in html
+    assert (tmp_path / "run.json").exists()
+
+
+def _flag(run, rid, method, path, status):
+    r = Route(id=rid, method=method, path=path, file="api/files.py", line=1, decl="")
+    v = Verdict(route_id=rid, status=status, invariant="", enforcement=[], violation=None, request_shape=None,
+                evidence=[], siblings=[])
+    return run.model_copy(update={"routes": run.routes + [r], "verdicts": run.verdicts + [v]})
+
+
+def test_diff_reports_new_flagged_routes_only():
+    base = sample_run()  # R0001 GET /f/{id} flagged
+    base = _flag(base, "R0002", "DELETE", "/files/{id}", "cleared")
+    head = sample_run()
+    head = _flag(head, "R0007", "DELETE", "/files/{id}", "flagged")
+    head = _flag(head, "R0008", "POST", "/new", "flagged")
+    new = diff_runs(base, head)
+    assert sorted((d["method"], d["path"]) for d in new) == [("DELETE", "/files/{id}"), ("POST", "/new")]
+
+
+def test_cli_diff_exit_code(tmp_path):
+    base, head = tmp_path / "base.json", tmp_path / "head.json"
+    base.write_text(sample_run().model_dump_json())
+    head.write_text(_flag(sample_run(), "R0009", "PUT", "/x", "flagged").model_dump_json())
+    res = CliRunner().invoke(app, ["diff", str(base), str(head)])
+    assert res.exit_code == 1 and "PUT /x" in res.output
+    res2 = CliRunner().invoke(app, ["diff", str(base), str(base)])
+    assert res2.exit_code == 0
