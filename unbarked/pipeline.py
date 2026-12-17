@@ -257,7 +257,7 @@ async def _snap(run: _Run, snap, max_parallel: int = 16) -> None:
             return f
         async with sem:
             try:
-                ans = await snap.decide(prompts.snap_state(f, by_id, _snippets(f, run.pack)), questions, label=f"snap-{f.id}")
+                ans = await snap.decide(prompts.snap_state(f, by_id, _snippets(f, run.pack), run.pack.nonce or 'code'), questions, label=f"snap-{f.id}")
             except CallFailed:
                 return f
         p = float(ans.get("vuln", {}).get("noul", 0.0))
