@@ -93,7 +93,8 @@ async def run_fork(batch: list[Route], auth_model: AuthModel, pack: Pack, *, sav
     for turn in range(max_turns):
         forced = turn == max_turns - 1
         r = await savant.respond(_trim(transcript, window), label=f"fork-{k}-t{turn + 1}", tools=tools,
-                                 tool_choice=FORCED if forced else "auto", max_output_tokens=32_000)
+                                 tool_choice=FORCED if forced else "auto", max_output_tokens=32_000,
+                                 est_input_tokens=window)
         logs.append(r.log)
         items = r.raw.get("output", [])
         calls = [i for i in items if i.get("type") == "function_call"]

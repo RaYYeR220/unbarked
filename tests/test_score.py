@@ -74,3 +74,18 @@ def test_public_view_hides_answer_key_prose():
     pub = CASE.public()
     assert not {"invariant", "violation", "match_criteria", "match_keywords"} & set(pub)
     assert pub["advisory_url"] and pub["affected_routes"]
+
+
+def test_score_all_reads_result_files(tmp_path):
+    import json
+
+    from bench.score import score_all
+
+    vuln = run_of([finding("F1", files=["app/acl.py"])])
+    for kind, run in (("vuln", vuln), ("fixed", run_of([]))):
+        p = tmp_path / "full-fork" / CASE.id / f"{kind}.json"
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_text(json.dumps({"case": CASE.public(), "kind": kind, "run": run.model_dump()}))
+    summary = score_all(tmp_path, [CASE], judge=judge_matches({"F1"}), dev_ids=set())
+    assert summary["arms"]["full-fork"]["recall"] == "1/1" and summary["arms"]["full-fork"]["paired"] == "1/1"
+    assert (tmp_path / "summary.json").exists()

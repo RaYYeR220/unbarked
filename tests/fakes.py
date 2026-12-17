@@ -18,7 +18,7 @@ class FakeSavant:
         self.requests: list[dict] = []
 
     async def respond(self, input, *, label, previous_response_id=None, schema=None, schema_name="out",
-                      max_output_tokens=48_000, effort="high", cache_key=None, tools=None, tool_choice=None):
+                      max_output_tokens=48_000, effort="high", cache_key=None, tools=None, tool_choice=None, est_input_tokens=None):
         text = input if isinstance(input, str) else "\n".join(m["content"] for m in input)
         self.requests.append({"label": label, "text": text, "prev": previous_response_id, "schema_name": schema_name})
         out = self.handler(label, text, previous_response_id)

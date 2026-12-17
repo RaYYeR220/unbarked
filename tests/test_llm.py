@@ -138,3 +138,23 @@ async def test_tools_and_tool_choice_passed_through():
     body = json.loads(route.calls[0].request.content)
     assert body["tools"] == tools and body["tool_choice"] == {"type": "function", "name": "grep"}
     assert r.raw["output"][1]["type"] == "message"
+
+
+async def test_token_rate_limiter_waits_for_window():
+    from unbarked.llm import TokenRateLimiter
+
+    now = [0.0]
+    slept = []
+
+    async def fake_sleep(s):
+        slept.append(s)
+        now[0] += s
+
+    lim = TokenRateLimiter(tpm=1000, clock=lambda: now[0], sleep=fake_sleep)
+    await lim.acquire(600)
+    await lim.acquire(300)
+    assert slept == []
+    await lim.acquire(500)  # 900 + 500 > 1000 -> wait until the first entry leaves the 60 s window
+    assert slept and now[0] >= 60
+    await lim.acquire(5000)  # larger than the whole budget: allowed alone once the window is empty
+    assert now[0] >= 120

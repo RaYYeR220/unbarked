@@ -114,3 +114,63 @@ def diff(base: Path, head: Path) -> None:
 
 def main() -> None:  # pragma: no cover
     app(sys.argv[1:])
+
+
+bench_app = typer.Typer(no_args_is_help=True, help="Run and score the BAC-Bench evaluation.")
+app.add_typer(bench_app, name="bench")
+
+
+@bench_app.command("run")
+def bench_run(arms: str = typer.Option("full-fork", help="Comma-separated arms, run in this order"),
+              cases: str = typer.Option("all", help="'all', 'dev', 'le100' or comma-separated case ids"),
+              commits: str = typer.Option("vuln,fixed"),
+              repeat: int = typer.Option(0, help="Extra repetitions (r1..rN) for pass@k"),
+              budget_usd: float = typer.Option(40.0, help="Hard cap on list-price spend for this invocation"),
+              tpm: int = typer.Option(4_500_000, help="Client-side input tokens per minute"),
+              results: Path = typer.Option(Path("results")), runs: Path = typer.Option(Path("runs")),
+              cache: Path = typer.Option(CACHE)) -> None:
+    """Run arms over cases; complete results are skipped, partial ones resume."""
+    from bench.cases import DEV_CASES, load_cases
+    from bench.run import LE100, run_case
+
+    from .llm import Budget, Savant, Snap, TokenRateLimiter
+    from .secrets import load_key
+
+    all_cases = load_cases()
+    pick = {"all": None, "dev": DEV_CASES, "le100": LE100}.get(cases, set(cases.split(",")))
+    selected = [c for c in all_cases if pick is None or c.id in pick]
+    key = load_key()
+    budget = Budget(budget_usd)
+    savant, snap = Savant(key, budget), Snap(key, budget)
+    savant.limiter = TokenRateLimiter(tpm)
+
+    async def go() -> None:
+        for arm in arms.split(","):
+            for c in selected:
+                for kind in commits.split(","):
+                    for rep in ([None] + list(range(1, repeat + 1))):
+                        console.print(f"[bold]{arm}[/] {c.id} {kind}" + (f" r{rep}" if rep else ""))
+                        try:
+                            r = await run_case(arm, c, kind, savant=savant, snap=snap, results=results, runs=runs,
+                                               cache=cache, rep=rep)
+                            console.print(f"  -> {r.status} {r.error or ''} findings={sum(not f.refuted for f in r.findings)}"
+                                          f" ${r.cost_usd:.3f} {r.wall_s:.0f}s  (spent ${budget.spent:.2f})")
+                        except Exception as e:  # keep going; the run is resumable
+                            console.print(f"  [red]error[/] {type(e).__name__}: {e}")
+                            if type(e).__name__ == "BudgetExceeded":
+                                return
+
+    asyncio.run(go())
+
+
+@bench_app.command("score")
+def bench_score(results: Path = typer.Option(Path("results")), workers: int = typer.Option(4)) -> None:
+    """Gate + judge every finding; write results/scores.json and results/summary.json."""
+    from bench.cases import DEV_CASES, load_cases
+    from bench.score import claude_judge, score_all
+
+    summary = score_all(results, load_cases(), judge=claude_judge(results / "judge_cache.jsonl"), dev_ids=DEV_CASES,
+                        workers=workers)
+    for arm, s in summary["arms"].items():
+        console.print(f"{arm:12s} recall {s['recall']}  paired {s['paired']}  held-out {s['held_out_recall']}  "
+                      f"in-window {s['in_window_recall']}  ${s['cost_usd']:.2f}")

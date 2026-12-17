@@ -37,6 +37,28 @@ def call_cost(model: str, *, input_tokens: int, cached_tokens: int, output_token
     return ((input_tokens - cached_tokens) * pin + cached_tokens * pcached + output_tokens * pout) / 1e6
 
 
+class TokenRateLimiter:
+    """Client-side input-tokens-per-minute limiter (the API returns no Retry-After headers)."""
+
+    def __init__(self, tpm: int, clock=time.monotonic, sleep=asyncio.sleep, window_s: float = 60.0):
+        self.tpm, self.clock, self.sleep, self.window_s = tpm, clock, sleep, window_s
+        self.entries: list[tuple[float, int]] = []
+
+    def _used(self) -> int:
+        cutoff = self.clock() - self.window_s
+        self.entries = [(t, n) for t, n in self.entries if t > cutoff]
+        return sum(n for _, n in self.entries)
+
+    async def acquire(self, tokens: int) -> None:
+        while True:
+            used = self._used()
+            if used + tokens <= self.tpm or (not self.entries):
+                self.entries.append((self.clock(), tokens))
+                return
+            oldest = self.entries[0][0]
+            await self.sleep(max(0.5, oldest + self.window_s - self.clock() + 0.1))
+
+
 class Budget:
     def __init__(self, cap_usd: float):
         self.cap_usd = cap_usd
@@ -121,11 +143,15 @@ class Savant(_Client):
                  timeout_s: float = 1900):
         super().__init__(api_key, budget, base_url, timeout_s)
         self.model = model
+        self.limiter: TokenRateLimiter | None = None
+        self.max_concurrency = 8
+        self._sem: asyncio.Semaphore | None = None
 
     async def respond(self, input: str | list[dict], *, label: str, previous_response_id: str | None = None,
                       schema: dict | None = None, schema_name: str = "out", max_output_tokens: int = 48_000,
                       effort: Literal["low", "high", "max"] = "high", cache_key: str | None = None,
-                      tools: list[dict] | None = None, tool_choice: str | dict | None = None) -> LLMResult:
+                      tools: list[dict] | None = None, tool_choice: str | dict | None = None,
+                      est_input_tokens: int | None = None) -> LLMResult:
         body: dict = {"model": self.model, "input": input, "stream": True,
                       "max_output_tokens": max(max_output_tokens, 32_000), "reasoning": {"effort": effort}}
         if previous_response_id:
@@ -140,8 +166,13 @@ class Savant(_Client):
             body["tool_choice"] = tool_choice
 
         async def attempt() -> LLMResult:
-            t0 = time.monotonic()
-            resp = await asyncio.wait_for(self._stream(body), timeout=self.timeout_s)
+            if self._sem is None:
+                self._sem = asyncio.Semaphore(self.max_concurrency)
+            async with self._sem:
+                if self.limiter is not None and est_input_tokens:
+                    await self.limiter.acquire(est_input_tokens)
+                t0 = time.monotonic()
+                resp = await asyncio.wait_for(self._stream(body), timeout=self.timeout_s)
             text = _final_text(resp)
             parsed = None
             if schema is not None and not tools:

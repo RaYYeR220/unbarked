@@ -188,3 +188,30 @@ def summarize(scores: dict[str, dict[str, CaseScore]], cases: list[Case], dev_id
             "cases": {c.id: (asdict(by_case[c.id]) if c.id in by_case else None) for c in cases},
         }
     return {"arms": arms, "published": PUBLISHED, "n_cases": total, "dev_cases": sorted(dev_ids)}
+
+
+def score_all(results: Path, cases: list[Case], *, judge, dev_ids: set[str], workers: int = 4) -> dict:
+    """Score every arm directory under `results`; writes scores.json and summary.json there."""
+    from concurrent.futures import ThreadPoolExecutor
+
+    from .run import load_result, result_path
+
+    results = Path(results)
+    arms = sorted(p.name for p in results.iterdir() if p.is_dir())
+    jobs = {}
+    with ThreadPoolExecutor(max_workers=workers) as pool:
+        for arm in arms:
+            for c in cases:
+                vuln = load_result(result_path(results, arm, c.id, "vuln"))
+                if vuln is None:
+                    continue
+                fixed = load_result(result_path(results, arm, c.id, "fixed"))
+                jobs[(arm, c.id)] = pool.submit(score_case, vuln, fixed, c, judge=judge)
+    scores: dict[str, dict[str, CaseScore]] = {}
+    for (arm, cid), fut in jobs.items():
+        scores.setdefault(arm, {})[cid] = fut.result()
+    summary = summarize(scores, cases, dev_ids)
+    (results / "scores.json").write_text(json.dumps({a: {c: asdict(s) for c, s in v.items()} for a, v in scores.items()},
+                                                    indent=1), encoding="utf-8")
+    (results / "summary.json").write_text(json.dumps(summary, indent=1), encoding="utf-8")
+    return summary

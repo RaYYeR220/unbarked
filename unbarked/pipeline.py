@@ -108,7 +108,7 @@ def _snippets(f: Finding, pack: Pack, max_lines: int = 60) -> list[tuple[str, st
 async def _fork_full(run: _Run, savant, batch: list[Route], unmatched: list[str], k: int, n: int) -> ForkOut:
     r = await savant.respond([{"role": "user", "content": prompts.fork_prompt(batch, unmatched, k, n)}],
                              label=f"fork-{k}", previous_response_id=run.scout_rid, schema=json_schema(ForkOut),
-                             schema_name="fork_verdicts", cache_key=run.run_id)
+                             schema_name="fork_verdicts", cache_key=run.run_id, est_input_tokens=run.pack.total_tokens)
     run.calls.append(r.log)
     return ForkOut.model_validate(r.parsed)
 
@@ -119,7 +119,7 @@ async def _fork_short(run: _Run, savant, context: Context, batch: list[Route], u
 
         text = rag_fork_input(run.pack, run.auth_model, batch, unmatched, k, n)
         r = await savant.respond([{"role": "user", "content": text}], label=f"fork-{k}", schema=json_schema(ForkOut),
-                                 schema_name="fork_verdicts", cache_key=f"{run.run_id}-{k}")
+                                 schema_name="fork_verdicts", cache_key=f"{run.run_id}-{k}", est_input_tokens=125_000)
         run.calls.append(r.log)
         return ForkOut.model_validate(r.parsed)
     from .tools_agent import run_fork
@@ -216,13 +216,14 @@ async def _refute(run: _Run, savant, context: Context) -> None:
     try:
         if context == "full":
             r = await savant.respond([{"role": "user", "content": text}], label="refute", previous_response_id=run.scout_rid,
-                                     schema=json_schema(RefuteOut), schema_name="refutations", cache_key=run.run_id)
+                                     schema=json_schema(RefuteOut), schema_name="refutations", cache_key=run.run_id,
+                                     est_input_tokens=run.pack.total_tokens)
         else:
             from .retrieve import rag_refute_input
 
             r = await savant.respond([{"role": "user", "content": rag_refute_input(run.pack, run.auth_model, live, by_id)}],
                                      label="refute", schema=json_schema(RefuteOut), schema_name="refutations",
-                                     cache_key=f"{run.run_id}-refute")
+                                     cache_key=f"{run.run_id}-refute", est_input_tokens=125_000)
     except CallFailed as e:
         run.failed = True
         run.emit("refute", ok=False, error=str(e)[:300])
@@ -289,7 +290,7 @@ async def audit(pack: Pack, *, savant, snap=None, context: Context = "full", reu
             if run.auth_model is None or run.scout_rid is None:
                 r = await savant.respond(prompts.scout_prompt(pack.text, pack.nonce), label="scout",
                                          schema=json_schema(AuthModel), schema_name="auth_model", cache_key=run.run_id,
-                                         max_output_tokens=64_000)
+                                         max_output_tokens=64_000, est_input_tokens=pack.total_tokens)
                 run.calls.append(r.log)
                 run.auth_model, run.scout_rid = AuthModel.model_validate(r.parsed), r.response_id
                 run.save()
@@ -343,7 +344,8 @@ async def audit_single(pack: Pack, *, savant, context: Literal["full", "rag"] = 
         msgs = [{"role": "user", "content": rag_single_input(pack)}]
     try:
         r = await savant.respond(msgs, label="single", schema=json_schema(SingleOut), schema_name="findings",
-                                 cache_key=run.run_id, max_output_tokens=64_000)
+                                 cache_key=run.run_id, max_output_tokens=64_000,
+                                 est_input_tokens=pack.total_tokens if context == "full" else 125_000)
         run.calls.append(r.log)
         out = SingleOut.model_validate(r.parsed)
         run.findings = [Finding(id=f"F{i:03d}", route_ids=[sf.route], title=sf.title, cwe=sf.cwe, claim=sf.claim,
