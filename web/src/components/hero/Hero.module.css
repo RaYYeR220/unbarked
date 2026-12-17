@@ -1,0 +1,124 @@
+.hero {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  background: var(--ground);
+}
+
+.inner {
+  order: 1;
+  position: relative;
+  z-index: 2;
+  padding-top: calc(var(--nav-h) + 56px);
+}
+
+.copy {
+  position: relative;
+}
+
+.h1 {
+  max-width: 12ch;
+}
+
+
+.sub {
+  margin-top: 26px;
+  max-width: 33rem;
+}
+
+.ctas {
+  margin-top: 36px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.proof {
+  margin-top: 28px;
+  font-size: 0.875rem;
+  line-height: 1.5;
+  color: var(--ink-3);
+  font-variant-numeric: tabular-nums;
+}
+
+.dot {
+  margin: 0 8px;
+  color: var(--ink-4);
+}
+
+.num {
+  color: var(--ink-2);
+}
+
+.numHi {
+  color: var(--ink);
+}
+
+.slot {
+  display: none;
+}
+
+.scene {
+  order: 2;
+  height: 520px;
+  margin-top: 12px;
+}
+
+@media (min-width: 1024px) {
+  .hero {
+    height: max(100svh, 720px);
+    max-height: 1240px;
+  }
+
+  .scene {
+    position: absolute;
+    inset: 0;
+    height: auto;
+    margin: 0;
+  }
+
+  .inner {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 43%;
+    transform: translateY(-50%);
+    padding-top: 0;
+    pointer-events: none;
+  }
+
+  .grid {
+    display: grid;
+    grid-template-columns: minmax(0, max(40rem, calc(var(--text-display) * 7.7))) minmax(0, 1fr);
+    column-gap: 40px;
+    align-items: center;
+  }
+
+  .copy {
+    pointer-events: auto;
+  }
+
+  /* a soft pool of ground behind the copy: no point ever crosses a letter */
+  .copy::before {
+    content: "";
+    position: absolute;
+    inset: -80px -120px -80px -200px;
+    background: radial-gradient(closest-side, rgb(10 11 13 / 0.92), rgb(10 11 13 / 0.6) 60%, transparent);
+    z-index: -1;
+    pointer-events: none;
+  }
+
+  .h1 {
+    max-width: none;
+  }
+
+  .line {
+    display: block;
+    white-space: nowrap;
+  }
+
+  .slot {
+    display: block;
+    height: min(72vh, 760px);
+  }
+}

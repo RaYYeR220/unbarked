@@ -1,0 +1,164 @@
+.section {
+  padding-block: var(--s-10) var(--s-9);
+}
+
+.head {
+  display: grid;
+  gap: 20px;
+  max-width: 44rem;
+  margin-bottom: var(--s-8);
+}
+
+.steps {
+  border-top: 1px solid var(--line);
+}
+
+.step {
+  display: grid;
+  grid-template-columns: 56px minmax(0, 1fr) minmax(0, 420px);
+  column-gap: 32px;
+  align-items: start;
+  padding-block: 36px;
+  border-bottom: 1px solid var(--line);
+}
+
+.num {
+  font-size: var(--text-micro);
+  color: var(--ink-3);
+  padding-top: 5px;
+  font-variant-numeric: tabular-nums;
+}
+
+.text {
+  max-width: 34rem;
+}
+
+.body {
+  margin-top: 10px;
+  color: var(--ink-2);
+  text-wrap: pretty;
+}
+
+.fact {
+  margin-top: 16px;
+  font-size: var(--text-small);
+  color: var(--ink-3);
+}
+
+.fact :global(.mono) {
+  font-size: 0.8125rem;
+  color: var(--ink-2);
+}
+
+.visual {
+  justify-self: end;
+  width: 100%;
+}
+
+.img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: var(--r-2);
+  box-shadow: inset 0 0 0 1px var(--line);
+  background: var(--ground);
+}
+
+/* -------- Snap questions */
+
+.snap {
+  border-radius: var(--r-2);
+  box-shadow: inset 0 0 0 1px var(--line);
+  background: var(--ground-1);
+  padding: 6px 0;
+}
+
+.snapRow {
+  display: grid;
+  grid-template-columns: 70px 62px minmax(0, 1fr) 20px;
+  column-gap: 10px;
+  align-items: baseline;
+  padding: 10px 16px;
+  font-size: var(--text-micro);
+  line-height: 1.45;
+}
+
+.snapRow + .snapRow {
+  border-top: 1px solid var(--line);
+}
+
+.snapRow :global(.mono) {
+  font-size: 0.75rem;
+  color: var(--ink);
+}
+
+.snapType {
+  color: var(--ink-3);
+}
+
+.snapQ {
+  color: var(--ink-2);
+}
+
+.snapA {
+  color: var(--ink-3);
+  text-align: right;
+}
+
+/* -------- affected routes */
+
+.routes {
+  border-radius: var(--r-2);
+  box-shadow: inset 0 0 0 1px var(--line);
+  background: var(--ground-1);
+  padding: 12px 16px;
+  display: grid;
+  gap: 5px;
+}
+
+.routes li {
+  font-size: 0.75rem;
+  line-height: 1.4;
+  color: var(--ink-2);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.routeM {
+  display: inline-block;
+  width: 60px;
+  color: var(--ember-2);
+}
+
+@media (max-width: 1023px) {
+  .step {
+    grid-template-columns: 40px minmax(0, 1fr);
+    row-gap: 20px;
+  }
+  .visual {
+    grid-column: 2;
+    justify-self: stretch;
+  }
+}
+
+@media (max-width: 520px) {
+  .section {
+    padding-block: var(--s-9) var(--s-8);
+  }
+  .step {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .num {
+    padding-top: 0;
+  }
+  .visual {
+    grid-column: 1;
+  }
+  .snapRow {
+    grid-template-columns: 64px minmax(0, 1fr) 16px;
+  }
+  .snapType {
+    display: none;
+  }
+}
