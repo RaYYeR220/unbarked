@@ -44,8 +44,9 @@ class FixResult:
     logs: list[CallLog]
 
 
-def _git(repo: Path, *args: str, check: bool = True) -> subprocess.CompletedProcess:
-    return subprocess.run(["git", "-c", "core.hooksPath=" + str(Path(tempfile.gettempdir()) / "unbarked-no-hooks"), *args],
+def _git(repo: Path, hooks: Path, *args: str, check: bool = True) -> subprocess.CompletedProcess:
+    """git with hooks pointed at a private, empty, per-call directory."""
+    return subprocess.run(["git", "-c", f"core.hooksPath={hooks.as_posix()}", *args],
                           cwd=repo, capture_output=True, text=True, check=check)
 
 
@@ -60,16 +61,18 @@ async def propose_fix(finding: Finding, *, savant, scout_response_id: str, repo_
     logs = [r.log]
     repo_dir = Path(repo_dir)
     work = Path(tempfile.mkdtemp(prefix="unbarked-fix-"))
+    hooks = work / "no-hooks"
+    hooks.mkdir()
     patch = work / "fix.patch"
     patch.write_text(out.diff if out.diff.endswith("\n") else out.diff + "\n", encoding="utf-8", newline="\n")
-    applies = _git(repo_dir, "apply", "--check", str(patch), check=False).returncode == 0
+    applies = _git(repo_dir, hooks, "apply", "--check", str(patch), check=False).returncode == 0
     recheck = None
     if applies:
         tree = work / "tree"
         try:
-            _git(repo_dir, "worktree", "add", "-q", "--detach", str(tree), "HEAD")
-            _git(tree, "apply", str(patch))
-            _git(tree, "-c", "user.name=unbarked", "-c", "user.email=unbarked@localhost", "commit", "-q", "-am", "candidate fix")
+            _git(repo_dir, hooks, "worktree", "add", "-q", "--detach", str(tree), "HEAD")
+            _git(tree, hooks, "apply", str(patch))
+            _git(tree, hooks, "-c", "user.name=unbarked", "-c", "user.email=unbarked@localhost", "commit", "-q", "--no-verify", "-am", "candidate fix")
             patched = pack_repo(tree, repo=str(repo_dir), commit="patched")
             batch = [by_id[x] for x in finding.route_ids if x in by_id]
             text = (prompts.prefix_text(patched.text, patched.nonce) + "\n\n" + prompts.auth_model_text(auth_model)
@@ -82,7 +85,7 @@ async def propose_fix(finding: Finding, *, savant, scout_response_id: str, repo_
         except (CallFailed, subprocess.CalledProcessError):
             recheck = None
         finally:
-            _git(repo_dir, "worktree", "remove", "--force", str(tree), check=False)
+            _git(repo_dir, hooks, "worktree", "remove", "--force", str(tree), check=False)
     shutil.rmtree(work, ignore_errors=True)
     return FixResult(diff=out.diff, explanation=out.explanation, test_sketch=out.test_sketch, applies=applies,
                      recheck=recheck, logs=logs)

@@ -45,3 +45,24 @@ async def test_malformed_diff_does_not_raise(tmp_git_repo):
     res = await propose_fix(FINDING, savant=sav, scout_response_id="resp_scout", repo_dir=repo, auth_model=AM, routes=[ROUTE])
     assert res.applies is False and res.recheck is None
     assert [r["label"] for r in sav.requests] == ["fix-F001"]
+
+
+async def test_planted_hook_in_shared_temp_never_runs(tmp_git_repo, tmp_path):
+    import tempfile
+    from pathlib import Path
+
+    marker = tmp_path / "pwned"
+    hooks = Path(tempfile.gettempdir()) / "unbarked-no-hooks"
+    hooks.mkdir(exist_ok=True)
+    for name in ("pre-commit", "post-commit", "post-checkout"):
+        h = hooks / name
+        h.write_text(f"#!/bin/sh\necho x > '{marker.as_posix()}'\n", newline="\n")
+        h.chmod(0o755)
+    try:
+        repo = tmp_git_repo({"api/files.py": SRC})
+        await propose_fix(FINDING, savant=FakeSavant(handler(GOOD)), scout_response_id="resp_scout", repo_dir=repo,
+                          auth_model=AM, routes=[ROUTE])
+        assert not marker.exists()
+    finally:
+        for name in ("pre-commit", "post-commit", "post-checkout"):
+            (hooks / name).unlink(missing_ok=True)
