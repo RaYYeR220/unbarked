@@ -71,3 +71,16 @@ def test_cli_diff_markdown_for_pr_comment(tmp_path):
     res = CliRunner().invoke(app, ["diff", str(base), str(head), "--markdown"])
     assert res.exit_code == 1
     assert res.output.startswith("### Unbarked") and "| `PUT /x` |" in res.output
+
+
+def test_markdown_cells_are_escaped(tmp_path):
+    base, head = tmp_path / "base.json", tmp_path / "head.json"
+    base.write_text(sample_run().model_dump_json())
+    run = _flag(sample_run(), "R0010", "GET", "/x`|y\n## injected", "flagged")
+    v = run.verdicts[-1].model_copy(update={"violation": "ping @octocat | see ```evil``` \r\n- [x] done" + "a" * 500})
+    run = run.model_copy(update={"verdicts": run.verdicts[:-1] + [v]})
+    head.write_text(run.model_dump_json())
+    out = CliRunner().invoke(app, ["diff", str(base), str(head), "--markdown"]).output
+    row = next(l for l in out.splitlines() if "/x" in l)
+    assert row.count("|") == 4 and "`|" not in row and "```" not in row and "@octocat" not in row
+    assert "## injected" not in out.split(row)[1] and len(row) < 600

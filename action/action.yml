@@ -15,18 +15,18 @@ inputs:
     description: Fail the check when the change adds an authorization gap
     default: "true"
   version:
-    description: Git ref of Unbarked to install
-    default: main
+    description: Git ref (release tag or commit) of Unbarked to install
+    default: v0.1.0
 runs:
   using: composite
   steps:
-    - uses: astral-sh/setup-uv@v6
+    - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
     - name: Install Unbarked
       shell: bash
       run: uv tool install "git+https://github.com/RaYYeR220/unbarked@${{ inputs.version }}"
     - name: Restore the base commit's run
       id: base-cache
-      uses: actions/cache/restore@v4
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: .unbarked/base
         key: unbarked-run-${{ github.event.pull_request.base.sha }}
@@ -41,7 +41,7 @@ runs:
         unbarked audit .unbarked/base-tree --out .unbarked/base --budget-usd "${{ inputs.budget-usd }}"
     - name: Save the base run
       if: steps.base-cache.outputs.cache-hit != 'true'
-      uses: actions/cache/save@v4
+      uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: .unbarked/base
         key: unbarked-run-${{ github.event.pull_request.base.sha }}
@@ -64,7 +64,7 @@ runs:
         echo "new=$code" >> "$GITHUB_OUTPUT"
     - name: Upload SARIF to code scanning
       if: always()
-      uses: github/codeql-action/upload-sarif@v3
+      uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
       with:
         sarif_file: .unbarked/head/findings.sarif
         category: unbarked

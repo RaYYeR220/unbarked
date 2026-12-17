@@ -99,6 +99,12 @@ def audit(target: str = typer.Argument(..., help="Local git checkout or https://
     console.print(f"report: {paths['html']}")
 
 
+def _md_cell(text: str, limit: int) -> str:
+    """Make untrusted text safe inside one Markdown table cell: no breaks, pipes, backticks or @-mentions."""
+    t = " ".join(str(text).split()).replace("|", "/").replace("`", "'").replace("@", "@\u200b")
+    return t if len(t) <= limit else t[: limit - 1] + "…"
+
+
 @app.command()
 def diff(base: Path, head: Path, markdown: bool = typer.Option(False, help="Print a pull-request comment")) -> None:
     """Routes flagged in HEAD's run that were not flagged in BASE's. Exit code 1 if any."""
@@ -111,9 +117,9 @@ def diff(base: Path, head: Path, markdown: bool = typer.Option(False, help="Prin
             lines += [f"{len(new)} route(s) in this change lack an authorization check their siblings have:", "",
                       "| Route | Where | Why |", "|---|---|---|"]
             for d in new:
-                route = " ".join(x for x in (d["method"], d["path"]) if x)
-                why = (d["violation"] or "").replace("|", "/")
-                lines.append(f"| `{route}` | `{d['file']}:{d['line']}` | {why} |")
+                route = _md_cell(" ".join(x for x in (d["method"], d["path"]) if x), 120)
+                where = _md_cell(f"{d['file']}:{d['line']}", 160)
+                lines.append(f"| `{route}` | `{where}` | {_md_cell(d['violation'] or '', 300)} |")
         else:
             lines.append(f"No new authorization gaps across {h.ledger.total} routes.")
         print("\n".join(lines))
