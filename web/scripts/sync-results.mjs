@@ -24,6 +24,11 @@ const writeJson = (p, v) => {
   fs.writeFileSync(p, JSON.stringify(v));
 };
 
+if (!useFixtures && !fs.existsSync(RESULTS) && fs.existsSync(path.join(OUT, "index.json"))) {
+  // Remote builds upload only web/: keep the copy synced before the upload.
+  console.log("sync-results: ../results not present, keeping existing public/data");
+  process.exit(0);
+}
 fs.rmSync(OUT, { recursive: true, force: true });
 fs.mkdirSync(OUT, { recursive: true });
 

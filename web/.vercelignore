@@ -1,0 +1,2 @@
+# Upload the synced benchmark copy with CLI deploys (it is gitignored for the repo)
+!public/data/
