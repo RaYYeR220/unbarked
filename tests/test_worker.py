@@ -103,3 +103,18 @@ def test_spoofed_leftmost_forwarded_for_does_not_reset_cap(client):
     ok = [client.post("/runs", json={"github_url": f"https://github.com/o/s{i}"},
                       headers={"x-forwarded-for": f"10.0.0.{i}, 7.7.7.7"}).status_code for i in range(3)]
     assert ok == [200, 200, 429]
+
+
+def test_live_rerun_of_a_bench_case_audits_its_vulnerable_commit(tmp_path):
+    calls = []
+    app = create_app(store=LocalStore(tmp_path), audit_fn=fake_audit_factory(calls), resolve=lambda u, r: "x" * 40,
+                     case_ids={"case-1"}, case_commits={"case-1": ("https://github.com/o/r", "b" * 40)},
+                     daily_cap=5, per_ip_cap=5, queue_cap=5)
+    with TestClient(app) as c:
+        r = c.post("/runs", json={"case_id": "case-1", "live": True})
+        assert r.status_code == 200 and r.json()["private"] is False and len(r.json()["run_id"]) == 32
+        for _ in range(50):
+            if c.get(f"/runs/{r.json()['run_id']}").json()["status"] == "done":
+                break
+            time.sleep(0.05)
+    assert calls == [("https://github.com/o/r", "b" * 40)]

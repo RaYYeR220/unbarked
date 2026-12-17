@@ -74,7 +74,8 @@ def replay_events(run: RunResult) -> list[dict]:
 
 
 def create_app(*, store, audit_fn: AuditFn, resolve: Callable[[str, str | None], str], case_ids: set[str],
-               daily_cap: int = 20, per_ip_cap: int = 2, queue_cap: int = 5, origins: list[str] | None = None) -> FastAPI:
+               daily_cap: int = 20, per_ip_cap: int = 2, queue_cap: int = 5, origins: list[str] | None = None,
+               case_commits: dict[str, tuple[str, str]] | None = None) -> FastAPI:
     jobs: dict[str, Job] = {}
     queue: asyncio.Queue[Job] = asyncio.Queue()
     counts = {"day": time.strftime("%Y-%m-%d"), "total": 0, "ip": defaultdict(int), "reserved": 0}
@@ -125,16 +126,24 @@ def create_app(*, store, audit_fn: AuditFn, resolve: Callable[[str, str | None],
 
     @app.post("/runs")
     async def create_run(req: RunRequest, request: Request) -> dict:
+        live_case = None
         if req.case_id:
             if req.case_id not in case_ids:
                 raise HTTPException(404, "unknown case")
-            return {"run_id": _bench_job(req.case_id).run_id, "private": False}
-        if not req.github_url:
+            if not req.live:
+                return {"run_id": _bench_job(req.case_id).run_id, "private": False}
+            live_case = (case_commits or {}).get(req.case_id)
+            if live_case is None:
+                raise HTTPException(404, "no commit known for this case")
+        elif not req.github_url:
             raise HTTPException(400, "case_id or github_url required")
-        try:
-            url, ref = parse_github_url(req.github_url)
-        except ValueError as e:
-            raise HTTPException(400, str(e)) from e
+        if live_case:
+            url, ref = live_case
+        else:
+            try:
+                url, ref = parse_github_url(req.github_url)
+            except ValueError as e:
+                raise HTTPException(400, str(e)) from e
         today = time.strftime("%Y-%m-%d")
         if counts["day"] != today:
             counts.update(day=today, total=0, ip=defaultdict(int), reserved=counts["reserved"])
@@ -150,17 +159,17 @@ def create_app(*, store, audit_fn: AuditFn, resolve: Callable[[str, str | None],
         counts["ip"][ip] += 1
         counts["reserved"] += 1
         try:
-            sha = await asyncio.to_thread(resolve, url, ref)
+            sha = ref if live_case else await asyncio.to_thread(resolve, url, ref)
         except (ValueError, RuntimeError) as e:
             counts["total"] -= 1
             counts["ip"][ip] -= 1
             raise HTTPException(400, f"cannot resolve that repository/ref: {e}") from e
         finally:
             counts["reserved"] -= 1
-        job = Job(run_id=uuid.uuid4().hex, private=True, url=url, sha=sha)
+        job = Job(run_id=uuid.uuid4().hex, private=live_case is None, url=url, sha=sha)
         jobs[job.run_id] = job
         await queue.put(job)
-        return {"run_id": job.run_id, "private": True, "position": queue.qsize()}
+        return {"run_id": job.run_id, "private": job.private, "position": queue.qsize()}
 
     def _get(run_id: str) -> Job:
         if run_id.startswith("bench-"):
@@ -228,4 +237,5 @@ def production_app() -> FastAPI:  # pragma: no cover - wired on Cloud Run
 
     return create_app(store=GCSStore(os.environ.get("RUNS_BUCKET", "unbarked-runs")), audit_fn=run_audit,
                       resolve=resolve_ref, case_ids={c.id for c in load_cases()},
+                      case_commits={c.id: (c.repo, c.vulnerable_commit) for c in load_cases()},
                       origins=os.environ.get("WEB_ORIGINS", "*").split(","))
