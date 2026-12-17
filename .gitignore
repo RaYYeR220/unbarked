@@ -1,0 +1,12 @@
+.cache/
+.venv/
+runs/
+__pycache__/
+*.pyc
+*.env
+.env*
+web/node_modules/
+web/.next/
+.vercel/
+.superpowers/
+.pytest_cache/

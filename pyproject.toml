@@ -1,0 +1,40 @@
+[project]
+name = "unbarked"
+version = "0.1.0"
+description = "Find the authorization check that isn't there: whole-repo access-control audits in one long-context read."
+authors = [{ name = "RaYYeR220", email = "egorslavutich@gmail.com" }]
+license = "MIT"
+requires-python = ">=3.12"
+dependencies = [
+    "bm25s>=0.3.17",
+    "httpx>=0.29.0",
+    "jinja2>=3.1.6",
+    "openai>=3.72.0",
+    "pydantic>=2.14.4",
+    "rich>=15.0.0",
+    "tokenizers<1.0",
+    "typer>=0.29.4",
+]
+
+[project.scripts]
+unbarked = "unbarked.cli:app"
+
+[build-system]
+requires = ["uv_build>=0.11.23,<0.12.0"]
+build-backend = "uv_build"
+
+[tool.uv.build-backend]
+module-root = ""
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+
+[dependency-groups]
+dev = [
+    "pytest>=9.2.0",
+    "pytest-asyncio>=1.5.0",
+    "respx>=0.23.1",
+]
