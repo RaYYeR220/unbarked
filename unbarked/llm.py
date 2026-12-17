@@ -125,7 +125,7 @@ class Savant(_Client):
     async def respond(self, input: str | list[dict], *, label: str, previous_response_id: str | None = None,
                       schema: dict | None = None, schema_name: str = "out", max_output_tokens: int = 48_000,
                       effort: Literal["low", "high", "max"] = "high", cache_key: str | None = None,
-                      tools: list[dict] | None = None) -> LLMResult:
+                      tools: list[dict] | None = None, tool_choice: str | dict | None = None) -> LLMResult:
         body: dict = {"model": self.model, "input": input, "stream": True,
                       "max_output_tokens": max(max_output_tokens, 32_000), "reasoning": {"effort": effort}}
         if previous_response_id:
@@ -136,6 +136,8 @@ class Savant(_Client):
             body["prompt_cache_key"] = cache_key
         if tools:
             body["tools"] = tools
+        if tool_choice is not None:
+            body["tool_choice"] = tool_choice
 
         async def attempt() -> LLMResult:
             t0 = time.monotonic()

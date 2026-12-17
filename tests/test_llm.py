@@ -127,3 +127,14 @@ async def test_snap_body_and_answers():
     assert body["model"] == "subq-snap-1.3" and body["state"] == "state text" and "q" in body["questions"]
     assert ans == {"q": {"type": "noul", "noul": 0.8}}
     assert snap.calls[0].cost_usd == pytest.approx(500 * 0.04 / 1e6)
+
+
+@respx.mock
+async def test_tools_and_tool_choice_passed_through():
+    route = respx.post(f"{BASE}/responses").mock(return_value=ok_stream(completed("")))
+    tools = [{"type": "function", "name": "grep", "parameters": {"type": "object"}}]
+    r = await savant().respond([{"role": "user", "content": "x"}], label="t", tools=tools,
+                               tool_choice={"type": "function", "name": "grep"})
+    body = json.loads(route.calls[0].request.content)
+    assert body["tools"] == tools and body["tool_choice"] == {"type": "function", "name": "grep"}
+    assert r.raw["output"][1]["type"] == "message"
