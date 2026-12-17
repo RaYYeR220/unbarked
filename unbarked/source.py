@@ -83,18 +83,24 @@ def parse_github_url(url: str) -> tuple[str, str | None]:
 
 
 def resolve_ref(repo_url: str, ref: str | None, *, allow_file: bool = False) -> str:
-    """Turn a branch/tag (or None = default branch) into a commit sha with `git ls-remote`."""
+    """Turn a branch/tag (or None = default branch) into a commit sha with `git ls-remote`.
+
+    Matches ref names exactly, in a fixed order (peeled tag, tag, branch); ambiguous input is rejected.
+    """
     if ref and re.fullmatch(r"[0-9a-f]{40}", ref):
         return ref
+    wanted = ["HEAD"] if not ref else [f"refs/tags/{ref}^{{}}", f"refs/tags/{ref}", f"refs/heads/{ref}"]
     with tempfile.TemporaryDirectory() as hooks:
         flags = _hardening(allow_file, Path(hooks))
-        target = ref or "HEAD"
-        r = subprocess.run(["git", *flags, "ls-remote", "--", repo_url, target, f"refs/heads/{target}", f"refs/tags/{target}"],
+        patterns = ["HEAD"] if not ref else [f"refs/tags/{ref}", f"refs/tags/{ref}^{{}}", f"refs/heads/{ref}"]
+        r = subprocess.run(["git", *flags, "ls-remote", "--", repo_url, *patterns],
                            env=_git_env(), capture_output=True, text=True)
     if r.returncode != 0:
         raise RuntimeError(f"git ls-remote failed: {r.stderr.strip()[:300]}")
-    lines = [ln.split("\t") for ln in r.stdout.splitlines() if "\t" in ln]
-    if not lines:
-        raise ValueError(f"ref {target!r} not found in {repo_url}")
-    peeled = [sha for sha, name in lines if name.endswith("^{}")]
-    return peeled[0] if peeled else lines[0][0]
+    found = {name: sha for sha, name in (ln.split("\t", 1) for ln in r.stdout.splitlines() if "\t" in ln)}
+    if ref and f"refs/tags/{ref}" in found and f"refs/heads/{ref}" in found:
+        raise ValueError(f"ref {ref!r} is both a tag and a branch; pass a commit sha")
+    for name in wanted:
+        if name in found:
+            return found[name]
+    raise ValueError(f"ref {ref or 'HEAD'!r} not found in {repo_url}")
