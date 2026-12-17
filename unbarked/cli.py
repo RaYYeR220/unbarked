@@ -149,6 +149,7 @@ def bench_run(arms: str = typer.Option("full-fork", help="Comma-separated arms, 
               budget_usd: float = typer.Option(40.0, help="Hard cap on list-price spend for this invocation"),
               tpm: int = typer.Option(4_500_000, help="Client-side input tokens per minute"),
               concurrency: int = typer.Option(8, help="Max concurrent Savant requests in this process"),
+              model: str = typer.Option("subq-savant-1.4", help="Savant model id (the -latest alias uses a separate limit pool)"),
               shard: str = typer.Option("", help="i/n: run only every n-th selected case starting at i (parallel processes)"),
               results: Path = typer.Option(Path("results")), runs: Path = typer.Option(Path("runs")),
               cache: Path = typer.Option(CACHE)) -> None:
@@ -167,7 +168,7 @@ def bench_run(arms: str = typer.Option("full-fork", help="Comma-separated arms, 
         selected = selected[i::n]
     key = load_key()
     budget = Budget(budget_usd)
-    savant, snap = Savant(key, budget), Snap(key, budget)
+    savant, snap = Savant(key, budget, model=model), Snap(key, budget)
     savant.limiter = TokenRateLimiter(tpm)
     savant.max_concurrency = concurrency
 
