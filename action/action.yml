@@ -1,0 +1,76 @@
+name: Unbarked
+description: Flag pull requests that add a route missing the authorization check its sibling routes have.
+author: RaYYeR220
+branding:
+  icon: eye
+  color: red
+inputs:
+  subq-api-key:
+    description: SubQ API key (store it as a repository secret)
+    required: true
+  budget-usd:
+    description: Hard cap on list-price spend per run
+    default: "3"
+  fail-on-new:
+    description: Fail the check when the change adds an authorization gap
+    default: "true"
+  version:
+    description: Git ref of Unbarked to install
+    default: main
+runs:
+  using: composite
+  steps:
+    - uses: astral-sh/setup-uv@v6
+    - name: Install Unbarked
+      shell: bash
+      run: uv tool install "git+https://github.com/RaYYeR220/unbarked@${{ inputs.version }}"
+    - name: Restore the base commit's run
+      id: base-cache
+      uses: actions/cache/restore@v4
+      with:
+        path: .unbarked/base
+        key: unbarked-run-${{ github.event.pull_request.base.sha }}
+    - name: Audit the base commit (cache miss only)
+      if: steps.base-cache.outputs.cache-hit != 'true'
+      shell: bash
+      env:
+        SUBQ_API_KEY: ${{ inputs.subq-api-key }}
+      run: |
+        git fetch --no-tags --depth 1 origin "${{ github.event.pull_request.base.sha }}"
+        git worktree add --detach .unbarked/base-tree "${{ github.event.pull_request.base.sha }}"
+        unbarked audit .unbarked/base-tree --out .unbarked/base --budget-usd "${{ inputs.budget-usd }}"
+    - name: Save the base run
+      if: steps.base-cache.outputs.cache-hit != 'true'
+      uses: actions/cache/save@v4
+      with:
+        path: .unbarked/base
+        key: unbarked-run-${{ github.event.pull_request.base.sha }}
+    - name: Audit the pull request head
+      shell: bash
+      env:
+        SUBQ_API_KEY: ${{ inputs.subq-api-key }}
+      run: unbarked audit . --out .unbarked/head --budget-usd "${{ inputs.budget-usd }}"
+    - name: Compare and comment
+      id: diff
+      shell: bash
+      env:
+        GH_TOKEN: ${{ github.token }}
+      run: |
+        set +e
+        unbarked diff .unbarked/base/run.json .unbarked/head/run.json --markdown > .unbarked/comment.md
+        code=$?
+        set -e
+        gh pr comment "${{ github.event.pull_request.number }}" --body-file .unbarked/comment.md
+        echo "new=$code" >> "$GITHUB_OUTPUT"
+    - name: Upload SARIF to code scanning
+      if: always()
+      uses: github/codeql-action/upload-sarif@v3
+      with:
+        sarif_file: .unbarked/head/findings.sarif
+        category: unbarked
+    - name: Fail on new gaps
+      if: inputs.fail-on-new == 'true' && steps.diff.outputs.new == '1'
+      shell: bash
+      run: |
+        echo "This change adds a route without the authorization check its siblings have."
+        exit 1

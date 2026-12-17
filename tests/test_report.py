@@ -62,3 +62,12 @@ def test_cli_diff_exit_code(tmp_path):
     assert res.exit_code == 1 and "PUT /x" in res.output
     res2 = CliRunner().invoke(app, ["diff", str(base), str(base)])
     assert res2.exit_code == 0
+
+
+def test_cli_diff_markdown_for_pr_comment(tmp_path):
+    base, head = tmp_path / "base.json", tmp_path / "head.json"
+    base.write_text(sample_run().model_dump_json())
+    head.write_text(_flag(sample_run(), "R0009", "PUT", "/x", "flagged").model_dump_json())
+    res = CliRunner().invoke(app, ["diff", str(base), str(head), "--markdown"])
+    assert res.exit_code == 1
+    assert res.output.startswith("### Unbarked") and "| `PUT /x` |" in res.output

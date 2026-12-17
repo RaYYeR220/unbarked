@@ -77,7 +77,7 @@ def create_app(*, store, audit_fn: AuditFn, resolve: Callable[[str, str | None],
                daily_cap: int = 20, per_ip_cap: int = 2, queue_cap: int = 5, origins: list[str] | None = None) -> FastAPI:
     jobs: dict[str, Job] = {}
     queue: asyncio.Queue[Job] = asyncio.Queue()
-    counts = {"day": time.strftime("%Y-%m-%d"), "total": 0, "ip": defaultdict(int)}
+    counts = {"day": time.strftime("%Y-%m-%d"), "total": 0, "ip": defaultdict(int), "reserved": 0}
 
     async def worker_loop() -> None:
         while True:
@@ -137,18 +137,26 @@ def create_app(*, store, audit_fn: AuditFn, resolve: Callable[[str, str | None],
             raise HTTPException(400, str(e)) from e
         today = time.strftime("%Y-%m-%d")
         if counts["day"] != today:
-            counts.update(day=today, total=0, ip=defaultdict(int))
-        ip = (request.headers.get("x-forwarded-for") or (request.client.host if request.client else "?")).split(",")[0].strip()
+            counts.update(day=today, total=0, ip=defaultdict(int), reserved=counts["reserved"])
+        # Cloud Run's front end appends the real client address last; earlier entries are client-supplied.
+        xff = request.headers.get("x-forwarded-for")
+        ip = xff.split(",")[-1].strip() if xff else (request.client.host if request.client else "?")
+        # Reserve the slot synchronously (no await between check and increment), roll back on failure.
         if counts["total"] >= daily_cap or counts["ip"][ip] >= per_ip_cap:
             raise HTTPException(429, "daily live-run limit reached; benchmark cases stay available")
-        if queue.qsize() >= queue_cap:
+        if queue.qsize() + counts["reserved"] >= queue_cap:
             raise HTTPException(503, "queue full, try again in a few minutes")
+        counts["total"] += 1
+        counts["ip"][ip] += 1
+        counts["reserved"] += 1
         try:
             sha = await asyncio.to_thread(resolve, url, ref)
         except (ValueError, RuntimeError) as e:
+            counts["total"] -= 1
+            counts["ip"][ip] -= 1
             raise HTTPException(400, f"cannot resolve that repository/ref: {e}") from e
-        counts["total"] += 1
-        counts["ip"][ip] += 1
+        finally:
+            counts["reserved"] -= 1
         job = Job(run_id=uuid.uuid4().hex, private=True, url=url, sha=sha)
         jobs[job.run_id] = job
         await queue.put(job)

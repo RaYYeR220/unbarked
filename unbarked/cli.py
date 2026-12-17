@@ -100,11 +100,26 @@ def audit(target: str = typer.Argument(..., help="Local git checkout or https://
 
 
 @app.command()
-def diff(base: Path, head: Path) -> None:
+def diff(base: Path, head: Path, markdown: bool = typer.Option(False, help="Print a pull-request comment")) -> None:
     """Routes flagged in HEAD's run that were not flagged in BASE's. Exit code 1 if any."""
     b = RunResult.model_validate_json(base.read_text(encoding="utf-8"))
     h = RunResult.model_validate_json(head.read_text(encoding="utf-8"))
     new = diff_runs(b, h)
+    if markdown:
+        lines = ["### Unbarked", ""]
+        if new:
+            lines += [f"{len(new)} route(s) in this change lack an authorization check their siblings have:", "",
+                      "| Route | Where | Why |", "|---|---|---|"]
+            for d in new:
+                route = " ".join(x for x in (d["method"], d["path"]) if x)
+                why = (d["violation"] or "").replace("|", "/")
+                lines.append(f"| `{route}` | `{d['file']}:{d['line']}` | {why} |")
+        else:
+            lines.append(f"No new authorization gaps across {h.ledger.total} routes.")
+        print("\n".join(lines))
+        if new:
+            raise typer.Exit(1)
+        return
     for d in new:
         console.print(f"NEW  {d['method'] or ''} {d['path'] or ''}  {d['file']}:{d['line']}  {d['violation'] or ''}".strip())
     if new:

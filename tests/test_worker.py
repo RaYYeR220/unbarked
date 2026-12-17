@@ -78,3 +78,28 @@ def test_private_runs_not_listed(client):
     client.post("/runs", json={"github_url": "https://github.com/o/r"})
     listed = client.get("/cases").json()
     assert listed == [{"case_id": "case-1", "run_id": "bench-case-1"}]
+
+
+async def test_concurrent_requests_cannot_exceed_per_ip_cap(tmp_path):
+    import asyncio
+
+    import httpx
+
+    def slow_resolve(url, ref):
+        time.sleep(0.2)
+        return "a" * 40
+
+    app = create_app(store=LocalStore(tmp_path), audit_fn=fake_audit_factory([]), resolve=slow_resolve,
+                     case_ids=set(), daily_cap=100, per_ip_cap=2, queue_cap=50)
+    async with app.router.lifespan_context(app):
+        transport = httpx.ASGITransport(app=app)
+        async with httpx.AsyncClient(transport=transport, base_url="http://t") as c:
+            rs = await asyncio.gather(*(c.post("/runs", json={"github_url": f"https://github.com/o/r{i}"},
+                                              headers={"x-forwarded-for": "5.5.5.5"}) for i in range(5)))
+    assert sorted(r.status_code for r in rs) == [200, 200, 429, 429, 429]
+
+
+def test_spoofed_leftmost_forwarded_for_does_not_reset_cap(client):
+    ok = [client.post("/runs", json={"github_url": f"https://github.com/o/s{i}"},
+                      headers={"x-forwarded-for": f"10.0.0.{i}, 7.7.7.7"}).status_code for i in range(3)]
+    assert ok == [200, 200, 429]
