@@ -86,3 +86,12 @@ def test_lenient_bad_enum_becomes_unsure():
 
     out = lenient(ForkOut, {"verdicts": [{"route_id": "R1", "status": "maybe"}], "extra_routes": []})
     assert out.verdicts[0].status == "unsure"
+
+
+def test_lenient_unwraps_single_key_envelope():
+    from unbarked.models import AuthModel, lenient
+
+    inner = {"principals": ["user"], "roles": ["admin"], "ownership": "o", "guards": [], "route_patterns": [],
+             "route_files": ["a.py"], "notes": ""}
+    assert lenient(AuthModel, {"auth_model": inner}).route_files == ["a.py"]
+    assert lenient(AuthModel, {"result": {"authorization_model": inner}}).roles == ["admin"]

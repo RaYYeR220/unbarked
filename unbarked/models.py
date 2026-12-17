@@ -211,6 +211,14 @@ def lenient(model: type[BaseModel], data: dict):
     import typing
 
     data = data if isinstance(data, dict) else {}
+    # Some responses wrap the object in an envelope key (often the schema name); unwrap up to two levels.
+    for _ in range(2):
+        if data and not (set(data) & set(model.model_fields)) and len(data) == 1:
+            inner = next(iter(data.values()))
+            if isinstance(inner, dict):
+                data = inner
+                continue
+        break
     hints = typing.get_type_hints(model)
     values = {}
     for name, field in model.model_fields.items():
