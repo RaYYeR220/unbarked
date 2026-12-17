@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import os
 import re
+import secrets
 import subprocess
 import sys
 from collections import Counter
@@ -58,6 +59,7 @@ class Pack:
     total_tokens: int
     dropped: dict[str, int] = field(default_factory=Counter)
     over_budget: bool = False
+    nonce: str = ""
 
     def stats(self) -> dict:
         return {"repo": self.repo, "commit": self.commit, "tier": self.tier, "files": len(self.files),
@@ -131,10 +133,15 @@ def _tracked(repo_dir: Path) -> list[tuple[str, bool]]:
     return items
 
 
-def _wrap(path: str, text: str) -> str:
+_UNSAFE_PATH = re.compile(r"[\x00-\x1f\x7f<>]")
+
+
+def _wrap(path: str, text: str, nonce: str) -> str:
+    """One file block. The per-pack nonce makes the boundaries unforgeable by repo content."""
     n = text.count("\n") + (0 if text.endswith("\n") or not text else 1)
     body = text if text.endswith("\n") or not text else text + "\n"
-    return f"<<<FILE path={path} lines={n}>>>\n{body}<<<END FILE>>>\n"
+    safe = _UNSAFE_PATH.sub("_", path)
+    return f"<<<FILE {nonce} path={safe} lines={n}>>>\n{body}<<<END FILE {nonce}>>>\n"
 
 
 def pack_repo(repo_dir: Path, *, repo: str, commit: str, budget: int = DEFAULT_BUDGET) -> Pack:
@@ -180,14 +187,15 @@ def pack_repo(repo_dir: Path, *, repo: str, commit: str, budget: int = DEFAULT_B
             base_drop[reason] += 1
     dropped.update(base_drop)
 
-    wrapped = {p: _wrap(p, texts[p]) for p in tier1}
+    nonce = secrets.token_hex(8)
+    wrapped = {p: _wrap(p, texts[p], nonce) for p in tier1}
     tok = dict(zip(tier1, count_tokens([wrapped[p] for p in tier1])))
 
     def build(paths: list[str], tier: int, extra: Counter) -> Pack:
         files = [RepoFile(p, texts[p], tok[p]) for p in paths]
         total = sum(f.tokens for f in files)
         return Pack(repo=repo, commit=commit, tier=tier, files=files, text="".join(wrapped[p] for p in paths),
-                    total_tokens=total, dropped=dropped + extra, over_budget=total > budget)
+                    total_tokens=total, dropped=dropped + extra, over_budget=total > budget, nonce=nonce)
 
     pack = build(tier1, 1, Counter())
     if not pack.over_budget:
