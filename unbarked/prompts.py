@@ -25,7 +25,11 @@ Return JSON with:
 - roles: role or permission names the code defines.
 - ownership: one paragraph on how records are tied to principals (owner fields, organizations/workspaces/tenants, sharing, ACLs, visibility flags).
 - guards: every reusable authorization mechanism (decorators, dependencies, middleware, base classes/mixins/permission classes, helper functions, policy objects, query-scoping helpers): its name, kind, exactly what it enforces, and one verbatim quote from its definition.
-- route_patterns: Python `re` regexes (compiled with re.MULTILINE) that each match the ONE line where a request handler/route is declared, for every convention this app uses (decorators, router.get(...), app.route, urlpatterns path(...), router.register(...), class-based views, tRPC procedures, API route files, GraphQL resolvers, websocket handlers, RPC methods). For each: `globs` (fnmatch patterns on repo-relative paths) selecting the files where it applies, `method_group` and `path_group` (capture group numbers, or null), and a short `note`. Cover every convention; precision matters more than elegance.
+- route_patterns: Python `re` regexes (compiled with re.MULTILINE) that each match a place where a route is REGISTERED, i.e. bound to a URL or operation, exactly once per route, for every convention this app uses (decorators, router.get(...), app.route, urlpatterns path(...), router.register(...), endpoint config objects, tRPC procedures, file-based API routes, GraphQL resolvers, websocket handlers, RPC methods). Rules:
+  - One match = one route. If a declaration spans several lines (for example an object with `path:`, `method:` and `handler:` keys), write ONE pattern that spans those lines (use `\s*` and `\n`) and captures the method and the path in the same match. Never write separate patterns for the path, the method and the handler of the same route.
+  - Do not match where handler functions are merely defined; match where they are registered.
+  - For each pattern: `globs` (fnmatch patterns on repo-relative paths) selecting the files where it applies, `method_group` and `path_group` (capture group numbers, or null), and a short `note`.
+  - Cover every convention; precision matters more than elegance.
 - route_files: every file that declares routes or handlers.
 - notes: anything unusual about how requests reach handlers (global middleware, mounted sub-apps, dynamic registration, proxies).
 """
