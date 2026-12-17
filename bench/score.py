@@ -107,7 +107,8 @@ def claude_judge(cache: Path, model: str = JUDGE_MODEL) -> Callable[[Finding, Ca
         if key in seen:
             return bool(seen[key]["match"])
         cmd = ["claude", "-p", "--model", model, "--output-format", "json", "--no-session-persistence",
-               "--disallowedTools", "Bash", "Edit", "Write", "Read", "Grep", "Glob", "WebFetch", "WebSearch", "Task"]
+               "--system-prompt", "You are a precise adjudicator of security findings. Reply with JSON only.",
+               "--tools", "", "--strict-mcp-config", "--disable-slash-commands", "--setting-sources", ""]
         r = subprocess.run(cmd, input=prompt, capture_output=True, text=True, encoding="utf-8", timeout=300)
         try:
             outer = json.loads(r.stdout)
