@@ -53,7 +53,8 @@ def build_inventory(pack: Pack, patterns: list[RoutePattern], route_files: list[
     routes = [Route(id=f"R{i:04d}", method=m, path=p, file=fp, line=ln, decl=d) for i, (fp, ln, m, p, d) in enumerate(found, 1)]
     have = {r.file for r in routes}
     in_pack = {f.path for f in pack.files}
-    unmatched = [f for f in (route_files or []) if f in in_pack and f not in have]
+    named = [f.replace("\\", "/").removeprefix("./").lstrip("/") for f in (route_files or [])]
+    unmatched = list(dict.fromkeys(f for f in named if f in in_pack and f not in have))
     return routes, unmatched
 
 

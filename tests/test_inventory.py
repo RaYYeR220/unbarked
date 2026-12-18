@@ -75,3 +75,10 @@ def test_batching_keeps_files_together_and_respects_max():
     assert ["a.py", "b.py"] in files_per_batch
     assert sum(1 for b in batches if {r.file for r in b} == {"d.py"}) == 3
     assert sum(len(b) for b in batches) == 107
+
+
+def test_route_file_paths_are_normalized():
+    pack = pack_of({"api/files.py": FASTAPI, "api/odd.py": "x = 1\n"})
+    _, unmatched = build_inventory(pack, [pat(r'@router\.(get)\("([^"]+)"', ["**/*.py"], 1, 2)],
+                                   route_files=["./api/odd.py", "api\\files.py"])
+    assert unmatched == ["api/odd.py"]

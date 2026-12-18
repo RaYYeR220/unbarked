@@ -121,3 +121,14 @@ def test_refuted_new_routes_are_listed_for_review(tmp_path):
     head.write_text(h.model_copy(update={"findings": h.findings + [refuted]}).model_dump_json())
     res = CliRunner().invoke(app, ["diff", str(base), str(head), "--markdown"])
     assert res.exit_code == 0 and "DELETE /gone" in res.output and "refuted" in res.output.lower()
+
+
+def test_route_refuted_on_base_but_live_on_head_is_reported():
+    def with_finding(run, rid, refuted):
+        f = Finding(id="F7", route_ids=[rid], title="t", cwe="", claim="", request_shape="", evidence=[],
+                    refuted=refuted, refute_note="", p_vuln=None, severity=None, rank=None)
+        return run.model_copy(update={"findings": run.findings + [f]})
+
+    base = with_finding(_flag(sample_run(), "R0020", "DELETE", "/x/{id}", "flagged"), "R0020", True)
+    head = with_finding(_flag(sample_run(), "R0020", "DELETE", "/x/{id}", "flagged"), "R0020", False)
+    assert [(d["method"], d["path"]) for d in diff_runs(base, head)] == [("DELETE", "/x/{id}")]

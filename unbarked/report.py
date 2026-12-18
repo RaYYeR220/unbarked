@@ -93,5 +93,7 @@ def diff_runs(base: RunResult, head: RunResult, *, refuted_only: bool = False) -
                                                                "line": r.line, "violation": v.violation}
         return out
 
-    before = {**flagged(base), **flagged(base, True)}
+    # A route live on head counts as new unless it was live on base too; a base refutation never hides it
+    # (the change may have removed the very check that refuted it).
+    before = {**flagged(base), **flagged(base, True)} if refuted_only else flagged(base)
     return [d for k, d in flagged(head, refuted_only).items() if k not in before]
