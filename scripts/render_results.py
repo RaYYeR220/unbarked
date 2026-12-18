@@ -9,9 +9,8 @@ from pathlib import Path
 START, END = "<!-- results:start -->", "<!-- results:end -->"
 ARM_NAMES = {
     "full-fork": "**Unbarked** (whole repo in context, forks + refute + Snap)",
-    "full-single": "Savant, whole repo, one request",
     "rag-fork": "Same harness, 128K retrieved context (BM25)",
-    "tool-fork": "Same harness, 128K window + grep/read tools",
+    "full-single": "Savant, whole repo, one request",
     "rag-single": "Savant, 128K retrieved context, one request",
 }
 
@@ -19,7 +18,9 @@ ARM_NAMES = {
 def render_table(summary: dict) -> str:
     rows = ["| | Recall (vulnerable commit) | Paired (silent on fix) | Held-out recall | Findings / case | True bug in top 3 | List-price cost |",
             "|---|---|---|---|---|---|---|"]
-    for arm, s in summary["arms"].items():
+    order = [a for a in ARM_NAMES if a in summary["arms"]] + [a for a in summary["arms"] if a not in ARM_NAMES]
+    for arm in order:
+        s = summary["arms"][arm]
         paired = s["paired"] + (f" ({s['paired_evaluable']} checkable)" if "paired_evaluable" in s else "")
         rows.append(f"| {ARM_NAMES.get(arm, arm)} | {s['recall']} | {paired} | {s.get('held_out_recall', '')} | "
                     f"{s.get('mean_findings', '')} | {s.get('true_rank_top3', '')} | ${s.get('cost_usd', 0):.2f} |")
