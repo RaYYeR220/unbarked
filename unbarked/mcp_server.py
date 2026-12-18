@@ -38,8 +38,10 @@ async def audit_repo(target: str) -> str:
         return f"{pack.total_tokens:,} tokens: larger than the 3.3M-token window. Audit a sub-directory instead."
     key = load_key()
     budget = Budget(5.0)
-    run = await audit(pack, savant=Savant(key, budget), snap=Snap(key, budget), run_dir=RUNS / f"{sha[:12]}",
-                      run_id=sha[:12])
+    import uuid
+
+    run_id = f"{sha[:12]}-{uuid.uuid4().hex[:6]}"  # the working tree may differ from the commit: never resume
+    run = await audit(pack, savant=Savant(key, budget), snap=Snap(key, budget), run_dir=RUNS / run_id, run_id=run_id)
     lines = [f"run_id: {run.run_id} · {run.ledger.total} routes · {run.ledger.flagged} flagged · status {run.status}"]
     for f in run.findings:
         if f.refuted:

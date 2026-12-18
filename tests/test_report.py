@@ -84,3 +84,20 @@ def test_markdown_cells_are_escaped(tmp_path):
     row = next(l for l in out.splitlines() if "/x" in l)
     assert row.count("|") == 4 and "`|" not in row and "```" not in row and "@octocat" not in row
     assert "## injected" not in out.split(row)[1] and len(row) < 600
+
+
+def test_diff_ignores_refuted_findings():
+    base = sample_run()
+    head = _flag(sample_run(), "R0011", "DELETE", "/gone", "flagged")
+    refuted = Finding(id="F9", route_ids=["R0011"], title="t", cwe="", claim="", request_shape="", evidence=[],
+                      refuted=True, refute_note="middleware", p_vuln=None, severity=None, rank=None)
+    head = head.model_copy(update={"findings": head.findings + [refuted]})
+    assert [d["path"] for d in diff_runs(base, head)] == []
+
+
+def test_cli_diff_partial_head_exits_2(tmp_path):
+    base, head = tmp_path / "b.json", tmp_path / "h.json"
+    base.write_text(sample_run().model_dump_json())
+    head.write_text(sample_run().model_copy(update={"status": "partial", "error": "no_routes_found"}).model_dump_json())
+    res = CliRunner().invoke(app, ["diff", str(base), str(head), "--markdown"])
+    assert res.exit_code == 2 and "incomplete" in res.output

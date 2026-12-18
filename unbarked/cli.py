@@ -110,6 +110,10 @@ def diff(base: Path, head: Path, markdown: bool = typer.Option(False, help="Prin
     """Routes flagged in HEAD's run that were not flagged in BASE's. Exit code 1 if any."""
     b = RunResult.model_validate_json(base.read_text(encoding="utf-8"))
     h = RunResult.model_validate_json(head.read_text(encoding="utf-8"))
+    if h.status != "ok":
+        msg = f"The audit of this change is incomplete (status {h.status}: {h.error or 'some forks failed'}); no verdict."
+        print(f"### Unbarked\n\n{msg}" if markdown else msg)
+        raise typer.Exit(2)
     new = diff_runs(b, h)
     if markdown:
         lines = ["### Unbarked", ""]

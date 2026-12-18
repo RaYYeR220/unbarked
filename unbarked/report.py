@@ -79,10 +79,12 @@ def diff_runs(base: RunResult, head: RunResult) -> list[dict]:
 
     def flagged(run: RunResult) -> dict[tuple, dict]:
         st = {v.route_id: v for v in run.verdicts}
+        live = {rid for f in run.findings if not f.refuted for rid in f.route_ids}
+        refuted = {rid for f in run.findings if f.refuted for rid in f.route_ids} - live
         out = {}
         for r in run.routes:
             v = st.get(r.id)
-            if v and v.status == "flagged":
+            if v and v.status == "flagged" and r.id not in refuted:
                 out[(r.method or "", r.path or "", r.file)] = {"method": r.method, "path": r.path, "file": r.file,
                                                                "line": r.line, "violation": v.violation}
         return out
