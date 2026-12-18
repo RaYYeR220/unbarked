@@ -18,7 +18,7 @@ from . import prompts
 from .citations import verify_all
 from .events import Event
 from .inventory import batch_routes, build_inventory
-from .llm import CallFailed
+from .llm import BudgetExceeded, CallFailed
 from .models import (AuthModel, CallLog, Evidence, Finding, ForkOut, Ledger, RefuteOut, Route, RunResult, SingleOut,
                      Verdict, json_schema, lenient)
 from .pack import Pack
@@ -138,11 +138,14 @@ async def _run_batch(run: _Run, savant, context: Context, batch: list[Route], un
         try:
             out = await (_fork_full(run, savant, batch, unmatched, k, n) if context == "full"
                          else _fork_short(run, savant, context, batch, unmatched, k, n))
-        except CallFailed as e:
+        except BudgetExceeded:
+            raise
+        except Exception as e:  # noqa: BLE001 - a failed fork leaves its routes for a resume, never "cleared"
             async with run.lock:
                 run.failed = True
+                run.error = run.error or f"fork {k}: {type(e).__name__}: {str(e)[:280]}"
                 run.save()
-            run.emit("fork_done", k=k, ok=False, error=str(e)[:300])
+            run.emit("fork_done", k=k, ok=False, error=f"{type(e).__name__}: {str(e)[:280]}")
             return set()
     async with run.lock:
         xmap: dict[str, str] = {}
@@ -332,8 +335,12 @@ async def audit(pack: Pack, *, savant, snap=None, context: Context = "full", reu
         for f in run.findings:
             if not f.refuted:
                 run.emit("finding", id=f.id, rank=f.rank, title=f.title, p_vuln=f.p_vuln, route_ids=f.route_ids)
-    except CallFailed as e:
-        run.failed, run.error = True, str(e)[:500]
+    except BudgetExceeded as e:
+        run.failed, run.error = True, f"BudgetExceeded: {e}"
+        run.save()
+        raise
+    except Exception as e:  # noqa: BLE001 - record and persist whatever finished
+        run.failed, run.error = True, f"{type(e).__name__}: {str(e)[:480]}"
     res = run.result()
     run.save()
     run.emit("done", status=res.status, error=res.error, ledger=res.ledger.model_dump(), cost_usd=res.cost_usd)

@@ -158,3 +158,14 @@ async def test_token_rate_limiter_waits_for_window():
     assert slept and now[0] >= 60
     await lim.acquire(5000)  # larger than the whole budget: allowed alone once the window is empty
     assert now[0] >= 120
+
+
+@respx.mock
+async def test_overall_timeout_is_retried_then_fails_cleanly():
+    import asyncio as aio
+
+    respx.post(f"{BASE}/responses").mock(side_effect=[aio.TimeoutError(), aio.TimeoutError()])
+    s = savant()
+    with pytest.raises(CallFailed):
+        await s.respond("hi", label="x")
+    assert len(s.calls) == 1 and s.calls[0].ok is False

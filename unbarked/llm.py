@@ -131,7 +131,8 @@ class _Client:
                     self._fail_log(label, t0, f"rate limited: {e}")
                     raise CallFailed(f"{label}: rate limited after retries: {e}") from e
                 await self._sleep(sleeps.pop(0))
-            except (_Transient, httpx.TimeoutException, httpx.TransportError) as e:
+            except (_Transient, httpx.TimeoutException, httpx.TransportError, asyncio.TimeoutError,
+                    json.JSONDecodeError, KeyError) as e:
                 if transient_left <= 0:
                     self._fail_log(label, t0, f"{type(e).__name__}: {e}")
                     raise CallFailed(f"{label}: {type(e).__name__}: {e}") from e

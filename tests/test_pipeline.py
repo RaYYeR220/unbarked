@@ -178,3 +178,27 @@ async def test_empty_scout_is_retried_once():
     assert calls["scout"] == 2 and run.ledger.total == 3 and run.status == "ok"
     forks = [r for r in sav.requests if r["label"].startswith("fork")]
     assert forks and all(r["prev"] == "resp_scout-retry" for r in forks)
+
+
+async def test_unexpected_error_marks_run_partial_and_saves(tmp_path):
+    def h(label, text, prev):
+        if label.startswith("fork"):
+            return KeyError("answers")
+        return default_handler()(label, text, prev)
+
+    run = await audit(make_pack(), savant=FakeSavant(h), snap=None, run_dir=tmp_path, run_id="r9")
+    assert run.status == "partial" and "KeyError" in (run.error or "")
+    assert json.loads((tmp_path / "run.json").read_text())["status"] == "partial"
+
+
+async def test_budget_exceeded_still_propagates_after_saving(tmp_path):
+    from unbarked.llm import BudgetExceeded
+
+    def h(label, text, prev):
+        if label.startswith("fork"):
+            return BudgetExceeded("cap")
+        return default_handler()(label, text, prev)
+
+    with pytest.raises(BudgetExceeded):
+        await audit(make_pack(), savant=FakeSavant(h), snap=None, run_dir=tmp_path, run_id="r10")
+    assert json.loads((tmp_path / "run.json").read_text())["status"] == "partial"
