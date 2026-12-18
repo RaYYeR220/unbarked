@@ -202,3 +202,13 @@ async def test_budget_exceeded_still_propagates_after_saving(tmp_path):
     with pytest.raises(BudgetExceeded):
         await audit(make_pack(), savant=FakeSavant(h), snap=None, run_dir=tmp_path, run_id="r10")
     assert json.loads((tmp_path / "run.json").read_text())["status"] == "partial"
+
+
+async def test_run_dir_of_another_commit_is_not_resumed(tmp_path):
+    await audit(make_pack(), savant=FakeSavant(default_handler()), snap=None, run_dir=tmp_path, run_id="r1")
+    other = make_pack()
+    other.commit = "def5678"
+    sav = FakeSavant(default_handler())
+    run = await audit(other, savant=sav, snap=None, run_dir=tmp_path, run_id="r2")
+    assert "scout" in [r["label"] for r in sav.requests]
+    assert run.commit == "def5678" and run.ledger.total == 3

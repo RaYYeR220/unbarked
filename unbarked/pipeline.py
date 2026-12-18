@@ -45,7 +45,9 @@ class _Run:
         self.error: str | None = None
         self.lock = asyncio.Lock()
         if run_dir and (run_dir / "run.json").exists():
-            self._load(RunResult.model_validate_json((run_dir / "run.json").read_text(encoding="utf-8")))
+            prev = RunResult.model_validate_json((run_dir / "run.json").read_text(encoding="utf-8"))
+            if (prev.repo, prev.commit, prev.arm) == (pack.repo, pack.commit, arm):  # never resume another target
+                self._load(prev)
 
     def _load(self, prev: RunResult) -> None:
         self.calls = list(prev.calls)
