@@ -127,3 +127,14 @@ def test_oversized_repository_is_rejected_before_fetch(tmp_path):
     with TestClient(app) as c:
         r = c.post("/runs", json={"github_url": "https://github.com/big/monorepo"})
     assert r.status_code == 413 and "too large" in r.json()["detail"] and calls == []
+
+
+def test_unknown_repository_size_fails_closed_and_releases_the_slot(tmp_path):
+    calls = []
+    app = create_app(store=LocalStore(tmp_path), audit_fn=fake_audit_factory(calls), resolve=lambda u, r: "a" * 40,
+                     case_ids=set(), repo_size_kb=lambda url: None, per_ip_cap=1)
+    with TestClient(app) as c:
+        h = {"x-forwarded-for": "8.8.8.8"}
+        assert c.post("/runs", json={"github_url": "https://github.com/o/r"}, headers=h).status_code == 503
+        assert c.post("/runs", json={"github_url": "https://github.com/o/r"}, headers=h).status_code == 503  # not 429
+    assert calls == []

@@ -145,10 +145,6 @@ def create_app(*, store, audit_fn: AuditFn, resolve: Callable[[str, str | None],
                 url, ref = parse_github_url(req.github_url)
             except ValueError as e:
                 raise HTTPException(400, str(e)) from e
-        if not live_case and repo_size_kb is not None:
-            size = await asyncio.to_thread(repo_size_kb, url)
-            if size is not None and size > max_repo_kb:
-                raise HTTPException(413, f"repository too large to audit live ({size // 1024} MB); run the CLI on a sub-directory")
         today = time.strftime("%Y-%m-%d")
         if counts["day"] != today:
             counts.update(day=today, total=0, ip=defaultdict(int), reserved=counts["reserved"])
@@ -164,7 +160,18 @@ def create_app(*, store, audit_fn: AuditFn, resolve: Callable[[str, str | None],
         counts["ip"][ip] += 1
         counts["reserved"] += 1
         try:
+            if not live_case and repo_size_kb is not None:
+                size = await asyncio.to_thread(repo_size_kb, url)
+                if size is None:  # fail closed: never fetch a repository of unknown size
+                    raise HTTPException(503, "could not check the repository size right now; try again in a minute")
+                if size > max_repo_kb:
+                    raise HTTPException(413, f"repository too large to audit live ({size // 1024} MB); "
+                                             "run the CLI on a sub-directory")
             sha = ref if live_case else await asyncio.to_thread(resolve, url, ref)
+        except HTTPException:
+            counts["total"] -= 1
+            counts["ip"][ip] -= 1
+            raise
         except (ValueError, RuntimeError) as e:
             counts["total"] -= 1
             counts["ip"][ip] -= 1
@@ -236,8 +243,10 @@ def production_app() -> FastAPI:  # pragma: no cover - wired on Cloud Run
 
         owner_repo = url.removeprefix("https://github.com/")
         try:
-            r = httpx.get(f"https://api.github.com/repos/{owner_repo}", timeout=15,
-                          headers={"Accept": "application/vnd.github+json"})
+            headers = {"Accept": "application/vnd.github+json"}
+            if os.environ.get("GITHUB_TOKEN"):
+                headers["Authorization"] = f"Bearer {os.environ['GITHUB_TOKEN']}"
+            r = httpx.get(f"https://api.github.com/repos/{owner_repo}", timeout=15, headers=headers, follow_redirects=True)
             return int(r.json().get("size")) if r.status_code == 200 else None
         except (httpx.HTTPError, ValueError, TypeError):
             return None
