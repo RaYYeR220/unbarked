@@ -50,11 +50,12 @@ async def test_short_arm_reuses_full_run(tmp_git_repo, head_sha, tmp_path):
 
 
 def test_render_table_and_replace_block():
-    summary = {"arms": {"full-fork": {"recall": "21/30", "paired": "20/30", "held_out_recall": "19/27",
+    summary = {"arms": {"full-fork": {"recall": "21/30", "paired": "20/30", "paired_evaluable": 26, "held_out_recall": "19/27",
                                       "mean_findings": 4.2, "true_rank_top3": 15, "cost_usd": 12.3}},
                "published": [{"tool": "Absentia (paper)", "recall": "19/30", "paired": "17/30"}]}
     table = render_table(summary)
     assert "21/30" in table and "Absentia (paper)" in table and table.count("\n|") >= 3
+    assert "20/30 (26 checkable)" in table
     readme = "intro\n<!-- results:start -->\nold\n<!-- results:end -->\nend\n"
     out = replace_block(readme, table)
     assert "old" not in out and "21/30" in out and out.startswith("intro") and out.endswith("end\n")

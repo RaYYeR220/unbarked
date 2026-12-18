@@ -20,7 +20,8 @@ def render_table(summary: dict) -> str:
     rows = ["| | Recall (vulnerable commit) | Paired (silent on fix) | Held-out recall | Findings / case | True bug in top 3 | List-price cost |",
             "|---|---|---|---|---|---|---|"]
     for arm, s in summary["arms"].items():
-        rows.append(f"| {ARM_NAMES.get(arm, arm)} | {s['recall']} | {s['paired']} | {s.get('held_out_recall', '')} | "
+        paired = s["paired"] + (f" ({s['paired_evaluable']} checkable)" if "paired_evaluable" in s else "")
+        rows.append(f"| {ARM_NAMES.get(arm, arm)} | {s['recall']} | {paired} | {s.get('held_out_recall', '')} | "
                     f"{s.get('mean_findings', '')} | {s.get('true_rank_top3', '')} | ${s.get('cost_usd', 0):.2f} |")
     for p in summary.get("published", []):
         rows.append(f"| {p['tool']} | {p['recall']} | {p['paired']} | | | | |")
