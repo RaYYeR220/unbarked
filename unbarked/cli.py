@@ -110,13 +110,13 @@ def diff(base: Path, head: Path, markdown: bool = typer.Option(False, help="Prin
     """Routes flagged in HEAD's run that were not flagged in BASE's. Exit code 1 if any."""
     b = RunResult.model_validate_json(base.read_text(encoding="utf-8"))
     h = RunResult.model_validate_json(head.read_text(encoding="utf-8"))
-    if h.status != "ok":
-        msg = f"The audit of this change is incomplete (status {h.status}: {h.error or 'some forks failed'}); no verdict."
-        print(f"### Unbarked\n\n{msg}" if markdown else msg)
-        raise typer.Exit(2)
     new = diff_runs(b, h)
+    refuted = diff_runs(b, h, refuted_only=True)
+    incomplete = h.status != "ok"
     if markdown:
         lines = ["### Unbarked", ""]
+        if incomplete:
+            lines += [f"The audit of this change is incomplete ({h.status}: {_md_cell(h.error or 'some forks failed', 200)}).", ""]
         if new:
             lines += [f"{len(new)} route(s) in this change lack an authorization check their siblings have:", "",
                       "| Route | Where | Why |", "|---|---|---|"]
@@ -124,16 +124,28 @@ def diff(base: Path, head: Path, markdown: bool = typer.Option(False, help="Prin
                 route = _md_cell(" ".join(x for x in (d["method"], d["path"]) if x), 120)
                 where = _md_cell(f"{d['file']}:{d['line']}", 160)
                 lines.append(f"| `{route}` | `{where}` | {_md_cell(d['violation'] or '', 300)} |")
-        else:
+        elif not incomplete:
             lines.append(f"No new authorization gaps across {h.ledger.total} routes.")
+        if refuted:
+            lines += ["", "Flagged, then refuted by a quoted check elsewhere. Confirm that check covers these routes:", ""]
+            lines += [f"- `{_md_cell(' '.join(x for x in (d['method'], d['path']) if x), 120)}` "
+                      f"(`{_md_cell(d['file'] + ':' + str(d['line']), 160)}`)" for d in refuted]
         print("\n".join(lines))
         if new:
             raise typer.Exit(1)
+        if incomplete:
+            raise typer.Exit(2)
         return
+    if incomplete:
+        console.print(f"[yellow]incomplete audit ({h.status}: {h.error or 'some forks failed'})[/]")
+    for d in refuted:
+        console.print(f"REFUTED  {d['method'] or ''} {d['path'] or ''}  {d['file']}:{d['line']}  (review the cited check)".strip())
     for d in new:
         console.print(f"NEW  {d['method'] or ''} {d['path'] or ''}  {d['file']}:{d['line']}  {d['violation'] or ''}".strip())
     if new:
         raise typer.Exit(1)
+    if incomplete:
+        raise typer.Exit(2)
     console.print("no new authorization gaps")
 
 

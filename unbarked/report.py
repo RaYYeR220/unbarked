@@ -74,20 +74,24 @@ def write_reports(run: RunResult, out_dir: Path) -> dict[str, Path]:
     return paths
 
 
-def diff_runs(base: RunResult, head: RunResult) -> list[dict]:
-    """Routes flagged on head that were not flagged on base (new routes or regressions)."""
+def diff_runs(base: RunResult, head: RunResult, *, refuted_only: bool = False) -> list[dict]:
+    """Routes flagged on head that were not flagged on base (new routes or regressions).
 
-    def flagged(run: RunResult) -> dict[tuple, dict]:
+    By default only routes whose finding survived the refute pass; with refuted_only=True, the new
+    routes a quoted check elsewhere was said to block (listed for review, never silently dropped).
+    """
+
+    def flagged(run: RunResult, want_refuted: bool = False) -> dict[tuple, dict]:
         st = {v.route_id: v for v in run.verdicts}
         live = {rid for f in run.findings if not f.refuted for rid in f.route_ids}
         refuted = {rid for f in run.findings if f.refuted for rid in f.route_ids} - live
         out = {}
         for r in run.routes:
             v = st.get(r.id)
-            if v and v.status == "flagged" and r.id not in refuted:
+            if v and v.status == "flagged" and ((r.id in refuted) == want_refuted):
                 out[(r.method or "", r.path or "", r.file)] = {"method": r.method, "path": r.path, "file": r.file,
                                                                "line": r.line, "violation": v.violation}
         return out
 
-    before = flagged(base)
-    return [d for k, d in flagged(head).items() if k not in before]
+    before = {**flagged(base), **flagged(base, True)}
+    return [d for k, d in flagged(head, refuted_only).items() if k not in before]

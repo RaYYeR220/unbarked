@@ -101,3 +101,23 @@ def test_cli_diff_partial_head_exits_2(tmp_path):
     head.write_text(sample_run().model_copy(update={"status": "partial", "error": "no_routes_found"}).model_dump_json())
     res = CliRunner().invoke(app, ["diff", str(base), str(head), "--markdown"])
     assert res.exit_code == 2 and "incomplete" in res.output
+
+
+def test_partial_head_with_new_flags_still_fails_1(tmp_path):
+    base, head = tmp_path / "b.json", tmp_path / "h.json"
+    base.write_text(sample_run().model_dump_json())
+    h = _flag(sample_run(), "R0012", "PUT", "/p", "flagged").model_copy(update={"status": "partial"})
+    head.write_text(h.model_dump_json())
+    res = CliRunner().invoke(app, ["diff", str(base), str(head), "--markdown"])
+    assert res.exit_code == 1 and "PUT /p" in res.output and "incomplete" in res.output
+
+
+def test_refuted_new_routes_are_listed_for_review(tmp_path):
+    base, head = tmp_path / "b.json", tmp_path / "h.json"
+    base.write_text(sample_run().model_dump_json())
+    h = _flag(sample_run(), "R0011", "DELETE", "/gone", "flagged")
+    refuted = Finding(id="F9", route_ids=["R0011"], title="t", cwe="", claim="", request_shape="", evidence=[],
+                      refuted=True, refute_note="global middleware", p_vuln=None, severity=None, rank=None)
+    head.write_text(h.model_copy(update={"findings": h.findings + [refuted]}).model_dump_json())
+    res = CliRunner().invoke(app, ["diff", str(base), str(head), "--markdown"])
+    assert res.exit_code == 0 and "DELETE /gone" in res.output and "refuted" in res.output.lower()
