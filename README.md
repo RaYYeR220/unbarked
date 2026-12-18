@@ -26,7 +26,7 @@ Savant does all the long-context work. Every request below sees the **entire** r
 
 Forks are the point of the harness. A typical sub-agent starts with a short brief and a few files; each Unbarked fork starts with the whole application. Branching from one `previous_response_id` gives every fork the scout's full conversation without re-uploading the repository, and the shared prefix is billed at the cached rate ($0.01 per million tokens), so twenty whole-repository readers cost about as much as one.
 
-Why not retrieval: a retriever needs something to match. A missing ownership check has no text; the evidence is the absence of a line that sibling routes have, somewhere else in the codebase. The benchmark below runs the same harness with a 128K retrieved context and with a 128K grep-and-read agent to measure exactly that.
+Why not retrieval: a retriever needs something to match. A missing ownership check has no text; the evidence is the absence of a line that sibling routes have, somewhere else in the codebase. The benchmark below runs the same harness with a 128K retrieved context instead of the whole repository to measure exactly that.
 
 ## Quick start
 

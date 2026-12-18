@@ -40,7 +40,6 @@ export const ARMS: { id: string; label: string; context: string }[] = [
   { id: "full-fork", label: "Unbarked: whole repo, forked", context: "whole repo" },
   { id: "full-single", label: "Whole repo, one request", context: "whole repo" },
   { id: "rag-fork", label: "Retrieved context, forked", context: "128K" },
-  { id: "tool-fork", label: "Grep-and-read agent, forked", context: "128K" },
   { id: "rag-single", label: "Retrieved context, one request", context: "128K" },
 ];
 

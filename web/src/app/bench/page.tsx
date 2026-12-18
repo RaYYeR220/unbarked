@@ -12,7 +12,7 @@ export const metadata: Metadata = { title: "Benchmark" };
 const GRID_ARMS = [
   { id: MAIN_ARM, label: "Unbarked", sub: "whole repo, forked" },
   { id: "rag-fork", label: "Retrieved", sub: "128K, forked" },
-  { id: "tool-fork", label: "Grep agent", sub: "128K, forked" },
+  { id: "full-single", label: "One request", sub: "whole repo" },
 ];
 
 const LEGEND: Outcome[] = ["found", "missed", "out_of_window", "not_scored", "pending"];
