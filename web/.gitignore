@@ -44,3 +44,5 @@ next-env.d.ts
 # local data: spike fixtures and generated benchmark copies
 /.fixtures/
 /public/data/
+
+.vercel
