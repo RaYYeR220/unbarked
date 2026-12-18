@@ -54,3 +54,43 @@ def test_absent_quote_unverified():
 def test_verify_all_keeps_order():
     out = verify_all([Evidence(file="app/admin.py", quote="db.wipe()"), Evidence(file="x", quote="nope")], make_pack())
     assert [e.verified for e in out] == [True, False]
+
+
+def test_cache_never_serves_another_packs_lines():
+    import gc
+
+    from unbarked.citations import resolve
+
+    for i in range(60):
+        a = Pack(repo="r", commit=f"a{i}", tier=1, files=[RepoFile("x.py", f"value_a_{i} = 1\n", 1)], text="", total_tokens=1)
+        assert resolve(Evidence(file="x.py", quote=f"value_a_{i} = 1"), a).verified
+        del a
+        gc.collect()
+        b = Pack(repo="r", commit=f"b{i}", tier=1, files=[RepoFile("x.py", f"value_b_{i} = 2\n", 1)], text="", total_tokens=1)
+        assert resolve(Evidence(file="x.py", quote=f"value_b_{i} = 2"), b).verified
+        assert not resolve(Evidence(file="x.py", quote=f"value_a_{i} = 1"), b).verified
+        del b
+        gc.collect()
+
+
+def test_invented_middle_line_is_not_verified():
+    q = "f = db.get(id)\n    if f.owner_id != user.id and not user.is_admin:\n        raise Forbidden()"
+    assert resolve(Evidence(file="app/files.py", quote=q), make_pack()).verified is False
+
+
+def test_tiny_quote_is_not_verified():
+    assert resolve(Evidence(file="app/files.py", quote="return"), make_pack()).verified is False
+    assert resolve(Evidence(file="app/files.py", quote="f"), make_pack()).verified is False
+
+
+def test_ellipsis_allows_gap_but_order_matters():
+    ok = "def get_file(id, user):\n    ...\n        raise Forbidden()"
+    assert resolve(Evidence(file="app/files.py", quote=ok), make_pack()).verified
+    wrong_order = "raise Forbidden()\n...\ndef get_file(id, user):"
+    assert resolve(Evidence(file="app/files.py", quote=wrong_order), make_pack()).verified is False
+
+
+def test_truncated_edge_lines_still_verify():
+    q = "owner_id != user.id:\n        raise Forbid"
+    ev = resolve(Evidence(file="app/files.py", quote=q), make_pack())
+    assert (ev.verified, ev.line_start, ev.line_end) == (True, 3, 4)

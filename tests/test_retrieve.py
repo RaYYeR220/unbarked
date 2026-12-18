@@ -39,3 +39,20 @@ def test_rag_fork_input_contains_task_not_whole_repo():
     text = rag_fork_input(pack, am, batch, [], 1, 1, budget=200)
     assert "TASK (fork 1 of 1)" in text and "R0001" in text
     assert text.count("<<<FILE n0nce") < 50
+
+
+def test_rag_chunks_never_come_from_another_pack():
+    import gc
+
+    from unbarked.retrieve import rag_single_input
+
+    for i in range(40):
+        a = pack_of({"a.py": f"def only_in_repo_a_{i}():\n    return 1\n"})
+        assert f"only_in_repo_a_{i}" in rag_single_input(a, budget=5000)
+        del a
+        gc.collect()
+        b = pack_of({"b.py": f"def only_in_repo_b_{i}():\n    return 2\n"})
+        text = rag_single_input(b, budget=5000)
+        assert f"only_in_repo_b_{i}" in text and "only_in_repo_a" not in text
+        del b
+        gc.collect()

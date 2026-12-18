@@ -80,17 +80,17 @@ def _terms(text: str) -> list[str]:
     return [w.lower() for w in words if len(w) > 1 and w.lower() not in STOP]
 
 
-_index_cache: dict[int, tuple[list[Chunk], bm25s.BM25]] = {}
+_index_cache: list[tuple[list[Chunk], bm25s.BM25]] = []
 
 
 def _index(chunks: list[Chunk]) -> bm25s.BM25:
-    key = id(chunks)
-    if key not in _index_cache:
-        _index_cache.clear()
-        bm = bm25s.BM25()
-        bm.index([_terms(c.file + "\n" + c.text) or ["_"] for c in chunks], show_progress=False)
-        _index_cache[key] = (chunks, bm)
-    return _index_cache[key][1]
+    """BM25 index for exactly this chunk list (identity check on a held reference, never on id())."""
+    if _index_cache and _index_cache[0][0] is chunks:
+        return _index_cache[0][1]
+    bm = bm25s.BM25()
+    bm.index([_terms(c.file + "\n" + c.text) or ["_"] for c in chunks], show_progress=False)
+    _index_cache[:] = [(chunks, bm)]
+    return bm
 
 
 def _render(chunks: list[Chunk], nonce: str) -> str:
@@ -119,15 +119,13 @@ def rag_pack(chunks: list[Chunk], query: str, budget: int = DEFAULT_BUDGET, nonc
     return text
 
 
-_chunk_cache: dict[int, list[Chunk]] = {}
-
-
 def _chunks_for(pack: Pack) -> list[Chunk]:
-    key = id(pack)
-    if key not in _chunk_cache:
-        _chunk_cache.clear()
-        _chunk_cache[key] = chunk_pack(pack)
-    return _chunk_cache[key]
+    """Chunks cached on the pack itself (never shared between packs)."""
+    cached = getattr(pack, "_unbarked_chunks", None)
+    if cached is None:
+        cached = chunk_pack(pack)
+        pack._unbarked_chunks = cached
+    return cached
 
 
 def _assemble(pack: Pack, head: str, tail: str, query: str, budget: int) -> str:
