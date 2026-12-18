@@ -247,7 +247,10 @@ def production_app() -> FastAPI:  # pragma: no cover - wired on Cloud Run
             if os.environ.get("GITHUB_TOKEN"):
                 headers["Authorization"] = f"Bearer {os.environ['GITHUB_TOKEN']}"
             r = httpx.get(f"https://api.github.com/repos/{owner_repo}", timeout=15, headers=headers, follow_redirects=True)
-            return int(r.json().get("size")) if r.status_code == 200 else None
+            data = r.json() if r.status_code == 200 else {}
+            if data.get("private") or data.get("visibility", "public") != "public":
+                return None  # same answer as "not found": public repositories only
+            return int(data.get("size")) if data else None
         except (httpx.HTTPError, ValueError, TypeError):
             return None
 
