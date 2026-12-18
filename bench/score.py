@@ -131,6 +131,7 @@ class CaseScore:
     detected: bool
     paired: bool
     in_window: bool
+    paired_evaluable: bool
     n_findings: int
     true_rank: int | None
     matched_finding_ids: list[str]
@@ -156,10 +157,12 @@ def _matches(run: RunResult | None, case: Case, judge) -> list[Finding]:
 
 def score_case(vuln: RunResult, fixed: RunResult | None, case: Case, *, judge) -> CaseScore:
     hits = _matches(vuln, case, judge)
-    fixed_hits = _matches(fixed, case, judge) if fixed is not None else None
+    # Silence on the fixed commit only counts if that audit actually completed.
+    evaluable = fixed is not None and fixed.status == "ok"
+    fixed_hits = _matches(fixed, case, judge) if evaluable else None
     ranks = [f.rank for f in hits if f.rank]
-    return CaseScore(detected=bool(hits), paired=bool(hits) and fixed_hits is not None and not fixed_hits,
-                     in_window=vuln.error != "out_of_window",
+    return CaseScore(detected=bool(hits), paired=bool(hits) and evaluable and not fixed_hits,
+                     in_window=vuln.error != "out_of_window", paired_evaluable=evaluable,
                      n_findings=sum(not f.refuted for f in vuln.findings), true_rank=min(ranks) if ranks else None,
                      matched_finding_ids=[f.id for f in hits],
                      cost_usd=vuln.cost_usd + (fixed.cost_usd if fixed else 0.0), wall_s=vuln.wall_s)
@@ -178,6 +181,7 @@ def summarize(scores: dict[str, dict[str, CaseScore]], cases: list[Case], dev_id
         ranks = [s.true_rank for s in got if s and s.detected and s.true_rank]
         arms[arm] = {
             "recall": f"{det}/{total}", "paired": f"{paired}/{total}",
+            "paired_evaluable": sum(bool(s and s.paired_evaluable) for s in got),
             "held_out_recall": f"{held_det}/{len(held)}",
             "in_window_recall": f"{sum(s.detected for s in inwin)}/{len(inwin)}",
             "mean_findings": round(sum(s.n_findings for s in got if s) / max(1, sum(1 for s in got if s)), 1),

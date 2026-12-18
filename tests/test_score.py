@@ -89,3 +89,23 @@ def test_score_all_reads_result_files(tmp_path):
     summary = score_all(tmp_path, [CASE], judge=judge_matches({"F1"}), dev_ids=set())
     assert summary["arms"]["full-fork"]["recall"] == "1/1" and summary["arms"]["full-fork"]["paired"] == "1/1"
     assert (tmp_path / "summary.json").exists()
+
+
+def test_paired_needs_a_completed_fixed_run():
+    vuln = run_of([finding("F1", files=["app/acl.py"])])
+    for bad in (run_of([]).model_copy(update={"status": "partial", "error": "no_routes_found"}),
+                run_of([]).model_copy(update={"status": "partial", "error": None}),
+                run_of([]).model_copy(update={"status": "error", "error": "out_of_window"})):
+        s = score_case(vuln, bad, CASE, judge=judge_matches({"F1"}))
+        assert s.detected and not s.paired and s.paired_evaluable is False
+    ok = score_case(vuln, run_of([]), CASE, judge=judge_matches({"F1"}))
+    assert ok.paired and ok.paired_evaluable
+
+
+def test_summary_reports_paired_evaluable_count():
+    vuln = run_of([finding("F1", files=["app/acl.py"])])
+    s1 = score_case(vuln, run_of([]), CASE, judge=judge_matches({"F1"}))
+    s2 = score_case(vuln, run_of([]).model_copy(update={"status": "partial"}), CASE, judge=judge_matches({"F1"}))
+    cases = [CASE, CASE.model_copy(update={"id": "y-ghsa-2"})]
+    row = summarize({"a": {"x-ghsa-1": s1, "y-ghsa-2": s2}}, cases, dev_ids=set())["arms"]["a"]
+    assert row["paired"] == "1/2" and row["paired_evaluable"] == 1
