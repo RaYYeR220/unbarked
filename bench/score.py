@@ -92,12 +92,18 @@ A finding matches only if it identifies this same flaw as the match criteria des
 def claude_judge(cache: Path, model: str = JUDGE_MODEL) -> Callable[[Finding, Case], bool]:
     """Judge via the local `claude -p` CLI (no API spend). Verdicts are cached on disk."""
     cache.parent.mkdir(parents=True, exist_ok=True)
+    import threading
+
     seen: dict[str, dict] = {}
+    lock = threading.Lock()
     if cache.exists():
         for line in cache.read_text(encoding="utf-8").splitlines():
             if line.strip():
-                row = json.loads(line)
-                seen[row["key"]] = row
+                try:
+                    row = json.loads(line)
+                    seen[row["key"]] = row
+                except (json.JSONDecodeError, KeyError):
+                    continue  # a line torn by an interrupted write is just judged again
 
     def judge(f: Finding, case: Case, run: RunResult | None = None) -> bool:
         text = _finding_text(f, run) if run is not None else f"Title: {f.title}\nClaim: {f.claim}"
@@ -118,9 +124,10 @@ def claude_judge(cache: Path, model: str = JUDGE_MODEL) -> Callable[[Finding, Ca
                    "rationale": str(verdict.get("rationale", ""))[:400], "model": outer.get("model") or model}
         except (json.JSONDecodeError, ValueError, AttributeError) as e:
             raise RuntimeError(f"judge failed: {e}: {r.stdout[:300]} {r.stderr[:300]}") from e
-        seen[key] = row
-        with cache.open("a", encoding="utf-8") as fh:
-            fh.write(json.dumps(row) + "\n")
+        with lock:
+            seen[key] = row
+            with cache.open("a", encoding="utf-8") as fh:
+                fh.write(json.dumps(row) + "\n")
         return row["match"]
 
     return judge

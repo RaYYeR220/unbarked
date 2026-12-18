@@ -109,3 +109,13 @@ def test_summary_reports_paired_evaluable_count():
     cases = [CASE, CASE.model_copy(update={"id": "y-ghsa-2"})]
     row = summarize({"a": {"x-ghsa-1": s1, "y-ghsa-2": s2}}, cases, dev_ids=set())["arms"]["a"]
     assert row["paired"] == "1/2" and row["paired_evaluable"] == 1
+
+
+def test_judge_cache_with_a_corrupt_line_still_loads(tmp_path):
+    from bench.score import claude_judge
+
+    cache = tmp_path / "judge.jsonl"
+    cache.write_text('{"key": "k1", "case": "x", "match": true, "rationale": "r", "model": "m"}\n'
+                     'garbage half line", "model": "m"}\n', encoding="utf-8")
+    judge = claude_judge(cache)
+    assert callable(judge)
