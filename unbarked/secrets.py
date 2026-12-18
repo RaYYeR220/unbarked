@@ -1,11 +1,11 @@
-"""API key lookup: environment first, then a local KEY=value secrets file (parsed, never executed)."""
+"""API key lookup: environment first, then a local KEY=value file (parsed, never executed)."""
 
 from __future__ import annotations
 
 import os
 from pathlib import Path
 
-SECRETS_FILE = Path.home() / ".claude" / "secrets.env"
+SECRETS_FILE = Path(os.environ.get("UNBARKED_SECRETS_FILE", Path.home() / ".config" / "unbarked" / ".env"))
 
 
 def load_key(name: str = "SUBQ_API_KEY", path: Path = SECRETS_FILE) -> str:

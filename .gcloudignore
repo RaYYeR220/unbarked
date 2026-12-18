@@ -4,7 +4,6 @@ runs
 results
 web
 .git
-.superpowers
 tests
 node_modules
 *.log

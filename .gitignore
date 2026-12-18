@@ -8,5 +8,4 @@ __pycache__/
 web/node_modules/
 web/.next/
 .vercel/
-.superpowers/
 .pytest_cache/
