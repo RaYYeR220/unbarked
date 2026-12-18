@@ -290,14 +290,14 @@ async def audit(pack: Pack, *, savant, snap=None, context: Context = "full", reu
             if run.auth_model is None or run.scout_rid is None:
                 r = await savant.respond(prompts.scout_prompt(pack.text, pack.nonce), label="scout",
                                          schema=json_schema(AuthModel), schema_name="auth_model", cache_key=run.run_id,
-                                         max_output_tokens=64_000, est_input_tokens=pack.total_tokens)
+                                         max_output_tokens=120_000, est_input_tokens=pack.total_tokens)
                 run.calls.append(r.log)
                 run.auth_model, run.scout_rid = lenient(AuthModel, r.parsed), r.response_id
                 if not run.auth_model.route_patterns and not run.auth_model.route_files:
                     # An all-reasoning, near-empty answer happens occasionally; one fresh attempt.
                     r = await savant.respond(prompts.scout_prompt(pack.text, pack.nonce), label="scout-retry",
                                              schema=json_schema(AuthModel), schema_name="auth_model",
-                                             cache_key=run.run_id, max_output_tokens=64_000,
+                                             cache_key=run.run_id, max_output_tokens=120_000,
                                              est_input_tokens=pack.total_tokens)
                     run.calls.append(r.log)
                     run.auth_model, run.scout_rid = lenient(AuthModel, r.parsed), r.response_id
@@ -352,7 +352,7 @@ async def audit_single(pack: Pack, *, savant, context: Literal["full", "rag"] = 
         msgs = [{"role": "user", "content": rag_single_input(pack)}]
     try:
         r = await savant.respond(msgs, label="single", schema=json_schema(SingleOut), schema_name="findings",
-                                 cache_key=run.run_id, max_output_tokens=64_000,
+                                 cache_key=run.run_id, max_output_tokens=120_000,
                                  est_input_tokens=pack.total_tokens if context == "full" else 125_000)
         run.calls.append(r.log)
         out = lenient(SingleOut, r.parsed)
