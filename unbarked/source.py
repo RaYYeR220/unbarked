@@ -83,7 +83,7 @@ def fetch_commit(repo_url: str, commit: str, cache_dir: Path, *, allow_file: boo
     env = _git_env()
 
     def git(*args: str) -> str:
-        r = subprocess.run(["git", *flags, *args], cwd=dest, env=env, capture_output=True, text=True)
+        r = subprocess.run(["git", *flags, *args], cwd=dest, env=env, capture_output=True, text=True, timeout=900)
         if r.returncode != 0:
             raise RuntimeError(f"git {' '.join(args[:2])} failed: {r.stderr.strip()[:500]}")
         return r.stdout.strip()

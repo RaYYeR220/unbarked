@@ -75,7 +75,8 @@ def replay_events(run: RunResult) -> list[dict]:
 
 def create_app(*, store, audit_fn: AuditFn, resolve: Callable[[str, str | None], str], case_ids: set[str],
                daily_cap: int = 20, per_ip_cap: int = 2, queue_cap: int = 5, origins: list[str] | None = None,
-               case_commits: dict[str, tuple[str, str]] | None = None) -> FastAPI:
+               case_commits: dict[str, tuple[str, str]] | None = None,
+               repo_size_kb: Callable[[str], int | None] | None = None, max_repo_kb: int = 1_500_000) -> FastAPI:
     jobs: dict[str, Job] = {}
     queue: asyncio.Queue[Job] = asyncio.Queue()
     counts = {"day": time.strftime("%Y-%m-%d"), "total": 0, "ip": defaultdict(int), "reserved": 0}
@@ -144,6 +145,10 @@ def create_app(*, store, audit_fn: AuditFn, resolve: Callable[[str, str | None],
                 url, ref = parse_github_url(req.github_url)
             except ValueError as e:
                 raise HTTPException(400, str(e)) from e
+        if not live_case and repo_size_kb is not None:
+            size = await asyncio.to_thread(repo_size_kb, url)
+            if size is not None and size > max_repo_kb:
+                raise HTTPException(413, f"repository too large to audit live ({size // 1024} MB); run the CLI on a sub-directory")
         today = time.strftime("%Y-%m-%d")
         if counts["day"] != today:
             counts.update(day=today, total=0, ip=defaultdict(int), reserved=counts["reserved"])
@@ -226,9 +231,25 @@ def production_app() -> FastAPI:  # pragma: no cover - wired on Cloud Run
 
     key = load_key()
 
+    def github_size_kb(url: str) -> int | None:
+        import httpx
+
+        owner_repo = url.removeprefix("https://github.com/")
+        try:
+            r = httpx.get(f"https://api.github.com/repos/{owner_repo}", timeout=15,
+                          headers={"Accept": "application/vnd.github+json"})
+            return int(r.json().get("size")) if r.status_code == 200 else None
+        except (httpx.HTTPError, ValueError, TypeError):
+            return None
+
     async def run_audit(url: str, sha: str, on_event) -> RunResult:
+        import shutil
+
         repo_dir = await asyncio.to_thread(fetch_commit, url, sha, "/tmp/repos")
-        pack = await asyncio.to_thread(pack_repo, repo_dir, repo=url, commit=sha)
+        try:
+            pack = await asyncio.to_thread(pack_repo, repo_dir, repo=url, commit=sha)
+        finally:
+            await asyncio.to_thread(shutil.rmtree, repo_dir, True)  # /tmp is RAM on Cloud Run
         if pack.over_budget:
             raise ValueError(f"{pack.total_tokens:,} tokens: larger than the 3.3M-token window")
         budget = Budget(float(os.environ.get("RUN_BUDGET_USD", "2")))
@@ -238,4 +259,5 @@ def production_app() -> FastAPI:  # pragma: no cover - wired on Cloud Run
     return create_app(store=GCSStore(os.environ.get("RUNS_BUCKET", "unbarked-runs")), audit_fn=run_audit,
                       resolve=resolve_ref, case_ids={c.id for c in load_cases()},
                       case_commits={c.id: (c.repo, c.vulnerable_commit) for c in load_cases()},
+                      repo_size_kb=github_size_kb,
                       origins=os.environ.get("WEB_ORIGINS", "*").split(","))

@@ -118,3 +118,12 @@ def test_live_rerun_of_a_bench_case_audits_its_vulnerable_commit(tmp_path):
                 break
             time.sleep(0.05)
     assert calls == [("https://github.com/o/r", "b" * 40)]
+
+
+def test_oversized_repository_is_rejected_before_fetch(tmp_path):
+    calls = []
+    app = create_app(store=LocalStore(tmp_path), audit_fn=fake_audit_factory(calls), resolve=lambda u, r: "a" * 40,
+                     case_ids=set(), repo_size_kb=lambda url: 3_000_000, max_repo_kb=1_500_000)
+    with TestClient(app) as c:
+        r = c.post("/runs", json={"github_url": "https://github.com/big/monorepo"})
+    assert r.status_code == 413 and "too large" in r.json()["detail"] and calls == []
