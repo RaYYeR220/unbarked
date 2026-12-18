@@ -24,7 +24,7 @@ Every public statement about Unbarked, with the evidence behind it. Tiers:
 
 | Claim | Tier | Evidence |
 |---|---|---|
-| Every finding's quotes are checked against the real file lines | REPRODUCIBLE | `unbarked/citations.py`; findings show "quote verified · Lx–Ly" only when the quote resolves |
+| Every finding's quotes are checked against the real file lines | REPRODUCIBLE | `unbarked/citations.py`: every quoted line must match consecutive lines of the cited file (whitespace-normalized; only the first and last line may be truncated; gaps only where the quote says `...`); one-line quotes shorter than 10 characters never verify. Findings show "quote verified · Lx–Ly" only when this holds |
 | A refutation drops a finding only with quoted blocking code | REPRODUCIBLE | `unbarked/pipeline.py` `_refute` |
 | Live runs and replays | VERIFIED-LIVE | https://unbarked.vercel.app/run (benchmark cases replay stored runs; "Re-run live" audits the vulnerable commit again) |
 | Visitor runs on other repositories are private and deleted after 7 days | VERIFIED-LIVE | unguessable run ids, never listed; storage bucket lifecycle rule on `private/` |
@@ -33,7 +33,8 @@ Every public statement about Unbarked, with the evidence behind it. Tiers:
 ## Run details worth knowing
 
 - Two model ids appear in `calls[].model`: `subq-savant-1.4` and `subq-savant-latest`. The alias pointed to `subq-savant-1.4` (the only Savant version available in December 2026). Some runs used the alias because it has its own concurrency pool; it is the same model.
-- A few runs ended `partial` (a fork call failed after retries); their completed forks still count. Runs that failed outright were rerun with the same frozen prompts.
+- A few runs ended `partial`: a fork call failed after retries, or the scout ran out of output room. Their completed forks still count for recall. Paired credit requires a completed (`ok`) audit of the fixed commit; `paired_evaluable` in `results/summary.json` says for how many cases that holds. Runs that failed outright were rerun with the same frozen prompts.
+- A bug we found and fixed during the benchmark: quote verification and the retrieval index were cached by the Python object id of the repository pack, and ids can be reused after a pack is freed. Runs before the fix could check quotes against the previous case's code. The retrieval approach was rerun from scratch after the fix. For runs recorded before it, every stored quote was re-checked against the correct commit with the current verifier (`python -m bench.reverify`; runs carry `pack.reverified: true`). The refute and ranking decisions those runs made at the time were not recomputed.
 - Snap probabilities rank findings within a run. On this benchmark the disclosed bug is not always near the top: see `true_rank_top1/3/5` in `results/summary.json`.
 
 ## Not claimed
