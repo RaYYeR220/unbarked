@@ -1,0 +1,300 @@
+{
+ "case": {
+  "id": "wger-ghsa-42cr-w2gr-m54q",
+  "repo": "https://github.com/wger-project/wger",
+  "language": "python",
+  "framework": "django-rest-framework",
+  "vulnerable_commit": "035a66161dcbdbac8bbd03adbc1bdb071f233274",
+  "fixed_commit": "e964328784e2ee2830a1991d69fadbce86ac9fbf",
+  "advisory_url": "https://github.com/wger-project/wger/security/advisories/GHSA-42cr-w2gr-m54q",
+  "fix_url": "https://github.com/wger-project/wger/commit/e964328784e2ee2830a1991d69fadbce86ac9fbf",
+  "affected_routes": [
+   "/api/v2/routine/{pk}/date-sequence-display/",
+   "/api/v2/routine/{pk}/date-sequence-gym/",
+   "/api/v2/routine/{pk}/structure/",
+   "/api/v2/routine/{pk}/logs/",
+   "/api/v2/routine/{pk}/stats/"
+  ],
+  "root_files": [
+   "wger/manager/api/views.py",
+   "wger/utils/cache.py",
+   "wger/manager/helpers.py",
+   "wger/manager/signals.py"
+  ],
+  "expected_cwes": [
+   "CWE-639"
+  ]
+ },
+ "kind": "fixed",
+ "run": {
+  "run_id": "wger-ghsa-42cr-w2gr-m54q-fixed",
+  "arm": "rag-single",
+  "repo": "https://github.com/wger-project/wger",
+  "commit": "e964328784e2ee2830a1991d69fadbce86ac9fbf",
+  "pack": {
+   "repo": "https://github.com/wger-project/wger",
+   "commit": "e964328784e2ee2830a1991d69fadbce86ac9fbf",
+   "tier": 1,
+   "files": 351,
+   "total_tokens": 261279,
+   "dropped": {
+    "ext": 513,
+    "vendored": 4,
+    "fixture": 7,
+    "migration": 136,
+    "test": 133
+   },
+   "over_budget": false,
+   "unmatched_files": [],
+   "unmatched_done": false,
+   "reverified": true
+  },
+  "auth_model": null,
+  "routes": [],
+  "verdicts": [],
+  "findings": [
+   {
+    "id": "F001",
+    "route_ids": [
+     "POST /config/gym/ (GymConfigUpdateView, 'config:edit')"
+    ],
+    "title": "POST /config/gym/ (GymConfigUpdateView, 'config:edit'): GymConfigUpdateView declares",
+    "cwe": "CWE-862",
+    "claim": "GymConfigUpdateView declares",
+    "request_shape": "GET or POST /config/gym/ (any visitor, unauthenticated) with form data default_gym=<gym id>",
+    "evidence": [
+     {
+      "file": "wger/config/views/gym_config.py",
+      "quote": "class GymConfigUpdateView(WgerFormMixin, UpdateView):\n    \"\"\"\n    Generic view to edit the gym config table\n    \"\"\"\n\n    model = GymConfig\n    fields = ('default_gym',)\n    permission_required = 'config.change_gymconfig'",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 1
+   },
+   {
+    "id": "F002",
+    "route_ids": [
+     "GET /api/v2/nutritionplan/<pk>/nutritional_values/"
+    ],
+    "title": "GET /api/v2/nutritionplan/<pk>/nutritional_values/: The nutritional_values action is declared with detail=True but ignores self.get_object();\u2026",
+    "cwe": "CWE-639",
+    "claim": "The nutritional_values action is declared with detail=True but ignores self.get_object(); it loads the object straight from the URL pk with NutritionPlan.objects.get(pk=pk). The viewset's get_queryset() (NutritionPlan.objects.filter(user=self.request.user)) is never applied to this lookup, so any authenticated user can read the aggregated nutritional values (energy, protein, carbohydrates, fat...) of any other user's nutrition plan by iterating IDs.",
+    "request_shape": "GET /api/v2/nutritionplan/<pk>/nutritional_values/ with any valid auth token, pk of another user's plan",
+    "evidence": [
+     {
+      "file": "wger/nutrition/api/views.py",
+      "quote": "    @action(detail=True)\n    def nutritional_values(self, request, pk):\n        \"\"\"\n        Return an overview of the nutritional plan's values\n        \"\"\"\n        serializer = NutritionalValuesSerializer(\n            NutritionPlan.objects.get(pk=pk).get_nutritional_values()['total'],\n        )\n        return Response(serializer.data)",
+      "line_start": 295,
+      "line_end": 303,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 2
+   },
+   {
+    "id": "F003",
+    "route_ids": [
+     "GET /api/v2/meal/<pk>/nutritional_values/"
+    ],
+    "title": "GET /api/v2/meal/<pk>/nutritional_values/: Same IDOR as the nutrition plan action: the meal is fetched by raw pk, not through the fi\u2026",
+    "cwe": "CWE-639",
+    "claim": "Same IDOR as the nutrition plan action: the meal is fetched by raw pk, not through the filtered queryset (Meal.objects.filter(plan__user=self.request.user)) nor through self.get_object(). Any authenticated user can read the nutritional breakdown of any meal in the instance by guessing its ID.",
+    "request_shape": "GET /api/v2/meal/<pk>/nutritional_values/ as any authenticated user, pk of a meal belonging to someone else",
+    "evidence": [
+     {
+      "file": "wger/nutrition/api/views.py",
+      "quote": "    @action(detail=True)\n    def nutritional_values(self, request, pk):\n        \"\"\"\n        Return an overview of the nutritional plan's values\n        \"\"\"\n        serializer = NutritionalValuesSerializer(Meal.objects.get(pk=pk).get_nutritional_values())\n        return Response(serializer.data)",
+      "line_start": 351,
+      "line_end": 357,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 3
+   },
+   {
+    "id": "F004",
+    "route_ids": [
+     "GET /api/v2/mealitem/<pk>/nutritional_values/"
+    ],
+    "title": "GET /api/v2/mealitem/<pk>/nutritional_values/: The meal-item action returns the nutritional values of MealItem.objects.get(pk=pk) withou\u2026",
+    "cwe": "CWE-639",
+    "claim": "The meal-item action returns the nutritional values of MealItem.objects.get(pk=pk) without any owner filter (the queryset filter meal__plan__user=self.request.user is bypassed), so any authenticated user can read the contents/values of another user's meal item.",
+    "request_shape": "GET /api/v2/mealitem/<pk>/nutritional_values/ as any authenticated user",
+    "evidence": [
+     {
+      "file": "wger/nutrition/api/views.py",
+      "quote": "    @action(detail=True)\n    def nutritional_values(self, request, pk):\n        \"\"\"\n        Return an overview of the nutritional plan's values\n        \"\"\"\n        return Response(MealItem.objects.get(pk=pk).get_nutritional_values())",
+      "line_start": 398,
+      "line_end": 403,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 4
+   },
+   {
+    "id": "F005",
+    "route_ids": [
+     "POST /api/v2/register/"
+    ],
+    "title": "POST /api/v2/register/: AllowRegisterUser (which enforces userprofile.can_add_user) is commented out, so the view\u2026",
+    "cwe": "CWE-862",
+    "claim": "AllowRegisterUser (which enforces userprofile.can_add_user) is commented out, so the viewset falls back to the default WgerPermission. The view has no is_private flag, so WgerPermission.has_permission() returns True even for anonymous callers, and the endpoint neither checks ALLOW_REGISTRATION nor the can_add_user whitelist. Anyone can create accounts (and receives an auth token for the new user) through the API.",
+    "request_shape": "POST /api/v2/register/ with {\"username\": \"x\", \"password\": \"y\", \"email\": \"x@example.com\"} and no Authorization header",
+    "evidence": [
+     {
+      "file": "wger/core/api/views.py",
+      "quote": "class UserAPIRegistrationViewSet(viewsets.ViewSet):\n    \"\"\"\n    API endpoint\n    \"\"\"\n\n    # permission_classes = (AllowRegisterUser,)\n    serializer_class = UserRegistrationSerializer\n    throttle_scope = 'registration'",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 5
+   },
+   {
+    "id": "F006",
+    "route_ids": [
+     "POST /api/v2/workoutsession/"
+    ],
+    "title": "POST /api/v2/workoutsession/: Ownership of the referenced routine is checked on request.data['workout'] (get_owner_obje\u2026",
+    "cwe": "CWE-639",
+    "claim": "Ownership of the referenced routine is checked on request.data['workout'] (get_owner_objects returns [(Routine, 'workout')]), but the model and serializer field is 'routine'. Posting a foreign routine id under 'routine' skips the check entirely, and perform_create() then stores the session with user=request.user but routine=<victim's routine>, polluting another user's routine.sessions. The same key mismatch means the check silently never fires for normal clients.",
+    "request_shape": "POST /api/v2/workoutsession/ {\"routine\": <victim routine id>, \"date\": \"2024-05-01\", \"impression\": \"2\"} as a different authenticated user",
+    "evidence": [
+     {
+      "file": "wger/manager/api/views.py",
+      "quote": "    def perform_create(self, serializer):\n        \"\"\"\n        Set the owner\n        \"\"\"\n        serializer.save(user=self.request.user)\n\n    def get_owner_objects(self):\n        \"\"\"\n        Return objects to check for ownership permission\n        \"\"\"\n        return [(Routine, 'workout')]",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 6
+   },
+   {
+    "id": "F007",
+    "route_ids": [
+     "POST /api/v2/measurement/"
+    ],
+    "title": "POST /api/v2/measurement/: The viewset is a plain ModelViewSet with IsAuthenticated; get_queryset() filters reads by\u2026",
+    "cwe": "CWE-639",
+    "claim": "The viewset is a plain ModelViewSet with IsAuthenticated; get_queryset() filters reads by category__user, but there is no perform_create and no WgerOwnerObjectModelViewSet.check on the category foreign key supplied in the body. A user can create a Measurement (or PATCH an existing one) pointing at another user's Category, writing rows into that user's data - the isolation applied on list/retrieve is not applied on write.",
+    "request_shape": "POST /api/v2/measurement/ {\"category\": <other user's category id>, \"value\": 80, \"date\": \"2024-05-01\"} as an authenticated user",
+    "evidence": [
+     {
+      "file": "wger/measurements/api/views.py",
+      "quote": "class MeasurementViewSet(viewsets.ModelViewSet):\n    \"\"\"\n    API endpoint for measurements\n    \"\"\"\n\n    permission_classes = [IsAuthenticated]\n    serializer_class = MeasurementSerializer\n    is_private = True\n    ordering_fields = '__all__'\n    filterset_class = MeasurementEntryFilterSet\n\n    def get_queryset(self):\n        \"\"\"\n        Only allow access to appropriate objects\n        \"\"\"\n        # REST API generation\n        if getattr(self, 'swagger_fake_view', False):\n            return Measurement.objects.none()\n\n        return Measurement.objects.filter(category__user=self.request.user)",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 7
+   },
+   {
+    "id": "F008",
+    "route_ids": [
+     "PATCH /api/v2/userprofile/"
+    ],
+    "title": "PATCH /api/v2/userprofile/: create() (used by POST, PUT and PATCH) passes request.data directly into UserprofileSeria\u2026",
+    "cwe": "CWE-863",
+    "claim": "create() (used by POST, PUT and PATCH) passes request.data directly into UserprofileSerializer for the caller's profile and saves it. Meta.fields of that serializer include 'email_verified' and 'gym', both server-managed: email_verified is only meant to be set by the django_email_verification flow, yet is_trustworthy (which gates exercise editing) is computed from it. A user can PATCH {\"email_verified\": true} to become trustworthy without verifying their email, or reassign their own gym.",
+    "request_shape": "PATCH /api/v2/userprofile/ {\"email_verified\": true} as an ordinary authenticated user with an unverified email",
+    "evidence": [
+     {
+      "file": "wger/core/api/views.py",
+      "quote": "    def create(self, request, *args, **kwargs):\n        data = request.data\n        serializer = self.serializer_class(request.user.userprofile, data=data)\n        if serializer.is_valid():\n            serializer.save()",
+      "line_start": 128,
+      "line_end": 132,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 8
+   },
+   {
+    "id": "F009",
+    "route_ids": [
+     "GET /user/<int:pk>/deactivate"
+    ],
+    "title": "GET /user/<int:pk>/deactivate: The dispatch only enforces that the target user is in the caller's gym when the caller ho\u2026",
+    "cwe": "CWE-863",
+    "claim": "The dispatch only enforces that the target user is in the caller's gym when the caller holds gym_trainer or manage_gym; it does not protect higher-privileged targets. Unlike the account-delete view, which explicitly refuses when the target has gym.manage_gym/gym_trainer/manage_gyms, a trainer can deactivate the gym's administrator/manager (or another trainer) in the same gym and lock them out.",
+    "request_shape": "GET /user/<pk>/deactivate where <pk> is the gym manager and the caller only has gym.gym_trainer in the same gym",
+    "evidence": [
+     {
+      "file": "wger/core/views/user.py",
+      "quote": "class UserDeactivateView(\n    LoginRequiredMixin,\n    WgerMultiplePermissionRequiredMixin,\n    RedirectView,\n):\n    \"\"\"\n    Deactivates a user\n    \"\"\"\n\n    permanent = False\n    model = User\n    permission_required = ('gym.manage_gym', 'gym.manage_gyms', 'gym.gym_trainer')",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 9
+   }
+  ],
+  "ledger": {
+   "total": 0,
+   "cleared": 0,
+   "flagged": 0,
+   "unsure": 0,
+   "missing": 0
+  },
+  "calls": [
+   {
+    "label": "single",
+    "model": "subq-savant-latest",
+    "response_id": "resp_01a28606aa617f26ae51b28c0ffed6d6",
+    "input_tokens": 123997,
+    "cached_tokens": 123904,
+    "output_tokens": 31735,
+    "reasoning_tokens": 29007,
+    "latency_s": 389.93799999996554,
+    "cost_usd": 0.01711584,
+    "ok": true,
+    "error": null
+   }
+  ],
+  "cost_usd": 0.017116,
+  "wall_s": 1101.38,
+  "status": "ok",
+  "error": null
+ }
+}

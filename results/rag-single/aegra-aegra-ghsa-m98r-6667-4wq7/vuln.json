@@ -1,0 +1,349 @@
+{
+ "case": {
+  "id": "aegra-aegra-ghsa-m98r-6667-4wq7",
+  "repo": "https://github.com/aegra/aegra",
+  "language": "python",
+  "framework": "fastapi",
+  "vulnerable_commit": "d7d80c850010a9c5a3d2be59254c19b9eb0e25dd",
+  "fixed_commit": "e1b2042254fd49072ca281bc35b3f2a3bed74b31",
+  "advisory_url": "https://github.com/advisories/GHSA-m98r-6667-4wq7",
+  "fix_url": "https://github.com/aegra/aegra/commit/e1b2042254fd49072ca281bc35b3f2a3bed74b31",
+  "affected_routes": [
+   "POST /threads/{thread_id}/runs",
+   "POST /threads/{thread_id}/runs/stream",
+   "POST /threads/{thread_id}/runs/wait"
+  ],
+  "root_files": [
+   "libs/aegra-api/src/aegra_api/api/runs.py"
+  ],
+  "expected_cwes": [
+   "CWE-639",
+   "CWE-285"
+  ]
+ },
+ "kind": "vuln",
+ "run": {
+  "run_id": "aegra-aegra-ghsa-m98r-6667-4wq7-vuln",
+  "arm": "rag-single",
+  "repo": "https://github.com/aegra/aegra",
+  "commit": "d7d80c850010a9c5a3d2be59254c19b9eb0e25dd",
+  "pack": {
+   "repo": "https://github.com/aegra/aegra",
+   "commit": "d7d80c850010a9c5a3d2be59254c19b9eb0e25dd",
+   "tier": 1,
+   "files": 90,
+   "total_tokens": 115018,
+   "dropped": {
+    "ext": 89,
+    "docs": 29,
+    "migration": 9,
+    "test": 157,
+    "vendored": 1
+   },
+   "over_budget": false,
+   "unmatched_files": [],
+   "unmatched_done": false,
+   "reverified": true
+  },
+  "auth_model": null,
+  "routes": [],
+  "verdicts": [],
+  "findings": [
+   {
+    "id": "F001",
+    "route_ids": [
+     "POST /threads/{thread_id}/runs"
+    ],
+    "title": "POST /threads/{thread_id}/runs: `create_run` only authenticates the caller and then delegates to `_prepare_run`, which lo\u2026",
+    "cwe": "CWE-639",
+    "claim": "`create_run` only authenticates the caller and then delegates to `_prepare_run`, which loads the thread by `thread_id` alone, rewrites that thread's metadata and marks it busy, and creates a run owned by the caller; `ThreadORM.user_id` is never compared with `user.identity`. Since the checkpointer is keyed by thread_id, the graph resumes from the victim's checkpoint state (their messages/values), the attacker can read the run output through the run endpoints they now own, and the victim's thread metadata/status is overwritten. The assistant is also resolved by id only, so another user's assistant config/context is merged into the attacker's run.",
+    "request_shape": "Authenticated request: POST /threads/<victim_thread_id>/runs with JSON body {\"assistant_id\": \"<graph or assistant id>\", \"input\": {\"messages\": [{\"role\": \"user\", \"content\": \"...\"}]}} and the attacker's own bearer token.",
+    "evidence": [
+     {
+      "file": "libs/aegra-api/src/aegra_api/api/runs.py",
+      "quote": "@router.post(\"/threads/{thread_id}/runs\", response_model=Run, responses={**NOT_FOUND, **CONFLICT})\nasync def create_run(\n    thread_id: str,\n    request: RunCreate,\n    user: User = Depends(get_current_user),\n    session: AsyncSession = Depends(get_session),\n) -> Run:",
+      "line_start": 39,
+      "line_end": 45,
+      "verified": true
+     },
+     {
+      "file": "libs/aegra-api/src/aegra_api/api/runs.py",
+      "quote": "    _run_id, run, _job = await _prepare_run(session, thread_id, request, user, initial_status=\"pending\")",
+      "line_start": 73,
+      "line_end": 73,
+      "verified": true
+     },
+     {
+      "file": "libs/aegra-api/src/aegra_api/services/run_preparation.py",
+      "quote": "    thread = await session.scalar(select(ThreadORM).where(ThreadORM.thread_id == thread_id))",
+      "line_start": 120,
+      "line_end": 120,
+      "verified": true
+     },
+     {
+      "file": "libs/aegra-api/src/aegra_api/services/run_preparation.py",
+      "quote": "    await session.execute(\n        update(ThreadORM).where(ThreadORM.thread_id == thread_id).values(metadata_json=md, updated_at=datetime.now(UTC))\n    )",
+      "line_start": 155,
+      "line_end": 157,
+      "verified": true
+     },
+     {
+      "file": "libs/aegra-api/src/aegra_api/services/run_preparation.py",
+      "quote": "    assistant_stmt = select(AssistantORM).where(\n        AssistantORM.assistant_id == resolved_assistant_id,\n    )",
+      "line_start": 201,
+      "line_end": 203,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 1
+   },
+   {
+    "id": "F002",
+    "route_ids": [
+     "POST /threads/{thread_id}/runs/stream"
+    ],
+    "title": "POST /threads/{thread_id}/runs/stream: `create_and_stream_run` has no authorization hook at all (no `build_auth_context`/`handle\u2026",
+    "cwe": "CWE-639",
+    "claim": "`create_and_stream_run` has no authorization hook at all (no `build_auth_context`/`handle_event`) and goes straight to `_prepare_run`, which never verifies thread ownership. Any authenticated user can start a streaming run on another user's thread, which loads the victim's checkpoint state into the graph, streams the execution results back to the attacker, and mutates the victim's thread metadata/status.",
+    "request_shape": "Authenticated request: POST /threads/<victim_thread_id>/runs/stream with JSON body {\"assistant_id\": \"<graph id>\", \"input\": {\"messages\": [...]}} and the attacker's bearer token; response is an SSE stream of the execution.",
+    "evidence": [
+     {
+      "file": "libs/aegra-api/src/aegra_api/api/runs.py",
+      "quote": "@router.post(\"/threads/{thread_id}/runs/stream\", responses={**SSE_RESPONSE, **NOT_FOUND, **CONFLICT})\nasync def create_and_stream_run(\n    thread_id: str,\n    request: RunCreate,\n    user: User = Depends(get_current_user),\n    session: AsyncSession = Depends(get_session),\n) -> StreamingResponse:",
+      "line_start": 78,
+      "line_end": 84,
+      "verified": true
+     },
+     {
+      "file": "libs/aegra-api/src/aegra_api/api/runs.py",
+      "quote": "    run_id, run, _job = await _prepare_run(session, thread_id, request, user, initial_status=\"pending\")",
+      "line_start": 73,
+      "line_end": 73,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 2
+   },
+   {
+    "id": "F003",
+    "route_ids": [
+     "POST /threads/{thread_id}/runs/wait"
+    ],
+    "title": "POST /threads/{thread_id}/runs/wait: `wait_for_run` creates a run on an arbitrary `thread_id` via `_prepare_run` without check\u2026",
+    "cwe": "CWE-639",
+    "claim": "`wait_for_run` creates a run on an arbitrary `thread_id` via `_prepare_run` without checking that the thread belongs to the caller, then returns the run output over the heartbeat wait stream. A user who supplies another user's thread_id executes their graph against the victim's checkpointed state and reads the result.",
+    "request_shape": "Authenticated request: POST /threads/<victim_thread_id>/runs/wait with JSON body {\"assistant_id\": \"<graph id>\", \"input\": {...}} and the attacker's bearer token.",
+    "evidence": [
+     {
+      "file": "libs/aegra-api/src/aegra_api/api/runs.py",
+      "quote": "@router.post(\"/threads/{thread_id}/runs/wait\", responses={**NOT_FOUND, **CONFLICT})\nasync def wait_for_run(\n    thread_id: str,\n    request: RunCreate,\n    user: User = Depends(get_current_user),\n) -> StreamingResponse:",
+      "line_start": 294,
+      "line_end": 299,
+      "verified": true
+     },
+     {
+      "file": "libs/aegra-api/src/aegra_api/api/runs.py",
+      "quote": "        run_id, _run, _job = await _prepare_run(session, thread_id, request, user, initial_status=\"pending\")",
+      "line_start": 314,
+      "line_end": 314,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 3
+   },
+   {
+    "id": "F004",
+    "route_ids": [
+     "POST /assistants/{assistant_id}/latest"
+    ],
+    "title": "POST /assistants/{assistant_id}/latest: The handler performs a state-changing operation (pinning an assistant version as latest) \u2026",
+    "cwe": "CWE-862",
+    "claim": "The handler performs a state-changing operation (pinning an assistant version as latest) but never calls `build_auth_context`/`handle_event`, so any policy configured on the `assistants` resource (e.g. `@auth.on.assistants.update` restricting a viewer role) is silently skipped; only the service-layer `user_id == user_identity` row filter remains, so a principal that the deployment's auth handler would deny can still mutate its own assistant's version pointer.",
+    "request_shape": "Authenticated request: POST /assistants/<assistant_id>/latest with JSON body {\"version\": 2} and a bearer token for a role the auth policy would deny on assistants update.",
+    "evidence": [
+     {
+      "file": "libs/aegra-api/src/aegra_api/api/assistants.py",
+      "quote": "async def set_assistant_latest(\n    assistant_id: str,\n    version: int = Body(..., embed=True, description=\"The version number to set as latest\"),\n    user: User = Depends(get_current_user),\n    service: AssistantService = Depends(get_assistant_service),\n):",
+      "line_start": 214,
+      "line_end": 219,
+      "verified": true
+     },
+     {
+      "file": "libs/aegra-api/src/aegra_api/api/assistants.py",
+      "quote": "    return await service.set_assistant_latest(assistant_id, version, user.identity)",
+      "line_start": 225,
+      "line_end": 225,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 4
+   },
+   {
+    "id": "F005",
+    "route_ids": [
+     "POST /assistants/{assistant_id}/versions"
+    ],
+    "title": "POST /assistants/{assistant_id}/versions: Listing assistant versions is exposed without the `assistants`/`read` authorization hook \u2026",
+    "cwe": "CWE-862",
+    "claim": "Listing assistant versions is exposed without the `assistants`/`read` authorization hook that every other assistant route uses, so a configured policy denying read access is bypassed; the service only filters by owner/system at the row level, so any authenticated principal the policy would block can still enumerate versions (including config/context snapshots) of its own and system assistants.",
+    "request_shape": "Authenticated request: POST /assistants/<assistant_id>/versions with an empty body and a bearer token for a principal the assistants policy would deny read access to.",
+    "evidence": [
+     {
+      "file": "libs/aegra-api/src/aegra_api/api/assistants.py",
+      "quote": "async def list_assistant_versions(\n    assistant_id: str,\n    user: User = Depends(get_current_user),\n    service: AssistantService = Depends(get_assistant_service),\n):",
+      "line_start": 234,
+      "line_end": 238,
+      "verified": true
+     },
+     {
+      "file": "libs/aegra-api/src/aegra_api/api/assistants.py",
+      "quote": "    return await service.list_assistant_versions(assistant_id, user.identity)",
+      "line_start": 244,
+      "line_end": 244,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 5
+   },
+   {
+    "id": "F006",
+    "route_ids": [
+     "GET /assistants/{assistant_id}/schemas"
+    ],
+    "title": "GET /assistants/{assistant_id}/schemas: The schema endpoint skips the `build_auth_context(user, \"assistants\", \"read\")`/`handle_ev\u2026",
+    "cwe": "CWE-862",
+    "claim": "The schema endpoint skips the `build_auth_context(user, \"assistants\", \"read\")`/`handle_event` check used by the other assistant read routes, so an assistant-read policy is not enforced; the graph's input/output/state/config schemas are returned to any authenticated caller the policy would have denied.",
+    "request_shape": "Authenticated request: GET /assistants/<assistant_id>/schemas with a bearer token for a principal denied assistant reads by the configured auth handler.",
+    "evidence": [
+     {
+      "file": "libs/aegra-api/src/aegra_api/api/assistants.py",
+      "quote": "async def get_assistant_schemas(\n    assistant_id: str,\n    user: User = Depends(get_current_user),\n    service: AssistantService = Depends(get_assistant_service),\n):",
+      "line_start": 252,
+      "line_end": 256,
+      "verified": true
+     },
+     {
+      "file": "libs/aegra-api/src/aegra_api/api/assistants.py",
+      "quote": "    return await service.get_assistant_schemas(assistant_id, user)",
+      "line_start": 262,
+      "line_end": 262,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 6
+   },
+   {
+    "id": "F007",
+    "route_ids": [
+     "GET /assistants/{assistant_id}/graph"
+    ],
+    "title": "GET /assistants/{assistant_id}/graph: Graph visualization is served without the assistants read authorization hook, so a policy\u2026",
+    "cwe": "CWE-862",
+    "claim": "Graph visualization is served without the assistants read authorization hook, so a policy that denies assistant access is bypassed and the internal graph structure (nodes, edges, subgraph expansion via `xray`) is disclosed to any authenticated user.",
+    "request_shape": "Authenticated request: GET /assistants/<assistant_id>/graph?xray=true with a bearer token for a principal the assistants policy would deny.",
+    "evidence": [
+     {
+      "file": "libs/aegra-api/src/aegra_api/api/assistants.py",
+      "quote": "@router.get(\"/assistants/{assistant_id}/graph\", responses={**NOT_FOUND})\nasync def get_assistant_graph(\n    assistant_id: str,\n    xray: bool | int | None = Query(\n        None, description=\"Expand subgraph nodes. Pass true or a depth integer to control nesting.\"\n    ),\n    user: User = Depends(get_current_user),\n    service: AssistantService = Depends(get_assistant_service),\n):",
+      "line_start": 265,
+      "line_end": 273,
+      "verified": true
+     },
+     {
+      "file": "libs/aegra-api/src/aegra_api/api/assistants.py",
+      "quote": "    return await service.get_assistant_graph(assistant_id, xray_value, user)",
+      "line_start": 282,
+      "line_end": 282,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 7
+   },
+   {
+    "id": "F008",
+    "route_ids": [
+     "GET /assistants/{assistant_id}/subgraphs"
+    ],
+    "title": "GET /assistants/{assistant_id}/subgraphs: Subgraph enumeration (with `recurse=true` and namespace filtering) is exposed without the\u2026",
+    "cwe": "CWE-862",
+    "claim": "Subgraph enumeration (with `recurse=true` and namespace filtering) is exposed without the assistants read authorization hook, so a configured policy is not consulted and nested subgraph schemas are returned to any authenticated caller.",
+    "request_shape": "Authenticated request: GET /assistants/<assistant_id>/subgraphs?recurse=true with a bearer token for a principal the assistants policy would deny.",
+    "evidence": [
+     {
+      "file": "libs/aegra-api/src/aegra_api/api/assistants.py",
+      "quote": "@router.get(\"/assistants/{assistant_id}/subgraphs\", responses={**NOT_FOUND})\nasync def get_assistant_subgraphs(\n    assistant_id: str,\n    recurse: bool = Query(False, description=\"Recursively include nested subgraphs.\"),\n    namespace: str | None = Query(None, description=\"Filter to a specific subgraph namespace.\"),\n    user: User = Depends(get_current_user),\n    service: AssistantService = Depends(get_assistant_service),\n):",
+      "line_start": 285,
+      "line_end": 292,
+      "verified": true
+     },
+     {
+      "file": "libs/aegra-api/src/aegra_api/api/assistants.py",
+      "quote": "    return await service.get_assistant_subgraphs(assistant_id, namespace, recurse, user)",
+      "line_start": 299,
+      "line_end": 299,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 8
+   }
+  ],
+  "ledger": {
+   "total": 0,
+   "cleared": 0,
+   "flagged": 0,
+   "unsure": 0,
+   "missing": 0
+  },
+  "calls": [
+   {
+    "label": "single",
+    "model": "subq-savant-latest",
+    "response_id": "resp_01a2860bb8027691872802fd2485ac52",
+    "input_tokens": 123566,
+    "cached_tokens": 0,
+    "output_tokens": 15095,
+    "reasoning_tokens": 11891,
+    "latency_s": 120.125,
+    "cost_usd": 0.019904099999999997,
+    "ok": true,
+    "error": null
+   }
+  ],
+  "cost_usd": 0.019904,
+  "wall_s": 156.34,
+  "status": "ok",
+  "error": null
+ }
+}

@@ -1,0 +1,238 @@
+{
+ "case": {
+  "id": "actualbudget-actual-qmjj-p7m9-wjrv",
+  "repo": "https://github.com/actualbudget/actual",
+  "language": "typescript",
+  "framework": "express",
+  "vulnerable_commit": "ea937d100956ca56689ff852d99c28589e2a7d88",
+  "fixed_commit": "9966c024cb75f57943193cac8e42f401efed9d08",
+  "advisory_url": "https://github.com/actualbudget/actual/security/advisories/GHSA-qmjj-p7m9-wjrv",
+  "fix_url": "https://github.com/actualbudget/actual/commit/9966c024cb75f57943193cac8e42f401efed9d08",
+  "affected_routes": [
+   "POST /sync/sync",
+   "POST /sync/user-get-key",
+   "POST /sync/user-create-key",
+   "POST /sync/reset-user-file",
+   "POST /sync/upload-user-file",
+   "GET /sync/download-user-file",
+   "POST /sync/update-user-filename",
+   "GET /sync/get-user-file-info"
+  ],
+  "root_files": [
+   "packages/sync-server/src/app-sync.ts"
+  ],
+  "expected_cwes": [
+   "CWE-862",
+   "CWE-639"
+  ]
+ },
+ "kind": "fixed",
+ "run": {
+  "run_id": "actualbudget-actual-qmjj-p7m9-wjrv-fixed",
+  "arm": "rag-single",
+  "repo": "https://github.com/actualbudget/actual",
+  "commit": "9966c024cb75f57943193cac8e42f401efed9d08",
+  "pack": {
+   "repo": "https://github.com/actualbudget/actual",
+   "commit": "9966c024cb75f57943193cac8e42f401efed9d08",
+   "tier": 1,
+   "files": 1390,
+   "total_tokens": 1328407,
+   "dropped": {
+    "ext": 1720,
+    "generated": 7,
+    "too_large": 1,
+    "test": 168,
+    "vendored": 2,
+    "docs": 16,
+    "migration": 13
+   },
+   "over_budget": false,
+   "unmatched_files": [],
+   "unmatched_done": false,
+   "reverified": true
+  },
+  "auth_model": null,
+  "routes": [],
+  "verdicts": [],
+  "findings": [
+   {
+    "id": "F001",
+    "route_ids": [
+     "GET /admin/users/"
+    ],
+    "title": "GET /admin/users/: This is the only user-management handler in app-admin.js that does not call isAdmin(): PO\u2026",
+    "cwe": "CWE-862",
+    "claim": "This is the only user-management handler in app-admin.js that does not call isAdmin(): POST, PATCH and DELETE /users all reject non-admins. Any authenticated user, including one with the BASIC role, can enumerate every account on the server with its username, display name, role, enabled flag and owner flag, which also discloses who the server owner and admins are.",
+    "request_shape": "GET /admin/users/ with the X-ACTUAL-TOKEN header of any valid session (BASIC role); no query or body parameters.",
+    "evidence": [
+     {
+      "file": "packages/sync-server/src/app-admin.js",
+      "quote": "app.get('/users/', validateSessionMiddleware, (req, res) => {\n  const users = UserService.getAllUsers();\n  res.json(\n    users.map(u => ({\n      ...u,\n      owner: u.owner === 1,\n      enabled: u.enabled === 1,\n    })),\n  );\n});",
+      "line_start": 29,
+      "line_end": 38,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 1
+   },
+   {
+    "id": "F002",
+    "route_ids": [
+     "POST /delete-user-file"
+    ],
+    "title": "POST /delete-user-file: The handler only calls requireFileAccess(), which returns success for the file owner, a s\u2026",
+    "cwe": "CWE-863",
+    "claim": "The handler only calls requireFileAccess(), which returns success for the file owner, a server admin, OR any user listed in user_access for the file (UserService.countUserAccess). A collaborator who was granted access to someone else's budget can therefore mark the file deleted on the server, removing it from every device of every user. The desktop client restricts this action to isOwner || isAdmin (DeleteFileModal.tsx: canDeleteFromServer = isOwner || isAdmin), so the server enforcement is weaker than the intended policy.",
+    "request_shape": "POST /delete-user-file with X-ACTUAL-TOKEN of a user who has been granted access to the file (not owner, not admin) and JSON body {\"fileId\":\"<cloud file id>\"}.",
+    "evidence": [
+     {
+      "file": "packages/sync-server/src/app-sync.ts",
+      "quote": "app.post('/delete-user-file', (req, res) => {\n  const { fileId } = req.body || {};\n\n  if (!fileId) {\n    res.status(422).send({\n      details: 'fileId-required',\n      reason: 'unprocessable-entity',\n      status: 'error',\n    });\n    return;\n  }\n\n  const filesService = new FilesService(getAccountDb());\n  const file = verifyFileExists(fileId, filesService, res, 'file-not-found');\n  if (!file) {\n    return;\n  }\n\n  const fileAccessError = requireFileAccess(file, res.locals.user_id);\n  if (fileAccessError) {\n    res.status(403);\n    res.send(fileAccessError);\n    return;\n  }\n\n  filesService.update(fileId, new FileUpdate({ deleted: true }));\n\n  res.send(OK_RESPONSE);\n});",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     },
+     {
+      "file": "packages/sync-server/src/app-sync.ts",
+      "quote": "function requireFileAccess(file: File, userId: string) {\n  const isOwner = file.owner === userId;\n  const isServerAdmin = isAdmin(userId);\n  if (isOwner || isServerAdmin) {\n    return null;\n  }\n  if (UserService.countUserAccess(file.id, userId) > 0) {\n    return null;\n  }\n  return 'file-access-not-allowed';\n}",
+      "line_start": 72,
+      "line_end": 82,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 2
+   },
+   {
+    "id": "F003",
+    "route_ids": [
+     "POST /reset-user-file"
+    ],
+    "title": "POST /reset-user-file: Any user with shared access to a file can reset its sync state: the handler sets groupId \u2026",
+    "cwe": "CWE-863",
+    "claim": "Any user with shared access to a file can reset its sync state: the handler sets groupId to null and unlinks the group's sync data file. No owner or admin check is performed, only requireFileAccess(), which accepts plain collaborators from user_access. This destroys the shared sync history for the owner and all other collaborators.",
+    "request_shape": "POST /reset-user-file with X-ACTUAL-TOKEN of a shared non-owner user and JSON body {\"fileId\":\"<cloud file id>\"}.",
+    "evidence": [
+     {
+      "file": "packages/sync-server/src/app-sync.ts",
+      "quote": "app.post('/reset-user-file', async (req, res) => {\n  const { fileId } = req.body || {};\n\n  const filesService = new FilesService(getAccountDb());\n  const file = verifyFileExists(\n    fileId,\n    filesService,\n    res,\n    'User or file not found',\n  );\n\n  if (!file) {\n    return;\n  }\n\n  const fileAccessError = requireFileAccess(file, res.locals.user_id);\n  if (fileAccessError) {\n    res.status(403);\n    res.send(fileAccessError);\n    return;\n  }\n\n  const groupId = file.groupId;\n\n  filesService.update(fileId, new FileUpdate({ groupId: null }));\n\n  if (groupId) {\n    try {\n      await fs.unlink(getPathForGroupFile(groupId));\n    } catch {\n      console.log(`Unable to delete sync data for group \"${groupId}\"`);\n    }\n  }\n\n  res.send(OK_RESPONSE);\n});",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 3
+   },
+   {
+    "id": "F004",
+    "route_ids": [
+     "POST /user-create-key"
+    ],
+    "title": "POST /user-create-key: Only requireFileAccess() gates this handler, so any collaborator (not just the owner/admi\u2026",
+    "cwe": "CWE-863",
+    "claim": "Only requireFileAccess() gates this handler, so any collaborator (not just the owner/admin) can overwrite the file's encryption metadata (encryptKeyId, encryptSalt, encryptTest). The client's key validation compares the server's key id with the local one (checkKey: res.id == encryptKeyId), so a collaborator can make the owner's key appear invalid and block the owner from uploading/syncing their own file.",
+    "request_shape": "POST /user-create-key with X-ACTUAL-TOKEN of a shared non-owner user and JSON body {\"fileId\":\"<cloud file id>\",\"keyId\":\"<key id>\",\"keySalt\":\"<salt>\",\"testContent\":\"<test>\"}.",
+    "evidence": [
+     {
+      "file": "packages/sync-server/src/app-sync.ts",
+      "quote": "app.post('/user-create-key', (req, res) => {\n  const { fileId, keyId, keySalt, testContent } = req.body || {};\n\n  const filesService = new FilesService(getAccountDb());\n  const file = verifyFileExists(fileId, filesService, res, 'file-not-found');\n\n  if (!file) {\n    return;\n  }\n\n  const fileAccessError = requireFileAccess(file, res.locals.user_id);\n  if (fileAccessError) {\n    res.status(403);\n    res.send(fileAccessError);\n    return;\n  }\n\n  filesService.update(\n    fileId,\n    new FileUpdate({\n      encryptSalt: keySalt,\n      encryptKeyId: keyId,\n      encryptTest: testContent,\n    }),\n  );\n\n  res.send(OK_RESPONSE);\n});",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 4
+   },
+   {
+    "id": "F005",
+    "route_ids": [
+     "POST /update-user-filename"
+    ],
+    "title": "POST /update-user-filename: A user with shared access (but not ownership) can rename the file in the server database \u2026",
+    "cwe": "CWE-639",
+    "claim": "A user with shared access (but not ownership) can rename the file in the server database for everyone, because the handler checks only requireFileAccess() and never that the caller is the owner or an admin. The name is stored server-side and shown to all users of the file.",
+    "request_shape": "POST /update-user-filename with X-ACTUAL-TOKEN of a shared non-owner user and JSON body {\"fileId\":\"<cloud file id>\",\"name\":\"renamed\"}.",
+    "evidence": [
+     {
+      "file": "packages/sync-server/src/app-sync.ts",
+      "quote": "app.post('/update-user-filename', (req, res) => {\n  const { fileId, name } = req.body || {};\n\n  const filesService = new FilesService(getAccountDb());\n  const file = verifyFileExists(fileId, filesService, res, 'file-not-found');\n\n  if (!file) {\n    return;\n  }\n\n  const fileAccessError = requireFileAccess(file, res.locals.user_id);\n  if (fileAccessError) {\n    res.status(403);\n    res.send(fileAccessError);\n    return;\n  }\n\n  filesService.update(fileId, new FileUpdate({ name }));\n  res.send(OK_RESPONSE);\n});",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 5
+   },
+   {
+    "id": "F006",
+    "route_ids": [
+     "GET /admin/owner-created/"
+    ],
+    "title": "GET /admin/owner-created/: The endpoint is registered without validateSessionMiddleware (and without any isAdmin() c\u2026",
+    "cwe": "CWE-862",
+    "claim": "The endpoint is registered without validateSessionMiddleware (and without any isAdmin() check), so an anonymous visitor can query it and learn whether the server already has an owner. The impact is limited to information disclosure, but the route performs no authentication or authorization at all.",
+    "request_shape": "GET /admin/owner-created/ with no credentials.",
+    "evidence": [
+     {
+      "file": "packages/sync-server/src/app-admin.js",
+      "quote": "app.get('/owner-created/', (req, res) => {\n  try {\n    const ownerCount = UserService.getOwnerCount();\n    res.json(ownerCount > 0);\n  } catch {\n    res.status(500).json({ error: 'Failed to retrieve owner count' });\n  }\n});",
+      "line_start": 20,
+      "line_end": 27,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 6
+   }
+  ],
+  "ledger": {
+   "total": 0,
+   "cleared": 0,
+   "flagged": 0,
+   "unsure": 0,
+   "missing": 0
+  },
+  "calls": [
+   {
+    "label": "single",
+    "model": "subq-savant-latest",
+    "response_id": "resp_01a28657ad767a6bbb314bf708a9759f",
+    "input_tokens": 120341,
+    "cached_tokens": 0,
+    "output_tokens": 13987,
+    "reasoning_tokens": 11625,
+    "latency_s": 118.81299999996554,
+    "cost_usd": 0.0190276,
+    "ok": true,
+    "error": null
+   }
+  ],
+  "cost_usd": 0.019028,
+  "wall_s": 139.41,
+  "status": "ok",
+  "error": null
+ }
+}

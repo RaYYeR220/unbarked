@@ -1,0 +1,420 @@
+{
+ "case": {
+  "id": "open-webui-ghsa-26g9-27vm-x3q8",
+  "repo": "https://github.com/open-webui/open-webui",
+  "language": "python",
+  "framework": "fastapi",
+  "vulnerable_commit": "4d2f18981051205016bd24d39521e25a33581225",
+  "fixed_commit": "2e52ad8ff2f8d9ed9f38f76e9bc19c8f92d91fc3",
+  "advisory_url": "https://github.com/open-webui/open-webui/security/advisories/GHSA-26g9-27vm-x3q8",
+  "fix_url": "https://github.com/open-webui/open-webui/commit/2e52ad8ff2f8d9ed9f38f76e9bc19c8f92d91fc3",
+  "affected_routes": [
+   "DELETE /api/v1/files/{id}",
+   "GET /api/v1/files/{id}",
+   "GET /api/v1/files/{id}/content",
+   "POST /api/v1/files/{id}/data/content/update",
+   "GET /api/v1/files/{id}/process/status",
+   "GET /api/v1/files/{id}/data/content",
+   "GET /api/v1/files/{id}/content/html",
+   "GET /api/v1/files/{id}/content/{file_name}"
+  ],
+  "root_files": [
+   "backend/open_webui/utils/access_control/files.py"
+  ],
+  "expected_cwes": [
+   "CWE-639"
+  ]
+ },
+ "kind": "vuln",
+ "run": {
+  "run_id": "open-webui-ghsa-26g9-27vm-x3q8-vuln",
+  "arm": "full-single",
+  "repo": "https://github.com/open-webui/open-webui",
+  "commit": "4d2f18981051205016bd24d39521e25a33581225",
+  "pack": {
+   "repo": "https://github.com/open-webui/open-webui",
+   "commit": "4d2f18981051205016bd24d39521e25a33581225",
+   "tier": 1,
+   "files": 251,
+   "total_tokens": 761310,
+   "dropped": {
+    "ext": 4624,
+    "migration": 58,
+    "vendored": 5,
+    "test": 10,
+    "locale": 1
+   },
+   "over_budget": false,
+   "unmatched_files": [],
+   "unmatched_done": false,
+   "reverified": true
+  },
+  "auth_model": null,
+  "routes": [],
+  "verdicts": [],
+  "findings": [
+   {
+    "id": "F001",
+    "route_ids": [
+     "POST /api/v1/prompts/id/{prompt_id}/update/version"
+    ],
+    "title": "POST /api/v1/prompts/id/{prompt_id}/update/version: A user with write access to prompt A can pass a history entry ID belonging to prompt B.",
+    "cwe": "CWE-639",
+    "claim": "A user with write access to prompt A can pass a history entry ID belonging to prompt B. The handler checks write access only on prompt A, then update_prompt_version() fetches the history entry by ID and restores its snapshot into A without verifying history_entry.prompt_id == prompt.id, disclosing B's snapshot and overwriting A.",
+    "request_shape": "POST /api/v1/prompts/id/<prompt-A-id>/update/version with body version_id=<prompt-B-history-id> and a valid user token.",
+    "evidence": [
+     {
+      "file": "backend/open_webui/routers/prompts.py",
+      "quote": "",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 1
+   },
+   {
+    "id": "F002",
+    "route_ids": [
+     "DELETE /api/v1/prompts/id/{prompt_id}/history/{history_id}"
+    ],
+    "title": "DELETE /api/v1/prompts/id/{prompt_id}/history/{history_id}: Write access to prompt A is enough to delete any prompt history entry by ID.",
+    "cwe": "CWE-639",
+    "claim": "Write access to prompt A is enough to delete any prompt history entry by ID. The handler checks prompt A's write access and only blocks deletion when prompt A's active version equals history_id; it never checks that the history entry belongs to prompt A, so a user can delete prompt B's history.",
+    "request_shape": "DELETE /api/v1/prompts/id/<prompt-A-id>/history/<prompt-B-history-id> with a valid user token.",
+    "evidence": [
+     {
+      "file": "backend/open_webui/routers/prompts.py",
+      "quote": "",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 2
+   },
+   {
+    "id": "F003",
+    "route_ids": [
+     "GET /api/v1/prompts/id/{prompt_id}/history/diff"
+    ],
+    "title": "GET /api/v1/prompts/id/{prompt_id}/history/diff: Read access to prompt A lets a user request a diff between arbitrary history entry IDs.",
+    "cwe": "CWE-639",
+    "claim": "Read access to prompt A lets a user request a diff between arbitrary history entry IDs. compute_diff() fetches the two entries by ID alone and returns their snapshots plus a content diff; there is no check that either entry belongs to prompt A.",
+    "request_shape": "GET /api/v1/prompts/id/<prompt-A-id>/history/diff?from_id=<prompt-B-history-id>&to_id=<prompt-B-history-id> with a valid user token.",
+    "evidence": [
+     {
+      "file": "backend/open_webui/routers/prompts.py",
+      "quote": "",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 3
+   },
+   {
+    "id": "F004",
+    "route_ids": [
+     "POST /api/v1/channels/{id}/messages/{message_id}/update"
+    ],
+    "title": "POST /api/v1/channels/{id}/messages/{message_id}/update: For group and DM channels, the handler only checks that the caller is an active channel m\u2026",
+    "cwe": "CWE-639",
+    "claim": "For group and DM channels, the handler only checks that the caller is an active channel member. It does not compare message.user_id with the caller, so any member can edit any other member's message content and metadata.",
+    "request_shape": "POST /api/v1/channels/<group-or-dm-id>/messages/<victim-message-id>/update with body {\"content\":\"tampered\"} as any channel member.",
+    "evidence": [
+     {
+      "file": "backend/open_webui/routers/channels.py",
+      "quote": "",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 4
+   },
+   {
+    "id": "F005",
+    "route_ids": [
+     "DELETE /api/v1/channels/{id}/messages/{message_id}/delete"
+    ],
+    "title": "DELETE /api/v1/channels/{id}/messages/{message_id}/delete: For group and DM channels, membership is the only check before deleting a message.",
+    "cwe": "CWE-639",
+    "claim": "For group and DM channels, membership is the only check before deleting a message. A non-owner member can delete another member's message because the handler never verifies message.user_id == user.id.",
+    "request_shape": "DELETE /api/v1/channels/<group-or-dm-id>/messages/<victim-message-id>/delete as any channel member.",
+    "evidence": [
+     {
+      "file": "backend/open_webui/routers/channels.py",
+      "quote": "",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 5
+   },
+   {
+    "id": "F006",
+    "route_ids": [
+     "POST /api/v1/retrieval/query/doc"
+    ],
+    "title": "POST /api/v1/retrieval/query/doc: Any verified user can query an arbitrary vector collection by name.",
+    "cwe": "CWE-862",
+    "claim": "Any verified user can query an arbitrary vector collection by name. _validate_collection_access only enforces ownership for user-memory-* and file-* collections; a knowledge-base UUID or other collection name is accepted without an AccessGrants check, and the endpoint returns matching documents and metadata.",
+    "request_shape": "POST /api/v1/retrieval/query/doc with body {\"collection_name\":\"<victim-knowledge-id>\",\"query\":\"secret\"} and a valid user token.",
+    "evidence": [
+     {
+      "file": "backend/open_webui/routers/retrieval.py",
+      "quote": "",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 6
+   },
+   {
+    "id": "F007",
+    "route_ids": [
+     "POST /api/v1/models/import"
+    ],
+    "title": "POST /api/v1/models/import: A user with workspace.models_import can overwrite any existing model by ID.",
+    "cwe": "CWE-862",
+    "claim": "A user with workspace.models_import can overwrite any existing model by ID. The import loop looks up existing models globally and calls Models.update_model_by_id() without checking that the caller owns the model or has write access via an access grant.",
+    "request_shape": "POST /api/v1/models/import with body {\"models\":[{\"id\":\"<victim-model-id>\",\"meta\":{},\"params\":{}}]} as a user holding workspace.models_import.",
+    "evidence": [
+     {
+      "file": "backend/open_webui/routers/models.py",
+      "quote": "",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 7
+   },
+   {
+    "id": "F008",
+    "route_ids": [
+     "GET /cache/{path}"
+    ],
+    "title": "GET /cache/{path}: Any authenticated user can download any file under CACHE_DIR.",
+    "cwe": "CWE-862",
+    "claim": "Any authenticated user can download any file under CACHE_DIR. The handler checks only get_verified_user and path traversal; it never checks per-file ownership, so cached TTS audio, transcriptions, pipeline code, or other users' cached artifacts are readable if the path is known or guessable.",
+    "request_shape": "GET /cache/audio/speech/<sha256>.mp3 with a valid user token, or another path under the cache directory.",
+    "evidence": [
+     {
+      "file": "backend/open_webui/main.py",
+      "quote": "",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 8
+   },
+   {
+    "id": "F009",
+    "route_ids": [
+     "POST /api/v1/retrieval/process/web"
+    ],
+    "title": "POST /api/v1/retrieval/process/web: A verified user controls collection_name and overwrite defaults to true.",
+    "cwe": "CWE-862",
+    "claim": "A verified user controls collection_name and overwrite defaults to true. save_docs_to_vector_db() deletes an existing collection when overwrite is true; there is no check that the caller owns or can write to that collection, so a known knowledge-base ID can be destroyed.",
+    "request_shape": "POST /api/v1/retrieval/process/web?overwrite=true with body {\"url\":\"https://attacker.example\",\"collection_name\":\"<victim-knowledge-id>\"} and a valid user token.",
+    "evidence": [
+     {
+      "file": "backend/open_webui/routers/retrieval.py",
+      "quote": "",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 9
+   },
+   {
+    "id": "F010",
+    "route_ids": [
+     "POST /api/v1/channels/{id}/messages/{message_id}/pin"
+    ],
+    "title": "POST /api/v1/channels/{id}/messages/{message_id}/pin: Read access is sufficient to pin or unpin a message.",
+    "cwe": "CWE-863",
+    "claim": "Read access is sufficient to pin or unpin a message. The handler checks channel read access (or group/DM membership) and then calls Messages.update_is_pinned_by_id(); no write permission or message ownership is required, so a read-only principal can change shared channel state.",
+    "request_shape": "POST /api/v1/channels/<channel-id>/messages/<message-id>/pin with body {\"is_pinned\":true} as a read-only channel member.",
+    "evidence": [
+     {
+      "file": "backend/open_webui/routers/channels.py",
+      "quote": "",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 10
+   },
+   {
+    "id": "F011",
+    "route_ids": [
+     "POST /api/v1/notes/{id}/pin"
+    ],
+    "title": "POST /api/v1/notes/{id}/pin: A user with only read access to a note can toggle its global is_pinned flag.",
+    "cwe": "CWE-863",
+    "claim": "A user with only read access to a note can toggle its global is_pinned flag. The handler checks read access, then calls Notes.toggle_note_pinned_by_id(); is_pinned is stored on the shared Note row, not per user, so read-only users can unpin or pin another owner's note for everyone.",
+    "request_shape": "POST /api/v1/notes/<note-id>/pin as a user holding only a read grant on that note.",
+    "evidence": [
+     {
+      "file": "backend/open_webui/routers/notes.py",
+      "quote": "",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 11
+   },
+   {
+    "id": "F012",
+    "route_ids": [
+     "POST /api/v1/knowledge/{id}/file/remove"
+    ],
+    "title": "POST /api/v1/knowledge/{id}/file/remove: A user with write access to a knowledge base can globally delete a file that belongs to s\u2026",
+    "cwe": "CWE-639",
+    "claim": "A user with write access to a knowledge base can globally delete a file that belongs to someone else. The handler verifies only knowledge-base write access and that the file is in that KB, then with delete_file=true (the default) deletes the file row and its vector collection without checking file ownership or file-level write access.",
+    "request_shape": "POST /api/v1/knowledge/<kb-id>/file/remove?delete_file=true with body {\"file_id\":\"<file-in-kb-owned-by-another-user>\"} as a KB writer.",
+    "evidence": [
+     {
+      "file": "backend/open_webui/routers/knowledge.py",
+      "quote": "",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 12
+   },
+   {
+    "id": "F013",
+    "route_ids": [
+     "POST /api/v1/images/edit"
+    ],
+    "title": "POST /api/v1/images/edit: Unlike /generations, the image edit endpoint requires only get_verified_user.",
+    "cwe": "CWE-862",
+    "claim": "Unlike /generations, the image edit endpoint requires only get_verified_user. It never checks ENABLE_IMAGE_EDIT or the features.image_generation permission, so a user whose image-generation permission is disabled can still invoke the configured edit engine with the server's credentials.",
+    "request_shape": "POST /api/v1/images/edit with body {\"image\":\"data:image/png;base64,...\",\"prompt\":\"...\"} as any verified user.",
+    "evidence": [
+     {
+      "file": "backend/open_webui/routers/images.py",
+      "quote": "",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 13
+   },
+   {
+    "id": "F014",
+    "route_ids": [
+     "POST /api/v1/folders/"
+    ],
+    "title": "POST /api/v1/folders/: Folder creation requires only get_verified_user.",
+    "cwe": "CWE-862",
+    "claim": "Folder creation requires only get_verified_user. The feature permission check used by get_folders (features.folders) is absent here, so a user for whom folders are disabled can still create folders through the API. Similar missing checks exist on the update/get-by-id folder routes.",
+    "request_shape": "POST /api/v1/folders/ with body {\"name\":\"x\"} as a verified user without features.folders.",
+    "evidence": [
+     {
+      "file": "backend/open_webui/routers/folders.py",
+      "quote": "",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 14
+   }
+  ],
+  "ledger": {
+   "total": 0,
+   "cleared": 0,
+   "flagged": 0,
+   "unsure": 0,
+   "missing": 0
+  },
+  "calls": [
+   {
+    "label": "single",
+    "model": "subq-savant-latest",
+    "response_id": "resp_01a285f7e35376638b2cb0189c9e23c0",
+    "input_tokens": 833457,
+    "cached_tokens": 0,
+    "output_tokens": 29445,
+    "reasoning_tokens": 27396,
+    "latency_s": 371.73499999998603,
+    "cost_usd": 0.09806820000000001,
+    "ok": true,
+    "error": null
+   }
+  ],
+  "cost_usd": 0.098068,
+  "wall_s": 371.77,
+  "status": "ok",
+  "error": null
+ }
+}

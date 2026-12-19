@@ -1,0 +1,207 @@
+{
+ "case": {
+  "id": "wger-ghsa-g8gc-6c4h-jg86",
+  "repo": "https://github.com/wger-project/wger",
+  "language": "python",
+  "framework": "django-rest-framework",
+  "vulnerable_commit": "a912c313b8fec21469ff47e6f51a1040d03c92e8",
+  "fixed_commit": "29876a1954fe959e4b58ef070170e81703dab60e",
+  "advisory_url": "https://github.com/wger-project/wger/security/advisories/GHSA-g8gc-6c4h-jg86",
+  "fix_url": "https://github.com/wger-project/wger/commit/29876a1954fe959e4b58ef070170e81703dab60e",
+  "affected_routes": [
+   "/api/v2/nutritionplan/{pk}/nutritional_values/",
+   "/api/v2/nutritionplaninfo/{pk}/nutritional_values/",
+   "/api/v2/meal/{pk}/nutritional_values/",
+   "/api/v2/mealitem/{pk}/nutritional_values/"
+  ],
+  "root_files": [
+   "wger/nutrition/api/views.py"
+  ],
+  "expected_cwes": [
+   "CWE-639"
+  ]
+ },
+ "kind": "fixed",
+ "run": {
+  "run_id": "wger-ghsa-g8gc-6c4h-jg86-fixed",
+  "arm": "rag-single",
+  "repo": "https://github.com/wger-project/wger",
+  "commit": "29876a1954fe959e4b58ef070170e81703dab60e",
+  "pack": {
+   "repo": "https://github.com/wger-project/wger",
+   "commit": "29876a1954fe959e4b58ef070170e81703dab60e",
+   "tier": 1,
+   "files": 351,
+   "total_tokens": 261272,
+   "dropped": {
+    "ext": 513,
+    "vendored": 4,
+    "fixture": 7,
+    "migration": 136,
+    "test": 133
+   },
+   "over_budget": false,
+   "unmatched_files": [],
+   "unmatched_done": false,
+   "reverified": true
+  },
+  "auth_model": null,
+  "routes": [],
+  "verdicts": [],
+  "findings": [
+   {
+    "id": "F001",
+    "route_ids": [
+     "GET, POST /config/gym/<int:pk>/edit"
+    ],
+    "title": "GET, POST /config/gym/<int:pk>/edit: The view declares a required permission but inherits neither LoginRequiredMixin nor Permi\u2026",
+    "cwe": "CWE-862",
+    "claim": "The view declares a required permission but inherits neither LoginRequiredMixin nor PermissionRequiredMixin (nor WgerPermissionMixin), so `permission_required` is never enforced. WgerFormMixin's ownership check is also a no-op here because GymConfig has no get_owner_object(), so an anonymous visitor who reaches the URL can render and submit the form for the single global GymConfig row (pk=1) and change `default_gym`. Saving that row runs `UserProfile.objects.filter(gym=None).update(gym=self.default_gym)` for every user in the instance, i.e. a fully unauthenticated attacker can re-tenant all users.",
+    "request_shape": "GET /config/gym/1/edit  (no session), then POST /config/gym/1/edit with body default_gym=<gym_pk>",
+    "evidence": [
+     {
+      "file": "wger/config/views/gym_config.py",
+      "quote": "class GymConfigUpdateView(WgerFormMixin, UpdateView):\n    \"\"\"\n    Generic view to edit the gym config table\n    \"\"\"\n\n    model = GymConfig\n    fields = ('default_gym',)\n    permission_required = 'config.change_gymconfig'\n    success_url = reverse_lazy('gym:gym:list')\n    title = gettext_lazy('Edit')\n\n    def get_object(self):\n        \"\"\"\n        Return the only gym config object\n        \"\"\"\n        return GymConfig.objects.get(pk=1)",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 1
+   },
+   {
+    "id": "F002",
+    "route_ids": [
+     "POST /api/v2/measurement/ (also PUT/PATCH /api/v2/measurement/<id>/)"
+    ],
+    "title": "POST /api/v2/measurement/ (also PUT/PATCH /api/v2/measurement/<id>/): MeasurementViewSet overrides the global permission classes with only `IsAuthenticated`, s\u2026",
+    "cwe": "CWE-639",
+    "claim": "MeasurementViewSet overrides the global permission classes with only `IsAuthenticated`, so WgerPermission's object-level ownership check never runs, and unlike every sibling viewset it defines no perform_create/owner check: `category` is a writable FK on the serializer. A logged-in user can therefore create (or re-point an existing measurement to) a Measurement whose `category` belongs to another user, writing rows into that victim's measurement data; the get_queryset filter only scopes reads, not the incoming FK value.",
+    "request_shape": "POST /api/v2/measurement/ {\"category\": <victim category id>, \"date\": \"2024-01-01\", \"value\": 80} with the attacker's own token",
+    "evidence": [
+     {
+      "file": "wger/measurements/api/views.py",
+      "quote": "class MeasurementViewSet(viewsets.ModelViewSet):\n    \"\"\"\n    API endpoint for measurements\n    \"\"\"\n\n    permission_classes = [IsAuthenticated]\n    serializer_class = MeasurementSerializer\n    is_private = True\n    ordering_fields = '__all__'\n    filterset_class = MeasurementEntryFilterSet\n\n    def get_queryset(self):\n        \"\"\"\n        Only allow access to appropriate objects\n        \"\"\"\n        # REST API generation\n        if getattr(self, 'swagger_fake_view', False):\n            return Measurement.objects.none()\n\n        return Measurement.objects.filter(category__user=self.request.user)",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 2
+   },
+   {
+    "id": "F003",
+    "route_ids": [
+     "GET, POST /gym/admin-config/<int:pk>/edit"
+    ],
+    "title": "GET, POST /gym/admin-config/<int:pk>/edit: `permission_required = 'gym.change_gymadminconfig'` is dead configuration: the class only\u2026",
+    "cwe": "CWE-863",
+    "claim": "`permission_required = 'gym.change_gymadminconfig'` is dead configuration: the class only inherits WgerFormMixin + UpdateView, so no PermissionRequiredMixin/WgerPermissionMixin ever reads it. Any authenticated user who owns a GymAdminConfig row can edit it (the sole guard is WgerFormMixin's owner comparison against request.user), and an anonymous requester is not even redirected to login by the view. Compare with the sibling gym config views (wger/gym/views/config.py, wger/gym/views/user_config.py), which all add LoginRequiredMixin + PermissionRequiredMixin.",
+    "request_shape": "POST /gym/admin-config/<id>/edit with overview_inactive=on as a user who is not a gym administrator",
+    "evidence": [
+     {
+      "file": "wger/gym/views/admin_config.py",
+      "quote": "class ConfigUpdateView(WgerFormMixin, UpdateView):\n    \"\"\"\n    View to update an existing admin gym configuration\n    \"\"\"\n\n    model = GymAdminConfig\n    fields = ('overview_inactive',)\n    permission_required = 'gym.change_gymadminconfig'\n    title = gettext_lazy('Configuration')",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 3
+   },
+   {
+    "id": "F004",
+    "route_ids": [
+     "POST /api/v2/register/"
+    ],
+    "title": "POST /api/v2/register/: The only permission class that would restrict this endpoint, AllowRegisterUser (which req\u2026",
+    "cwe": "CWE-862",
+    "claim": "The only permission class that would restrict this endpoint, AllowRegisterUser (which requires a whitelisted `userprofile.can_add_user`), is commented out, and the ViewSet sets no permission_classes of its own, so the default WgerPermission allows it because the view has no `is_private` attribute. Any anonymous visitor can create arbitrary accounts and receives a valid API token in the response, regardless of the ALLOW_REGISTRATION setting that gates the HTML registration flow.",
+    "request_shape": "POST /api/v2/register/ {\"username\": \"x\", \"password\": \"...\", \"email\": \"x@example.com\"} with no credentials",
+    "evidence": [
+     {
+      "file": "wger/core/api/views.py",
+      "quote": "class UserAPIRegistrationViewSet(viewsets.ViewSet):\n    \"\"\"\n    API endpoint\n    \"\"\"\n\n    # permission_classes = (AllowRegisterUser,)\n    serializer_class = UserRegistrationSerializer\n    throttle_scope = 'registration'",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 4
+   },
+   {
+    "id": "F005",
+    "route_ids": [
+     "POST /email/gym/<int:gym_pk>/ (FormPreview endpoint)"
+    ],
+    "title": "POST /email/gym/<int:gym_pk>/ (FormPreview endpoint): The authorization for EmailListFormPreview is performed inside get_context(), which Djang\u2026",
+    "cwe": "CWE-862",
+    "claim": "The authorization for EmailListFormPreview is performed inside get_context(), which Django's FormPreview only calls on the preview path (POST containing `_preview`). A POST with valid form data and no `_preview` key goes straight to done(), which has no authentication, no gym-membership check and no `mailer.change_log` check: it takes the Gym from the URL, queues an email to every member of that gym and writes a Log row. An authenticated user of any gym can therefore mass-mail the members of an arbitrary gym.",
+    "request_shape": "POST /email/gym/<victim gym id>/ with subject/body fields and no `_preview` parameter",
+    "evidence": [
+     {
+      "file": "wger/mailer/views/gym.py",
+      "quote": "    def get_context(self, request, form):\n        \"\"\"\n        Context for template rendering\n\n        Also, check for permissions here. While it is ugly and doesn't really\n        belong here, it seems it's the best way to do it in a FormPreview\n        \"\"\"\n        if (\n            not request.user.is_authenticated\n            or request.user.userprofile.gym_id != self.gym.id\n            or not request.user.has_perm('mailer.change_log')\n        ):\n            return HttpResponseForbidden()",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     },
+     {
+      "file": "wger/mailer/views/gym.py",
+      "quote": "    def done(self, request, cleaned_data):\n        \"\"\"\n        Collect appropriate emails and save to database to send for later\n        \"\"\"\n        emails = []",
+      "line_start": 124,
+      "line_end": 128,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 5
+   }
+  ],
+  "ledger": {
+   "total": 0,
+   "cleared": 0,
+   "flagged": 0,
+   "unsure": 0,
+   "missing": 0
+  },
+  "calls": [
+   {
+    "label": "single",
+    "model": "subq-savant-latest",
+    "response_id": "resp_01a28619660e7735b3a31871c11c08d9",
+    "input_tokens": 123111,
+    "cached_tokens": 0,
+    "output_tokens": 19746,
+    "reasoning_tokens": 17744,
+    "latency_s": 245.875,
+    "cost_usd": 0.022184099999999998,
+    "ok": true,
+    "error": null
+   }
+  ],
+  "cost_usd": 0.022184,
+  "wall_s": 256.92,
+  "status": "ok",
+  "error": null
+ }
+}

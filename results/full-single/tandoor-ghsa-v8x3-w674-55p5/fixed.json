@@ -1,0 +1,406 @@
+{
+ "case": {
+  "id": "tandoor-ghsa-v8x3-w674-55p5",
+  "repo": "https://github.com/TandoorRecipes/recipes",
+  "language": "python",
+  "framework": "django-rest-framework",
+  "vulnerable_commit": "0b363fb6100e0c5d0044f60f64c0c285f86c786b",
+  "fixed_commit": "84fa837c5412d50758ce32965b49a041517ce28d",
+  "advisory_url": "https://github.com/TandoorRecipes/recipes/security/advisories/GHSA-v8x3-w674-55p5",
+  "fix_url": "https://github.com/TandoorRecipes/recipes/commit/84fa837c5412d50758ce32965b49a041517ce28d",
+  "affected_routes": [
+   "PUT /api/recipe/batch_update/"
+  ],
+  "root_files": [
+   "cookbook/views/api.py",
+   "cookbook/helper/permission_helper.py",
+   "cookbook/urls.py"
+  ],
+  "expected_cwes": [
+   "CWE-639",
+   "CWE-862"
+  ]
+ },
+ "kind": "fixed",
+ "run": {
+  "run_id": "tandoor-ghsa-v8x3-w674-55p5-fixed",
+  "arm": "full-single",
+  "repo": "https://github.com/TandoorRecipes/recipes",
+  "commit": "84fa837c5412d50758ce32965b49a041517ce28d",
+  "pack": {
+   "repo": "https://github.com/TandoorRecipes/recipes",
+   "commit": "84fa837c5412d50758ce32965b49a041517ce28d",
+   "tier": 1,
+   "files": 393,
+   "total_tokens": 624746,
+   "dropped": {
+    "ext": 952,
+    "migration": 244,
+    "vendored": 11,
+    "test": 67,
+    "docs": 1
+   },
+   "over_budget": false,
+   "unmatched_files": [],
+   "unmatched_done": false,
+   "reverified": true
+  },
+  "auth_model": null,
+  "routes": [],
+  "verdicts": [],
+  "findings": [
+   {
+    "id": "F001",
+    "route_ids": [
+     "GET /export-file/{pk}/ (name='view_export_file')"
+    ],
+    "title": "GET /export-file/{pk}/ (name='view_export_file'): ",
+    "cwe": "CWE-639",
+    "claim": "",
+    "request_shape": "GET /export-file/<int:pk>/ with a session or token of any 'user' group member of the space; pk is the (sequential) ExportLog id of another member's export.",
+    "evidence": [
+     {
+      "file": "cookbook/views/import_export.py",
+      "quote": "@group_required('user')\ndef export_file(request, pk):\n    el = get_object_or_404(ExportLog, pk=pk, space=request.space)\n\n    cacheData = cache.get(f'export_file_{el.pk}')",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 1
+   },
+   {
+    "id": "F002",
+    "route_ids": [
+     "PUT /api/food/{id}/move/{parent}/ (TreeMixin.move, parent=0)"
+    ],
+    "title": "PUT /api/food/{id}/move/{parent}/ (TreeMixin.move, parent=0): ",
+    "cwe": "CWE-639",
+    "claim": "",
+    "request_shape": "PUT /api/food/<own food id>/move/0/ as a plain 'user' -- the target parent is hard-coded to the global first root node.",
+    "evidence": [
+     {
+      "file": "cookbook/views/api.py",
+      "quote": "        parent = int(parent)\n        # parent 0 is root of the tree\n        if parent == 0:\n            try:\n                with scopes_disabled():\n                    child.move(self.model.get_first_root_node(), f'{node_location}-sibling')\n                content = {'msg': _(f'{child.name} was moved successfully to the root.')}\n                return Response(content, status=status.HTTP_200_OK)",
+      "line_start": 500,
+      "line_end": 507,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 2
+   },
+   {
+    "id": "F003",
+    "route_ids": [
+     "POST /api/shopping-list-recipe/{id}/bulk_create_entries/"
+    ],
+    "title": "POST /api/shopping-list-recipe/{id}/bulk_create_entries/: ",
+    "cwe": "CWE-639",
+    "claim": "",
+    "request_shape": "POST /api/shopping-list-recipe/<own recipe-list id>/bulk_create_entries/ with body {\"entries\":[{\"amount\":1,\"unit_id\":<foreign unit id>,\"food_id\":<foreign food id>,\"ingredient_id\":null}]}.",
+    "evidence": [
+     {
+      "file": "cookbook/views/api.py",
+      "quote": "    @decorators.action(detail=True, methods=['POST'], serializer_class=ShoppingListEntryBulkCreateSerializer, permission_classes=[CustomIsUser])\n    def bulk_create_entries(self, request, pk):\n        obj = self.get_object()\n        if obj.get_space() != request.space:\n            raise PermissionDenied(detail='You do not have the required permission to perform this action', code=403)\n\n        serializer = self.serializer_class(data=request.data)\n\n        if serializer.is_valid():\n            entries = []\n            for e in serializer.validated_data['entries']:\n                entry = ShoppingListEntry(\n                    list_recipe_id=obj.pk,\n                    amount=e['amount'],\n                    unit_id=e['unit_id'],\n                    food_id=e['food_id'],\n                    ingredient_id=e['ingredient_id'],\n                    created_by_id=request.user.id,\n                    space_id=request.space.id,\n                )",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 3
+   },
+   {
+    "id": "F004",
+    "route_ids": [
+     "PUT /api/food/batch_update/"
+    ],
+    "title": "PUT /api/food/batch_update/: ",
+    "cwe": "CWE-639",
+    "claim": "",
+    "request_shape": "PUT /api/food/batch_update/ {\"foods\":[<own food ids>],\"substitute_add\":[<foreign food id>],\"shopping_lists_add\":[<foreign shopping list id>], ...}",
+    "evidence": [
+     {
+      "file": "cookbook/views/api.py",
+      "quote": "    @decorators.action(detail=False, methods=['PUT'], serializer_class=FoodBatchUpdateSerializer)\n    def batch_update(self, request):\n        serializer = self.serializer_class(data=request.data, partial=True)\n\n        if serializer.is_valid():\n            foods = Food.objects.filter(id__in=serializer.validated_data['foods'], space=self.request.space)\n            safe_food_ids = Food.objects.filter(id__in=serializer.validated_data['foods'], space=self.request.space).values_list('id', flat=True)",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     },
+     {
+      "file": "cookbook/views/api.py",
+      "quote": "            # ---------- substitutes -------------\n            if 'substitute_add' in serializer.validated_data:\n                add_to_relation(Food.substitute.through, 'from_food_id', safe_food_ids, 'to_food_id', serializer.validated_data['substitute_add'])",
+      "line_start": 1342,
+      "line_end": 1344,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 4
+   },
+   {
+    "id": "F005",
+    "route_ids": [
+     "PUT /api/recipe/batch_update/"
+    ],
+    "title": "PUT /api/recipe/batch_update/: ",
+    "cwe": "CWE-639",
+    "claim": "",
+    "request_shape": "PUT /api/recipe/batch_update/ {\"recipes\":[<own recipe ids>],\"keywords_add\":[<keyword id of another space>],\"shared_add\":[<user id of another space>], ...}",
+    "evidence": [
+     {
+      "file": "cookbook/views/api.py",
+      "quote": "            if 'keywords_add' in serializer.validated_data:\n                keyword_relations = []\n                for r in recipes:\n                    for k in serializer.validated_data['keywords_add']:\n                        keyword_relations.append(Recipe.keywords.through(recipe_id=r.pk, keyword_id=k))\n                Recipe.keywords.through.objects.bulk_create(keyword_relations, ignore_conflicts=True, unique_fields=('recipe_id', 'keyword_id',))",
+      "line_start": 1948,
+      "line_end": 1953,
+      "verified": true
+     },
+     {
+      "file": "cookbook/views/api.py",
+      "quote": "            if 'shared_add' in serializer.validated_data:\n                shared_relation = []\n                for r in recipes:\n                    for u in serializer.validated_data['shared_add']:\n                        shared_relation.append(Recipe.shared.through(recipe_id=r.pk, user_id=u))\n                Recipe.shared.through.objects.bulk_create(shared_relation, ignore_conflicts=True, unique_fields=('recipe_id', 'user_id',))",
+      "line_start": 1985,
+      "line_end": 1990,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 5
+   },
+   {
+    "id": "F006",
+    "route_ids": [
+     "POST /api/auto-plan/"
+    ],
+    "title": "POST /api/auto-plan/: ",
+    "cwe": "CWE-862",
+    "claim": "",
+    "request_shape": "POST /api/auto-plan/ {\"start_date\":\"2024-01-01T00:00:00\",\"end_date\":\"2024-01-05T00:00:00\",\"meal_type_id\":1,\"servings\":2,\"addshopping\":true} as a 'guest'.",
+    "evidence": [
+     {
+      "file": "cookbook/views/api.py",
+      "quote": "class AutoPlanViewSet(LoggingMixin, mixins.CreateModelMixin, viewsets.GenericViewSet):\n    serializer_class = AutoMealPlanSerializer\n    http_method_names = ['post', 'options']\n\n    def create(self, request):\n        serializer = AutoMealPlanSerializer(data=request.data)",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 6
+   },
+   {
+    "id": "F007",
+    "route_ids": [
+     "POST /api/auto-plan/"
+    ],
+    "title": "POST /api/auto-plan/: ",
+    "cwe": "CWE-639",
+    "claim": "",
+    "request_shape": "POST /api/auto-plan/ with keywords matching a private recipe of another member; then GET /api/meal-plan/ to read it back.",
+    "evidence": [
+     {
+      "file": "cookbook/views/api.py",
+      "quote": "            recipes = Recipe.objects.filter(space=request.space, internal=True)\n\n            keywords = serializer.validated_data.get('keywords', [])\n            keyword_mode = serializer.validated_data.get('keyword_mode', 'and')\n            if keywords:\n                search_key = 'keywords_and' if keyword_mode == 'and' else 'keywords_or'\n                search = RecipeSearch(request, **{search_key: keywords})\n                recipes = search.get_queryset(recipes)",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 7
+   },
+   {
+    "id": "F008",
+    "route_ids": [
+     "POST /api/ingredient-parser/post/"
+    ],
+    "title": "POST /api/ingredient-parser/post/: ",
+    "cwe": "CWE-863",
+    "claim": "",
+    "request_shape": "POST /api/ingredient-parser/post/ {\"ingredients\":[\"1 cup brand new food name\"]} as a 'guest'.",
+    "evidence": [
+     {
+      "file": "cookbook/views/api.py",
+      "quote": "class IngredientParserView(viewsets.GenericViewSet):\n    permission_classes = [CustomIsGuest & CustomTokenHasReadWriteScope]\n\n    @extend_schema(request=IngredientParserRequestSerializer(many=False), responses=IngredientParserResponseSerializer(many=False))\n    @decorators.action(detail=False, pagination_class=None, methods=['POST'])\n    def post(self, request, *args, **kwargs):",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 8
+   },
+   {
+    "id": "F009",
+    "route_ids": [
+     "DELETE /api/user-space/{id}/"
+    ],
+    "title": "DELETE /api/user-space/{id}/: ",
+    "cwe": "CWE-639",
+    "claim": "",
+    "request_shape": "DELETE /api/user-space/<pk>/ with any authenticated account; pk is a UserSpace id that may belong to a different space.",
+    "evidence": [
+     {
+      "file": "cookbook/views/api.py",
+      "quote": "    def destroy(self, request, *args, **kwargs):\n        userspace = UserSpace.objects.get(pk=kwargs['pk'])\n        if userspace.space.created_by == userspace.user:\n            raise APIException('Cannot delete Space owner permission.')\n        return super().destroy(request, *args, **kwargs)",
+      "line_start": 736,
+      "line_end": 740,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 9
+   },
+   {
+    "id": "F010",
+    "route_ids": [
+     "PUT /api/recipe/batch_update/"
+    ],
+    "title": "PUT /api/recipe/batch_update/: ",
+    "cwe": "CWE-862",
+    "claim": "",
+    "request_shape": "PUT /api/recipe/batch_update/ {\"recipes\":[1],\"shared_set\":[<any user id>],\"keywords_add\":[<any keyword id>]}",
+    "evidence": [
+     {
+      "file": "cookbook/views/api.py",
+      "quote": "            if 'shared_add' in serializer.validated_data:\n                shared_relation = []\n                for r in recipes:\n                    for u in serializer.validated_data['shared_add']:\n                        shared_relation.append(Recipe.shared.through(recipe_id=r.pk, user_id=u))\n                Recipe.shared.through.objects.bulk_create(shared_relation, ignore_conflicts=True, unique_fields=('recipe_id', 'user_id',))\n\n            if 'shared_remove' in serializer.validated_data:\n                for s in serializer.validated_data['shared_remove']:\n                    Recipe.shared.through.objects.filter(recipe_id__in=safe_recipe_ids, user_id=s).delete()",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 10
+   },
+   {
+    "id": "F011",
+    "route_ids": [
+     "POST /api/auto-plan/"
+    ],
+    "title": "POST /api/auto-plan/: ",
+    "cwe": "CWE-639",
+    "claim": "",
+    "request_shape": "POST /api/auto-plan/ with \"meal_type_id\": <MealType id belonging to another space>.",
+    "evidence": [
+     {
+      "file": "cookbook/views/api.py",
+      "quote": "                args = {\n                    'recipe_id': recipe['id'],\n                    'servings': servings,\n                    'created_by': request.user,\n                    'meal_type_id': serializer.validated_data['meal_type_id'],\n                    'note': '',\n                    'from_date': day,\n                    'to_date': day,\n                    'space': request.space\n                }\n\n                m = MealPlan(**args)\n                meal_plans.append(m)\n\n            MealPlan.objects.bulk_create(meal_plans)",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 11
+   },
+   {
+    "id": "F012",
+    "route_ids": [
+     "/api/cook-log/ (list/retrieve/update/partial_update/destroy)"
+    ],
+    "title": "/api/cook-log/ (list/retrieve/update/partial_update/destroy): ",
+    "cwe": "CWE-862",
+    "claim": "",
+    "request_shape": "DELETE /api/cook-log/<id>/ or PATCH /api/cook-log/<id>/ {\"rating\":1} as any 'user' of the space, id belonging to another member.",
+    "evidence": [
+     {
+      "file": "cookbook/views/api.py",
+      "quote": "class CookLogViewSet(LoggingMixin, viewsets.ModelViewSet):\n    queryset = CookLog.objects\n    serializer_class = CookLogSerializer\n    permission_classes = [CustomIsUser & CustomTokenHasReadWriteScope]\n    pagination_class = DefaultPagination\n\n    def get_queryset(self):\n        if self.request.query_params.get('recipe', None):\n            self.queryset = self.queryset.filter(recipe=self.request.query_params.get('recipe'))\n        return self.queryset.filter(space=self.request.space)",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 12
+   },
+   {
+    "id": "F013",
+    "route_ids": [
+     "GET /api/ai-log/ and GET /api/ai-log/{id}/"
+    ],
+    "title": "GET /api/ai-log/ and GET /api/ai-log/{id}/: ",
+    "cwe": "CWE-862",
+    "claim": "",
+    "request_shape": "GET /api/ai-log/ as any 'user' of the space.",
+    "evidence": [
+     {
+      "file": "cookbook/views/api.py",
+      "quote": "class AiLogViewSet(LoggingMixin, viewsets.ModelViewSet):\n    queryset = AiLog.objects\n    serializer_class = AiLogSerializer\n    permission_classes = [CustomIsUser & CustomTokenHasReadWriteScope]\n    http_method_names = ['get']\n    pagination_class = DefaultPagination\n\n    def get_queryset(self):\n        return self.queryset.filter(space=self.request.space)",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 13
+   }
+  ],
+  "ledger": {
+   "total": 0,
+   "cleared": 0,
+   "flagged": 0,
+   "unsure": 0,
+   "missing": 0
+  },
+  "calls": [
+   {
+    "label": "single",
+    "model": "subq-savant-latest",
+    "response_id": "resp_01a2866339197047ba50d2f1d2c70b35",
+    "input_tokens": 662279,
+    "cached_tokens": 0,
+    "output_tokens": 42429,
+    "reasoning_tokens": 38777,
+    "latency_s": 502.5320000000065,
+    "cost_usd": 0.0874424,
+    "ok": true,
+    "error": null
+   }
+  ],
+  "cost_usd": 0.087442,
+  "wall_s": 502.62,
+  "status": "ok",
+  "error": null
+ }
+}

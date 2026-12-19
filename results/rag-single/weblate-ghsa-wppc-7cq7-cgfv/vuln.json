@@ -1,0 +1,228 @@
+{
+ "case": {
+  "id": "weblate-ghsa-wppc-7cq7-cgfv",
+  "repo": "https://github.com/WeblateOrg/weblate",
+  "language": "python",
+  "framework": "django-rest-framework",
+  "vulnerable_commit": "b49b70bea874648b66006c68c3f49988bc840dae",
+  "fixed_commit": "3f58f9a4152bc0cbdd6eff5954f9c7bc4d9f0af9",
+  "advisory_url": "https://github.com/WeblateOrg/weblate/security/advisories/GHSA-wppc-7cq7-cgfv",
+  "fix_url": "https://github.com/WeblateOrg/weblate/commit/3f58f9a4152bc0cbdd6eff5954f9c7bc4d9f0af9",
+  "affected_routes": [
+   "/api/addons/",
+   "/api/addons/{id}/"
+  ],
+  "root_files": [
+   "weblate/api/views.py"
+  ],
+  "expected_cwes": [
+   "CWE-862",
+   "CWE-200"
+  ]
+ },
+ "kind": "vuln",
+ "run": {
+  "run_id": "weblate-ghsa-wppc-7cq7-cgfv-vuln",
+  "arm": "rag-single",
+  "repo": "https://github.com/WeblateOrg/weblate",
+  "commit": "b49b70bea874648b66006c68c3f49988bc840dae",
+  "pack": {
+   "repo": "https://github.com/WeblateOrg/weblate",
+   "commit": "b49b70bea874648b66006c68c3f49988bc840dae",
+   "tier": 1,
+   "files": 519,
+   "total_tokens": 882258,
+   "dropped": {
+    "symlink": 3,
+    "ext": 1454,
+    "vendored": 25,
+    "docs": 7,
+    "migration": 165,
+    "test": 154
+   },
+   "over_budget": false,
+   "unmatched_files": [],
+   "unmatched_done": false,
+   "reverified": true
+  },
+  "auth_model": null,
+  "routes": [],
+  "verdicts": [],
+  "findings": [
+   {
+    "id": "F001",
+    "route_ids": [
+     "POST /memory/delete/"
+    ],
+    "title": "POST /memory/delete/: DeleteView.form_valid delegates authorization to the local check_perm(), and check_perm()\u2026",
+    "cwe": "CWE-639",
+    "claim": "DeleteView.form_valid delegates authorization to the local check_perm(), and check_perm() returns True for every object scope that carries a 'user' key without ever comparing it to the requesting user. Any authenticated user can therefore delete another user's private translation-memory entries by submitting that user's id; the 'own memory only' restriction the comment promises is never enforced (the project and from_file scopes are checked, the user scope is not).",
+    "request_shape": "POST /memory/delete/ with the memory form scoped to user=<victim user id> (project and from_file left empty), optional origin.",
+    "evidence": [
+     {
+      "file": "weblate/memory/views.py",
+      "quote": "    def form_valid(self, form):\n        if not check_perm(self.request.user, \"memory.delete\", self.objects):\n            raise PermissionDenied\n        entries = Memory.objects.filter_type(**self.objects)",
+      "line_start": 76,
+      "line_end": 79,
+      "verified": true
+     },
+     {
+      "file": "weblate/memory/views.py",
+      "quote": "def check_perm(user: User, permission: str, objects: ObjectsDict):\n    if \"project\" in objects:\n        return user.has_perm(permission, objects[\"project\"])\n    if \"user\" in objects:\n        # User can edit own translation memory\n        return True\n    if \"from_file\" in objects:\n        return user.has_perm(permission)\n    return False",
+      "line_start": 49,
+      "line_end": 57,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 1
+   },
+   {
+    "id": "F002",
+    "route_ids": [
+     "PUT /api/addons/{pk}/"
+    ],
+    "title": "PUT /api/addons/{pk}/: AddonViewSet.perm_check only branches on instance.component and instance.project.",
+    "cwe": "CWE-862",
+    "claim": "AddonViewSet.perm_check only branches on instance.component and instance.project. For a site-wide add-on both are None, so the method returns without any permission check, and update()/destroy() proceed. The global permission that is supposed to guard site-wide add-ons (management.addons) is never consulted, so any authenticated user who knows an add-on id can rewrite its configuration or delete it.",
+    "request_shape": "PUT/PATCH/DELETE /api/addons/{pk}/ where pk identifies an Addon with component=null and project=null, sent by an ordinary authenticated user.",
+    "evidence": [
+     {
+      "file": "weblate/api/views.py",
+      "quote": "    def perm_check(self, request: Request, instance: Addon) -> None:\n        if instance.component and not request.user.has_perm(\n            \"component.edit\", instance.component\n        ):\n            self.permission_denied(request, \"Can not manage addons\")\n        if instance.project and not request.user.has_perm(\n            \"project.edit\", instance.project\n        ):\n            self.permission_denied(request, \"Can not manage addons\")",
+      "line_start": 2835,
+      "line_end": 2843,
+      "verified": true
+     },
+     {
+      "file": "weblate/api/views.py",
+      "quote": "    def update(self, request: Request, *args, **kwargs):\n        \"\"\"Edit full information about add-on.\"\"\"\n        instance = self.get_object()\n        if instance.component:\n            instance.component.acting_user = request.user\n        if instance.project:\n            instance.project.acting_user = request.user\n        self.perm_check(request, instance)\n        return super().update(request, *args, **kwargs)",
+      "line_start": 2845,
+      "line_end": 2853,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 2
+   },
+   {
+    "id": "F003",
+    "route_ids": [
+     "GET /api/addons/"
+    ],
+    "title": "GET /api/addons/: AddonViewSet declares the raw queryset Addon.objects.all() and never overrides get_querys\u2026",
+    "cwe": "CWE-639",
+    "claim": "AddonViewSet declares the raw queryset Addon.objects.all() and never overrides get_queryset() to filter by request.user access. List and retrieve therefore expose add-ons of private projects (and their configuration/state) to any caller allowed to read the API; with the default IsAuthenticatedOrReadOnly configuration in weblate/api/spectacular.py an anonymous visitor can read them too.",
+    "request_shape": "GET /api/addons/ or GET /api/addons/{pk}/ as an authenticated user without access to the owning project (or anonymous when API login is not required).",
+    "evidence": [
+     {
+      "file": "weblate/api/views.py",
+      "quote": "class AddonViewSet(viewsets.ReadOnlyModelViewSet, UpdateModelMixin, DestroyModelMixin):\n    queryset = Addon.objects.all()\n    serializer_class = AddonSerializer",
+      "line_start": 2831,
+      "line_end": 2833,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 3
+   },
+   {
+    "id": "F004",
+    "route_ids": [
+     "GET /api/users/{username}/statistics/"
+    ],
+    "title": "GET /api/users/{username}/statistics/: The statistics action fetches any User through get_object() and serializes their statisti\u2026",
+    "cwe": "CWE-862",
+    "claim": "The statistics action fetches any User through get_object() and serializes their statistics without any perm_check, unlike the notifications action which calls perm_check(..., allow_self=True). get_queryset() returns all users to every authenticated caller that lacks user.view/user.edit, so a normal user can read the statistics of any other account by username.",
+    "request_shape": "GET /api/users/{username}/statistics/ with the victim's username, as an authenticated user without user.view or user.edit.",
+    "evidence": [
+     {
+      "file": "weblate/api/views.py",
+      "quote": "    @action(\n        detail=True,\n        methods=[\"get\"],\n        renderer_classes=(*api_settings.DEFAULT_RENDERER_CLASSES, FlatJsonRenderer),\n    )\n    def statistics(self, request: Request, **kwargs):\n        obj = self.get_object()\n\n        serializer = UserStatisticsSerializer(obj, context={\"request\": request})\n\n        return Response(serializer.data)",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     },
+     {
+      "file": "weblate/api/views.py",
+      "quote": "    def get_queryset(self):\n        user = self.request.user\n        if not user.is_authenticated:\n            return User.objects.none()\n        queryset = User.objects.order_by(\"id\")\n        if not user.has_perm(\"user.edit\") and not user.has_perm(\"user.view\"):\n            return queryset\n        return queryset.prefetch_related(\"groups\", \"profile\", \"profile__languages\")",
+      "line_start": 464,
+      "line_end": 471,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 4
+   },
+   {
+    "id": "F005",
+    "route_ids": [
+     "GET /api/tasks/{pk}/"
+    ],
+    "title": "GET /api/tasks/{pk}/: get_task() performs the component access/permission check only in the else branch.",
+    "cwe": "CWE-639",
+    "claim": "get_task() performs the component access/permission check only in the else branch. When the Celery task is PENDING or its result is an Exception it sets component = None and skips every check, yet retrieve() still returns the task result and the cached task log for the given id. A lower-privileged caller who obtains a task id from another project's operation can read its output and logs.",
+    "request_shape": "GET /api/tasks/{task_uuid}/ for a task that is still pending or whose result is an exception, as a user without access to the related component.",
+    "evidence": [
+     {
+      "file": "weblate/api/views.py",
+      "quote": "    def retrieve(self, request: Request, pk=None):\n        task, _component = self.get_task(request, pk)\n        result = task.result\n        return Response(\n            {\n                \"completed\": task.ready(),\n                \"progress\": get_task_progress(task),\n                \"result\": str(result) if isinstance(result, Exception) else result,\n                \"log\": \"\\n\".join(cache.get(f\"task-log-{task.id}\", [])),\n            }\n        )",
+      "line_start": 2804,
+      "line_end": 2814,
+      "verified": true
+     },
+     {
+      "file": "weblate/api/views.py",
+      "quote": "        task = AsyncResult(str(pk))\n        result = task.result\n        if task.state == \"PENDING\" or isinstance(result, Exception):\n            component = None\n        else:\n            if result is None:\n                msg = \"Task not found\"\n                raise Http404(msg)\n\n            # Extract related object for permission check\n            if \"translation\" in result:\n                obj = get_object_or_404(Translation, pk=result[\"translation\"])\n                component = obj.component\n            elif \"component\" in result:\n                component = obj = get_object_or_404(Component, pk=result[\"component\"])\n            else:\n                msg = \"Invalid task\"\n                raise Http404(msg)\n\n            # Check access or permission\n            if permission:\n                if not request.user.has_perm(permission, obj):\n                    raise PermissionDenied\n            elif not request.user.can_access_component(component):\n                raise PermissionDenied",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 5
+   }
+  ],
+  "ledger": {
+   "total": 0,
+   "cleared": 0,
+   "flagged": 0,
+   "unsure": 0,
+   "missing": 0
+  },
+  "calls": [
+   {
+    "label": "single",
+    "model": "subq-savant-latest",
+    "response_id": "resp_01a285f8196b7c73a0561ee94d37f692",
+    "input_tokens": 126032,
+    "cached_tokens": 0,
+    "output_tokens": 20669,
+    "reasoning_tokens": 18593,
+    "latency_s": 204.295999999973,
+    "cost_usd": 0.022937700000000002,
+    "ok": true,
+    "error": null
+   }
+  ],
+  "cost_usd": 0.022938,
+  "wall_s": 219.08,
+  "status": "ok",
+  "error": null
+ }
+}

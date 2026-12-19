@@ -1,0 +1,111 @@
+{
+ "case": {
+  "id": "git-proxy-ghsa-39p2-8hq9-fwj6",
+  "repo": "https://github.com/finos/git-proxy",
+  "language": "typescript",
+  "framework": "express",
+  "vulnerable_commit": "d4d9239a76d1e14d3db7a3ba1b9fd70959ad8678",
+  "fixed_commit": "12fce21a18b86f7637b61dbe25e788528cc6ea93",
+  "advisory_url": "https://github.com/finos/git-proxy/security/advisories/GHSA-39p2-8hq9-fwj6",
+  "fix_url": "https://github.com/finos/git-proxy/commit/a620a2f33c39c78e01783a274580bf822af3cc3a",
+  "affected_routes": [
+   "POST /:owner/:repo.git/git-receive-pack"
+  ],
+  "root_files": [
+   "src/proxy/chain.ts",
+   "src/proxy/processors/push-action/getDiff.ts",
+   "src/proxy/processors/push-action/parsePush.ts",
+   "src/proxy/processors/push-action/index.ts",
+   "src/proxy/routes/index.ts"
+  ],
+  "expected_cwes": [
+   "CWE-285",
+   "CWE-862"
+  ]
+ },
+ "kind": "vuln",
+ "run": {
+  "run_id": "git-proxy-ghsa-39p2-8hq9-fwj6-vuln",
+  "arm": "full-single",
+  "repo": "https://github.com/finos/git-proxy",
+  "commit": "d4d9239a76d1e14d3db7a3ba1b9fd70959ad8678",
+  "pack": {
+   "repo": "https://github.com/finos/git-proxy",
+   "commit": "d4d9239a76d1e14d3db7a3ba1b9fd70959ad8678",
+   "tier": 1,
+   "files": 208,
+   "total_tokens": 131652,
+   "dropped": {
+    "ext": 103,
+    "test": 55,
+    "vendored": 4
+   },
+   "over_budget": false,
+   "unmatched_files": [],
+   "unmatched_done": false,
+   "reverified": true
+  },
+  "auth_model": null,
+  "routes": [],
+  "verdicts": [],
+  "findings": [
+   {
+    "id": "F001",
+    "route_ids": [
+     "GET /api/v1/user"
+    ],
+    "title": "GET /api/v1/user: The handler only turns req.query into a database filter and returns every matching accoun\u2026",
+    "cwe": "CWE-862",
+    "claim": "The handler only turns req.query into a database filter and returns every matching account; it never checks req.user or req.user.admin. /api/v1/user is mounted behind jwtAuthHandler(), which in the default configuration (apiAuthentication empty) just calls next(), so an anonymous visitor - and any logged-in non-admin when JWT auth is enabled - can enumerate all users with their e-mail, GitHub account and admin flag. The UI presents this data only under /dashboard/admin/user, but that restriction exists solely client-side in RouteGuard.",
+    "request_shape": "GET /api/v1/user?username=admin - no session, or any low-privilege session",
+    "evidence": [
+     {
+      "file": "src/service/routes/users.js",
+      "quote": "router.get('/', async (req, res) => {\n  const query = {};\n\n  console.log(`fetching users = query path =${JSON.stringify(req.query)}`);\n  for (const k in req.query) {\n    if (!k) continue;\n\n    if (k === 'limit') continue;\n    if (k === 'skip') continue;\n    let v = req.query[k];\n    if (v === 'false') v = false;\n    if (v === 'true') v = true;\n    query[k] = v;\n  }\n\n  const users = await db.getUsers(query);\n  res.send(users.map(toPublicUser));\n});",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     },
+     {
+      "file": "src/service/routes/users.js",
+      "quote": "router.get('/:id', async (req, res) => {\n  const username = req.params.id.toLowerCase();\n  console.log(`Retrieving details for user: ${username}`);\n  const user = await db.findUser(username);\n  res.send(toPublicUser(user));\n});",
+      "line_start": 25,
+      "line_end": 30,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 1
+   }
+  ],
+  "ledger": {
+   "total": 0,
+   "cleared": 0,
+   "flagged": 0,
+   "unsure": 0,
+   "missing": 0
+  },
+  "calls": [
+   {
+    "label": "single",
+    "model": "subq-savant-latest",
+    "response_id": "resp_01a2863c3e907268b22cdec1253ca5b0",
+    "input_tokens": 133455,
+    "cached_tokens": 0,
+    "output_tokens": 22245,
+    "reasoning_tokens": 21786,
+    "latency_s": 234.71900000004098,
+    "cost_usd": 0.024468,
+    "ok": true,
+    "error": null
+   }
+  ],
+  "cost_usd": 0.024468,
+  "wall_s": 234.75,
+  "status": "ok",
+  "error": null
+ }
+}

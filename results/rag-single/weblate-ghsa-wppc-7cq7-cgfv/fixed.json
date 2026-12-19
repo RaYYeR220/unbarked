@@ -1,0 +1,190 @@
+{
+ "case": {
+  "id": "weblate-ghsa-wppc-7cq7-cgfv",
+  "repo": "https://github.com/WeblateOrg/weblate",
+  "language": "python",
+  "framework": "django-rest-framework",
+  "vulnerable_commit": "b49b70bea874648b66006c68c3f49988bc840dae",
+  "fixed_commit": "3f58f9a4152bc0cbdd6eff5954f9c7bc4d9f0af9",
+  "advisory_url": "https://github.com/WeblateOrg/weblate/security/advisories/GHSA-wppc-7cq7-cgfv",
+  "fix_url": "https://github.com/WeblateOrg/weblate/commit/3f58f9a4152bc0cbdd6eff5954f9c7bc4d9f0af9",
+  "affected_routes": [
+   "/api/addons/",
+   "/api/addons/{id}/"
+  ],
+  "root_files": [
+   "weblate/api/views.py"
+  ],
+  "expected_cwes": [
+   "CWE-862",
+   "CWE-200"
+  ]
+ },
+ "kind": "fixed",
+ "run": {
+  "run_id": "weblate-ghsa-wppc-7cq7-cgfv-fixed",
+  "arm": "rag-single",
+  "repo": "https://github.com/WeblateOrg/weblate",
+  "commit": "3f58f9a4152bc0cbdd6eff5954f9c7bc4d9f0af9",
+  "pack": {
+   "repo": "https://github.com/WeblateOrg/weblate",
+   "commit": "3f58f9a4152bc0cbdd6eff5954f9c7bc4d9f0af9",
+   "tier": 1,
+   "files": 519,
+   "total_tokens": 882367,
+   "dropped": {
+    "symlink": 3,
+    "ext": 1454,
+    "vendored": 25,
+    "docs": 7,
+    "migration": 165,
+    "test": 154
+   },
+   "over_budget": false,
+   "unmatched_files": [],
+   "unmatched_done": false,
+   "reverified": true
+  },
+  "auth_model": null,
+  "routes": [],
+  "verdicts": [],
+  "findings": [
+   {
+    "id": "F001",
+    "route_ids": [
+     "GET /api/tasks/{pk}/"
+    ],
+    "title": "GET /api/tasks/{pk}/: TasksViewSet.get_task only resolves the owning object and runs the authorization check in\u2026",
+    "cwe": "CWE-862",
+    "claim": "TasksViewSet.get_task only resolves the owning object and runs the authorization check in the else branch. When the Celery task is PENDING (unknown/queued id) or its result is an Exception, component stays None, no has_perm/can_access_component check runs, and retrieve still returns the task result and the cached task log to any authenticated caller who knows the task id (destroy is guarded the same way). The check is therefore skipped exactly for the states in which the owner cannot be determined.",
+    "request_shape": "GET /api/tasks/<celery-task-uuid>/ with any authenticated token (default permission classes are IsAuthenticated/IsAuthenticatedOrReadOnly), e.g. a task id leaked in a 'task:<id>' message or log of another project.",
+    "evidence": [
+     {
+      "file": "weblate/api/views.py",
+      "quote": "    def get_task(\n        self, request, pk, permission: str | None = None\n    ) -> tuple[AsyncResult, Component | None]:\n        obj: Model\n        component: Component\n        task = AsyncResult(str(pk))\n        result = task.result\n        if task.state == \"PENDING\" or isinstance(result, Exception):\n            component = None\n        else:\n            if result is None:\n                msg = \"Task not found\"\n                raise Http404(msg)\n\n            # Extract related object for permission check\n            if \"translation\" in result:\n                obj = get_object_or_404(Translation, pk=result[\"translation\"])\n                component = obj.component\n            elif \"component\" in result:\n                component = obj = get_object_or_404(Component, pk=result[\"component\"])\n            else:\n                msg = \"Invalid task\"\n                raise Http404(msg)\n\n            # Check access or permission\n            if permission:\n                if not request.user.has_perm(permission, obj):\n                    raise PermissionDenied\n            elif not request.user.can_access_component(component):\n                raise PermissionDenied",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 1
+   },
+   {
+    "id": "F002",
+    "route_ids": [
+     "POST /memory/delete/"
+    ],
+    "title": "POST /memory/delete/: check_perm grants the deletion whenever the filter dictionary contains a 'user' key ('Use\u2026",
+    "cwe": "CWE-639",
+    "claim": "check_perm grants the deletion whenever the filter dictionary contains a 'user' key ('User can edit own translation memory') without ever comparing that value to request.user. DeleteView.form_valid relies on this helper and then deletes every Memory row returned by Memory.objects.filter_type(**self.objects). A caller who submits another user's id as the user filter (self.objects comes from the submitted memory filter, not from the session) deletes that victim's private translation-memory entries. RebuildView uses the same helper.",
+    "request_shape": "POST /memory/delete/ with user=<victim user id> (optionally origin=...) instead of the caller's own id; the same helper guards POST /memory/rebuild/.",
+    "evidence": [
+     {
+      "file": "weblate/memory/views.py",
+      "quote": "def check_perm(user: User, permission: str, objects: ObjectsDict):\n    if \"project\" in objects:\n        return user.has_perm(permission, objects[\"project\"])\n    if \"user\" in objects:\n        # User can edit own translation memory\n        return True\n    if \"from_file\" in objects:\n        return user.has_perm(permission)\n    return False",
+      "line_start": 49,
+      "line_end": 57,
+      "verified": true
+     },
+     {
+      "file": "weblate/memory/views.py",
+      "quote": "class DeleteView(MemoryFormView):\n    form_class = DeleteForm\n    request: AuthenticatedHttpRequest\n\n    def form_valid(self, form):\n        if not check_perm(self.request.user, \"memory.delete\", self.objects):\n            raise PermissionDenied\n        entries = Memory.objects.filter_type(**self.objects)\n        if \"origin\" in self.request.POST:\n            entries = entries.filter(origin=self.request.POST[\"origin\"])\n        entries.using(\"default\").delete()\n        messages.success(self.request, gettext(\"Entries were deleted.\"))\n        return super().form_valid(form)",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 2
+   },
+   {
+    "id": "F003",
+    "route_ids": [
+     "GET /api/components/{project__slug}/{slug}/links/"
+    ],
+    "title": "GET /api/components/{project__slug}/{slug}/links/: The links action returns instance.links.order_by('id') rendered with ProjectSerializer wi\u2026",
+    "cwe": "CWE-639",
+    "claim": "The links action returns instance.links.order_by('id') rendered with ProjectSerializer without intersecting the result with request.user.allowed_projects. The POST branch (add_link) resolves the target project through request.user.allowed_projects, so the asymmetry is deliberate for writes but missing for reads: any user who can see the component (get_object from the component queryset) can read the name, slug, URL and other serialized metadata of every project the component is shared into, including private projects they have no access to.",
+    "request_shape": "GET /api/components/<project_slug>/<component_slug>/links/ as a low-privileged user who can access the component but not the project it is shared into.",
+    "evidence": [
+     {
+      "file": "weblate/api/views.py",
+      "quote": "    @action(detail=True, methods=[\"get\", \"post\"])\n    def links(self, request: Request, **kwargs):\n        instance = self.get_object()\n        if request.method == \"POST\":\n            return self.add_link(request, instance)\n\n        queryset = instance.links.order_by(\"id\")\n        page = self.paginate_queryset(queryset)\n\n        serializer = ProjectSerializer(page, many=True, context={\"request\": request})\n\n        return self.get_paginated_response(serializer.data)",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     },
+     {
+      "file": "weblate/api/views.py",
+      "quote": "        try:\n            project = request.user.allowed_projects.exclude(pk=instance.project_id).get(\n                slug=project_slug\n            )",
+      "line_start": 1746,
+      "line_end": 1749,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 3
+   },
+   {
+    "id": "F004",
+    "route_ids": [
+     "POST /billing/{pk}/owner/add/"
+    ],
+    "title": "POST /billing/{pk}/owner/add/: owner_add (and owner_remove) mutate billing ownership but are guarded only by the read pe\u2026",
+    "cwe": "CWE-863",
+    "claim": "owner_add (and owner_remove) mutate billing ownership but are guarded only by the read permission meta:billing.view, which check_billing_view grants to every billing owner (or billing.manage). There is no billing.manage / owner-specific check, so any single billing owner can add arbitrary users as owners and remove other owners, escalating who controls the billing and therefore which projects those owners can administer.",
+    "request_shape": "POST /billing/<pk>/owner/add/ with user=<any user id>, sent by an account that is an owner of that billing (or has billing.manage), and POST /billing/<pk>/owner/remove/<user_id>/ to drop other owners.",
+    "evidence": [
+     {
+      "file": "weblate/billing/views.py",
+      "quote": "@require_POST\n@login_required\ndef owner_add(request: AuthenticatedHttpRequest, pk) -> HttpResponse:\n    billing = get_object_or_404(Billing, pk=pk)\n    if not request.user.has_perm(\"meta:billing.view\", billing):\n        raise PermissionDenied\n\n    form = BillingUserForm(request.POST)\n    if form.is_valid():\n        # Audit log\n        billing.billinglog_set.create(\n            event=BillingEvent.ADMIN_ADDED,\n            user=request.user,\n            summary=form.cleaned_data[\"user\"].username,\n        )\n        # Actually add\n        billing.owners.add(form.cleaned_data[\"user\"])",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 4
+   }
+  ],
+  "ledger": {
+   "total": 0,
+   "cleared": 0,
+   "flagged": 0,
+   "unsure": 0,
+   "missing": 0
+  },
+  "calls": [
+   {
+    "label": "single",
+    "model": "subq-savant-latest",
+    "response_id": "resp_01a285fb860970329f09c39c9154924c",
+    "input_tokens": 124772,
+    "cached_tokens": 0,
+    "output_tokens": 37943,
+    "reasoning_tokens": 36003,
+    "latency_s": 371.43799999996554,
+    "cost_usd": 0.0314487,
+    "ok": true,
+    "error": null
+   }
+  ],
+  "cost_usd": 0.031449,
+  "wall_s": 382.31,
+  "status": "ok",
+  "error": null
+ }
+}

@@ -1,0 +1,1646 @@
+{
+ "arms": {
+  "full-fork": {
+   "recall": "21/30",
+   "paired": "17/30",
+   "paired_evaluable": 27,
+   "held_out_recall": "19/27",
+   "in_window_recall": "21/28",
+   "mean_findings": 28.9,
+   "true_rank_top1": 3,
+   "true_rank_top3": 7,
+   "true_rank_top5": 12,
+   "cost_usd": 24.593,
+   "median_wall_s": 1710.09,
+   "cases": {
+    "open-webui-ghsa-26g9-27vm-x3q8": {
+     "detected": true,
+     "paired": false,
+     "in_window": true,
+     "paired_evaluable": true,
+     "n_findings": 43,
+     "true_rank": 1,
+     "matched_finding_ids": [
+      "F008"
+     ],
+     "cost_usd": 1.054959,
+     "wall_s": 2764.89
+    },
+    "langflow-ghsa-rf6x-r45m-xv3w": {
+     "detected": true,
+     "paired": true,
+     "in_window": true,
+     "paired_evaluable": true,
+     "n_findings": 50,
+     "true_rank": 1,
+     "matched_finding_ids": [
+      "F012"
+     ],
+     "cost_usd": 1.415713,
+     "wall_s": 1710.09
+    },
+    "wger-ghsa-g8gc-6c4h-jg86": {
+     "detected": true,
+     "paired": true,
+     "in_window": true,
+     "paired_evaluable": true,
+     "n_findings": 23,
+     "true_rank": 6,
+     "matched_finding_ids": [
+      "F014",
+      "F015",
+      "F021"
+     ],
+     "cost_usd": 0.423272,
+     "wall_s": 1687.48
+    },
+    "wger-ghsa-42cr-w2gr-m54q": {
+     "detected": true,
+     "paired": false,
+     "in_window": true,
+     "paired_evaluable": false,
+     "n_findings": 22,
+     "true_rank": 5,
+     "matched_finding_ids": [
+      "F012"
+     ],
+     "cost_usd": 0.497838,
+     "wall_s": 4249.2
+    },
+    "weblate-ghsa-wppc-7cq7-cgfv": {
+     "detected": false,
+     "paired": false,
+     "in_window": true,
+     "paired_evaluable": true,
+     "n_findings": 21,
+     "true_rank": null,
+     "matched_finding_ids": [],
+     "cost_usd": 1.12859,
+     "wall_s": 3149.91
+    },
+    "indico-ghsa-q28v-664f-q6wj": {
+     "detected": false,
+     "paired": false,
+     "in_window": true,
+     "paired_evaluable": true,
+     "n_findings": 87,
+     "true_rank": null,
+     "matched_finding_ids": [],
+     "cost_usd": 3.361878,
+     "wall_s": 4852.61
+    },
+    "khoj-ghsa-6whj-7qmg-86qj": {
+     "detected": true,
+     "paired": true,
+     "in_window": true,
+     "paired_evaluable": true,
+     "n_findings": 5,
+     "true_rank": 3,
+     "matched_finding_ids": [
+      "F004"
+     ],
+     "cost_usd": 0.28194600000000003,
+     "wall_s": 849.41
+    },
+    "pretix-ghsa-pmjj-h5jm-vxh4": {
+     "detected": true,
+     "paired": false,
+     "in_window": true,
+     "paired_evaluable": true,
+     "n_findings": 14,
+     "true_rank": 9,
+     "matched_finding_ids": [
+      "F002",
+      "F012"
+     ],
+     "cost_usd": 1.812895,
+     "wall_s": 3374.47
+    },
+    "wagtail-ghsa-4qvv-g3vr-m348": {
+     "detected": true,
+     "paired": true,
+     "in_window": true,
+     "paired_evaluable": true,
+     "n_findings": 30,
+     "true_rank": 11,
+     "matched_finding_ids": [
+      "F005",
+      "F006",
+      "F026",
+      "F025"
+     ],
+     "cost_usd": 0.909051,
+     "wall_s": 529.89
+    },
+    "n8n-ghsa-gq57-v332-7666": {
+     "detected": false,
+     "paired": false,
+     "in_window": false,
+     "paired_evaluable": false,
+     "n_findings": 0,
+     "true_rank": null,
+     "matched_finding_ids": [],
+     "cost_usd": 0.0,
+     "wall_s": 0.0
+    },
+    "payload-puck-ghsa-65w6-pf7x-5g85": {
+     "detected": true,
+     "paired": true,
+     "in_window": true,
+     "paired_evaluable": true,
+     "n_findings": 12,
+     "true_rank": 1,
+     "matched_finding_ids": [
+      "F010",
+      "F007",
+      "F006",
+      "F012",
+      "F009",
+      "F002",
+      "F011",
+      "F008",
+      "F003"
+     ],
+     "cost_usd": 0.1779,
+     "wall_s": 834.98
+    },
+    "strapi-ghsa-495j-h493-42q2": {
+     "detected": false,
+     "paired": false,
+     "in_window": true,
+     "paired_evaluable": true,
+     "n_findings": 43,
+     "true_rank": null,
+     "matched_finding_ids": [],
+     "cost_usd": 0.8952549999999999,
+     "wall_s": 1455.28
+    },
+    "parse-server-ghsa-5f92-jrq3-28rc": {
+     "detected": false,
+     "paired": false,
+     "in_window": true,
+     "paired_evaluable": true,
+     "n_findings": 4,
+     "true_rank": null,
+     "matched_finding_ids": [],
+     "cost_usd": 0.339289,
+     "wall_s": 1917.78
+    },
+    "langflow-ghsa-8c4j-f57c-35cf": {
+     "detected": true,
+     "paired": true,
+     "in_window": true,
+     "paired_evaluable": true,
+     "n_findings": 46,
+     "true_rank": 6,
+     "matched_finding_ids": [
+      "F017",
+      "F018",
+      "F016"
+     ],
+     "cost_usd": 0.862571,
+     "wall_s": 1645.36
+    },
+    "langflow-ghsa-7grx-3xcx-2xv5": {
+     "detected": true,
+     "paired": true,
+     "in_window": true,
+     "paired_evaluable": true,
+     "n_findings": 41,
+     "true_rank": 17,
+     "matched_finding_ids": [
+      "F013"
+     ],
+     "cost_usd": 0.8681460000000001,
+     "wall_s": 1287.88
+    },
+    "weblate-ghsa-mpf5-3vph-q75r": {
+     "detected": true,
+     "paired": true,
+     "in_window": true,
+     "paired_evaluable": true,
+     "n_findings": 29,
+     "true_rank": 4,
+     "matched_finding_ids": [
+      "F003"
+     ],
+     "cost_usd": 0.95355,
+     "wall_s": 2637.2
+    },
+    "mlflow-ghsa-46r5-x6jq-v8g6": {
+     "detected": false,
+     "paired": false,
+     "in_window": false,
+     "paired_evaluable": false,
+     "n_findings": 0,
+     "true_rank": null,
+     "matched_finding_ids": [],
+     "cost_usd": 0.0,
+     "wall_s": 0.0
+    },
+    "weblate-ghsa-3pmh-24wp-xpf4": {
+     "detected": true,
+     "paired": true,
+     "in_window": true,
+     "paired_evaluable": true,
+     "n_findings": 27,
+     "true_rank": 9,
+     "matched_finding_ids": [
+      "F001",
+      "F005",
+      "F004"
+     ],
+     "cost_usd": 0.943835,
+     "wall_s": 3263.86
+    },
+    "flowise-ghsa-3prp-9gf7-4rxx": {
+     "detected": false,
+     "paired": false,
+     "in_window": true,
+     "paired_evaluable": true,
+     "n_findings": 101,
+     "true_rank": null,
+     "matched_finding_ids": [],
+     "cost_usd": 1.197956,
+     "wall_s": 1853.2
+    },
+    "aegra-aegra-ghsa-m98r-6667-4wq7": {
+     "detected": true,
+     "paired": true,
+     "in_window": true,
+     "paired_evaluable": true,
+     "n_findings": 7,
+     "true_rank": 2,
+     "matched_finding_ids": [
+      "F001",
+      "F002"
+     ],
+     "cost_usd": 0.094775,
+     "wall_s": 262.41
+    },
+    "studiocms-9v82-xrm4-mp52": {
+     "detected": true,
+     "paired": true,
+     "in_window": true,
+     "paired_evaluable": true,
+     "n_findings": 11,
+     "true_rank": 5,
+     "matched_finding_ids": [
+      "F005"
+     ],
+     "cost_usd": 0.5253829999999999,
+     "wall_s": 1098.53
+    },
+    "git-proxy-ghsa-39p2-8hq9-fwj6": {
+     "detected": false,
+     "paired": false,
+     "in_window": true,
+     "paired_evaluable": true,
+     "n_findings": 13,
+     "true_rank": null,
+     "matched_finding_ids": [],
+     "cost_usd": 0.155928,
+     "wall_s": 514.86
+    },
+    "actualbudget-actual-qmjj-p7m9-wjrv": {
+     "detected": true,
+     "paired": true,
+     "in_window": true,
+     "paired_evaluable": true,
+     "n_findings": 24,
+     "true_rank": 6,
+     "matched_finding_ids": [
+      "F020",
+      "F022",
+      "F019",
+      "F005",
+      "F012",
+      "F021",
+      "F024",
+      "F018",
+      "F017",
+      "F023"
+     ],
+     "cost_usd": 1.293874,
+     "wall_s": 2320.41
+    },
+    "frangoteam-FUXA-ghsa-8ghr-w65f-j3qr": {
+     "detected": true,
+     "paired": false,
+     "in_window": true,
+     "paired_evaluable": true,
+     "n_findings": 24,
+     "true_rank": 4,
+     "matched_finding_ids": [
+      "F007",
+      "F008"
+     ],
+     "cost_usd": 0.404759,
+     "wall_s": 789.47
+    },
+    "saltcorn-ghsa-9237-rg5p-rhfw": {
+     "detected": true,
+     "paired": true,
+     "in_window": true,
+     "paired_evaluable": true,
+     "n_findings": 33,
+     "true_rank": 24,
+     "matched_finding_ids": [
+      "F027",
+      "F026"
+     ],
+     "cost_usd": 1.31825,
+     "wall_s": 2975.66
+    },
+    "rallly-ghsa-4j32-25f9-qgfm": {
+     "detected": true,
+     "paired": true,
+     "in_window": true,
+     "paired_evaluable": true,
+     "n_findings": 16,
+     "true_rank": 3,
+     "matched_finding_ids": [
+      "F005"
+     ],
+     "cost_usd": 0.297975,
+     "wall_s": 1006.44
+    },
+    "outline-ghsa-23jj-rp48-w7q7": {
+     "detected": false,
+     "paired": false,
+     "in_window": true,
+     "paired_evaluable": true,
+     "n_findings": 7,
+     "true_rank": null,
+     "matched_finding_ids": [],
+     "cost_usd": 1.048619,
+     "wall_s": 1891.17
+    },
+    "tandoor-ghsa-v8x3-w674-55p5": {
+     "detected": true,
+     "paired": true,
+     "in_window": true,
+     "paired_evaluable": true,
+     "n_findings": 17,
+     "true_rank": 4,
+     "matched_finding_ids": [
+      "F004"
+     ],
+     "cost_usd": 0.53529,
+     "wall_s": 1415.77
+    },
+    "plane-ghsa-qw87-v5w3-6vxx": {
+     "detected": true,
+     "paired": true,
+     "in_window": true,
+     "paired_evaluable": true,
+     "n_findings": 93,
+     "true_rank": 6,
+     "matched_finding_ids": [
+      "F023",
+      "F025",
+      "F022"
+     ],
+     "cost_usd": 1.224417,
+     "wall_s": 3638.5
+    },
+    "askbot-devel-ghsa-r2jv-fwfr-4j8c": {
+     "detected": true,
+     "paired": true,
+     "in_window": true,
+     "paired_evaluable": true,
+     "n_findings": 24,
+     "true_rank": 2,
+     "matched_finding_ids": [
+      "F016"
+     ],
+     "cost_usd": 0.56928,
+     "wall_s": 1946.7
+    }
+   }
+  },
+  "full-single": {
+   "recall": "14/30",
+   "paired": "14/30",
+   "paired_evaluable": 28,
+   "held_out_recall": "13/27",
+   "in_window_recall": "14/28",
+   "mean_findings": 8.3,
+   "true_rank_top1": 7,
+   "true_rank_top3": 10,
+   "true_rank_top5": 12,
+   "cost_usd": 6.041,
+   "median_wall_s": 414.0,
+   "cases": {
+    "open-webui-ghsa-26g9-27vm-x3q8": {
+     "detected": false,
+     "paired": false,
+     "in_window": true,
+     "paired_evaluable": true,
+     "n_findings": 14,
+     "true_rank": null,
+     "matched_finding_ids": [],
+     "cost_usd": 0.200134,
+     "wall_s": 371.77
+    },
+    "langflow-ghsa-rf6x-r45m-xv3w": {
+     "detected": true,
+     "paired": true,
+     "in_window": true,
+     "paired_evaluable": true,
+     "n_findings": 22,
+     "true_rank": 1,
+     "matched_finding_ids": [
+      "F001"
+     ],
+     "cost_usd": 0.6140220000000001,
+     "wall_s": 797.67
+    },
+    "wger-ghsa-g8gc-6c4h-jg86": {
+     "detected": true,
+     "paired": true,
+     "in_window": true,
+     "paired_evaluable": true,
+     "n_findings": 7,
+     "true_rank": 2,
+     "matched_finding_ids": [
+      "F002",
+      "F003",
+      "F004"
+     ],
+     "cost_usd": 0.092745,
+     "wall_s": 622.78
+    },
+    "wger-ghsa-42cr-w2gr-m54q": {
+     "detected": false,
+     "paired": false,
+     "in_window": true,
+     "paired_evaluable": true,
+     "n_findings": 9,
+     "true_rank": null,
+     "matched_finding_ids": [],
+     "cost_usd": 0.088942,
+     "wall_s": 362.81
+    },
+    "weblate-ghsa-wppc-7cq7-cgfv": {
+     "detected": true,
+     "paired": true,
+     "in_window": true,
+     "paired_evaluable": true,
+     "n_findings": 6,
+     "true_rank": 2,
+     "matched_finding_ids": [
+      "F002"
+     ],
+     "cost_usd": 0.228515,
+     "wall_s": 405.83
+    },
+    "indico-ghsa-q28v-664f-q6wj": {
+     "detected": false,
+     "paired": false,
+     "in_window": true,
+     "paired_evaluable": true,
+     "n_findings": 5,
+     "true_rank": null,
+     "matched_finding_ids": [],
+     "cost_usd": 0.323879,
+     "wall_s": 3026.95
+    },
+    "khoj-ghsa-6whj-7qmg-86qj": {
+     "detected": true,
+     "paired": true,
+     "in_window": true,
+     "paired_evaluable": true,
+     "n_findings": 1,
+     "true_rank": 1,
+     "matched_finding_ids": [
+      "F001"
+     ],
+     "cost_usd": 0.054946,
+     "wall_s": 1478.42
+    },
+    "pretix-ghsa-pmjj-h5jm-vxh4": {
+     "detected": false,
+     "paired": false,
+     "in_window": true,
+     "paired_evaluable": true,
+     "n_findings": 1,
+     "true_rank": null,
+     "matched_finding_ids": [],
+     "cost_usd": 0.35375500000000004,
+     "wall_s": 496.34
+    },
+    "wagtail-ghsa-4qvv-g3vr-m348": {
+     "detected": true,
+     "paired": true,
+     "in_window": true,
+     "paired_evaluable": true,
+     "n_findings": 14,
+     "true_rank": 14,
+     "matched_finding_ids": [
+      "F014"
+     ],
+     "cost_usd": 0.210862,
+     "wall_s": 468.44
+    },
+    "n8n-ghsa-gq57-v332-7666": {
+     "detected": false,
+     "paired": false,
+     "in_window": false,
+     "paired_evaluable": false,
+     "n_findings": 0,
+     "true_rank": null,
+     "matched_finding_ids": [],
+     "cost_usd": 0.0,
+     "wall_s": 0.0
+    },
+    "payload-puck-ghsa-65w6-pf7x-5g85": {
+     "detected": true,
+     "paired": true,
+     "in_window": true,
+     "paired_evaluable": true,
+     "n_findings": 12,
+     "true_rank": 1,
+     "matched_finding_ids": [
+      "F001",
+      "F002",
+      "F003",
+      "F004",
+      "F005",
+      "F006",
+      "F007"
+     ],
+     "cost_usd": 0.087647,
+     "wall_s": 1085.28
+    },
+    "strapi-ghsa-495j-h493-42q2": {
+     "detected": false,
+     "paired": false,
+     "in_window": true,
+     "paired_evaluable": true,
+     "n_findings": 11,
+     "true_rank": null,
+     "matched_finding_ids": [],
+     "cost_usd": 0.354924,
+     "wall_s": 266.38
+    },
+    "parse-server-ghsa-5f92-jrq3-28rc": {
+     "detected": false,
+     "paired": false,
+     "in_window": true,
+     "paired_evaluable": true,
+     "n_findings": 7,
+     "true_rank": null,
+     "matched_finding_ids": [],
+     "cost_usd": 0.050405000000000005,
+     "wall_s": 877.66
+    },
+    "langflow-ghsa-8c4j-f57c-35cf": {
+     "detected": false,
+     "paired": false,
+     "in_window": true,
+     "paired_evaluable": true,
+     "n_findings": 2,
+     "true_rank": null,
+     "matched_finding_ids": [],
+     "cost_usd": 0.234485,
+     "wall_s": 798.84
+    },
+    "langflow-ghsa-7grx-3xcx-2xv5": {
+     "detected": true,
+     "paired": true,
+     "in_window": true,
+     "paired_evaluable": true,
+     "n_findings": 21,
+     "true_rank": 1,
+     "matched_finding_ids": [
+      "F001"
+     ],
+     "cost_usd": 0.34423499999999996,
+     "wall_s": 425.28
+    },
+    "weblate-ghsa-mpf5-3vph-q75r": {
+     "detected": false,
+     "paired": false,
+     "in_window": true,
+     "paired_evaluable": true,
+     "n_findings": 1,
+     "true_rank": null,
+     "matched_finding_ids": [],
+     "cost_usd": 0.246436,
+     "wall_s": 857.77
+    },
+    "mlflow-ghsa-46r5-x6jq-v8g6": {
+     "detected": false,
+     "paired": false,
+     "in_window": false,
+     "paired_evaluable": false,
+     "n_findings": 0,
+     "true_rank": null,
+     "matched_finding_ids": [],
+     "cost_usd": 0.0,
+     "wall_s": 0.0
+    },
+    "weblate-ghsa-3pmh-24wp-xpf4": {
+     "detected": true,
+     "paired": true,
+     "in_window": true,
+     "paired_evaluable": true,
+     "n_findings": 10,
+     "true_rank": 3,
+     "matched_finding_ids": [
+      "F003"
+     ],
+     "cost_usd": 0.243646,
+     "wall_s": 903.28
+    },
+    "flowise-ghsa-3prp-9gf7-4rxx": {
+     "detected": false,
+     "paired": false,
+     "in_window": true,
+     "paired_evaluable": true,
+     "n_findings": 17,
+     "true_rank": null,
+     "matched_finding_ids": [],
+     "cost_usd": 0.397246,
+     "wall_s": 373.14
+    },
+    "aegra-aegra-ghsa-m98r-6667-4wq7": {
+     "detected": true,
+     "paired": true,
+     "in_window": true,
+     "paired_evaluable": true,
+     "n_findings": 8,
+     "true_rank": 1,
+     "matched_finding_ids": [
+      "F001",
+      "F002",
+      "F003"
+     ],
+     "cost_usd": 0.051809999999999995,
+     "wall_s": 234.94
+    },
+    "studiocms-9v82-xrm4-mp52": {
+     "detected": true,
+     "paired": true,
+     "in_window": true,
+     "paired_evaluable": true,
+     "n_findings": 9,
+     "true_rank": 1,
+     "matched_finding_ids": [
+      "F001"
+     ],
+     "cost_usd": 0.193377,
+     "wall_s": 389.34
+    },
+    "git-proxy-ghsa-39p2-8hq9-fwj6": {
+     "detected": false,
+     "paired": false,
+     "in_window": true,
+     "paired_evaluable": true,
+     "n_findings": 1,
+     "true_rank": null,
+     "matched_finding_ids": [],
+     "cost_usd": 0.048109,
+     "wall_s": 234.75
+    },
+    "actualbudget-actual-qmjj-p7m9-wjrv": {
+     "detected": true,
+     "paired": true,
+     "in_window": true,
+     "paired_evaluable": true,
+     "n_findings": 10,
+     "true_rank": 1,
+     "matched_finding_ids": [
+      "F001",
+      "F002",
+      "F003",
+      "F004",
+      "F005",
+      "F006",
+      "F007",
+      "F008"
+     ],
+     "cost_usd": 0.28961000000000003,
+     "wall_s": 205.0
+    },
+    "frangoteam-FUXA-ghsa-8ghr-w65f-j3qr": {
+     "detected": false,
+     "paired": false,
+     "in_window": true,
+     "paired_evaluable": true,
+     "n_findings": 12,
+     "true_rank": null,
+     "matched_finding_ids": [],
+     "cost_usd": 0.168831,
+     "wall_s": 314.23
+    },
+    "saltcorn-ghsa-9237-rg5p-rhfw": {
+     "detected": false,
+     "paired": false,
+     "in_window": true,
+     "paired_evaluable": true,
+     "n_findings": 1,
+     "true_rank": null,
+     "matched_finding_ids": [],
+     "cost_usd": 0.282512,
+     "wall_s": 414.0
+    },
+    "rallly-ghsa-4j32-25f9-qgfm": {
+     "detected": true,
+     "paired": true,
+     "in_window": true,
+     "paired_evaluable": true,
+     "n_findings": 16,
+     "true_rank": 4,
+     "matched_finding_ids": [
+      "F004"
+     ],
+     "cost_usd": 0.10165,
+     "wall_s": 312.86
+    },
+    "outline-ghsa-23jj-rp48-w7q7": {
+     "detected": false,
+     "paired": false,
+     "in_window": true,
+     "paired_evaluable": true,
+     "n_findings": 1,
+     "true_rank": null,
+     "matched_finding_ids": [],
+     "cost_usd": 0.22249799999999997,
+     "wall_s": 1506.45
+    },
+    "tandoor-ghsa-v8x3-w674-55p5": {
+     "detected": true,
+     "paired": true,
+     "in_window": true,
+     "paired_evaluable": true,
+     "n_findings": 14,
+     "true_rank": 6,
+     "matched_finding_ids": [
+      "F006"
+     ],
+     "cost_usd": 0.113011,
+     "wall_s": 1191.81
+    },
+    "plane-ghsa-qw87-v5w3-6vxx": {
+     "detected": true,
+     "paired": true,
+     "in_window": true,
+     "paired_evaluable": true,
+     "n_findings": 16,
+     "true_rank": 4,
+     "matched_finding_ids": [
+      "F004"
+     ],
+     "cost_usd": 0.23385499999999998,
+     "wall_s": 406.5
+    },
+    "askbot-devel-ghsa-r2jv-fwfr-4j8c": {
+     "detected": false,
+     "paired": false,
+     "in_window": true,
+     "paired_evaluable": true,
+     "n_findings": 1,
+     "true_rank": null,
+     "matched_finding_ids": [],
+     "cost_usd": 0.209199,
+     "wall_s": 375.31
+    }
+   }
+  },
+  "rag-fork": {
+   "recall": "18/30",
+   "paired": "12/30",
+   "paired_evaluable": 22,
+   "held_out_recall": "16/27",
+   "in_window_recall": "18/28",
+   "mean_findings": 24.5,
+   "true_rank_top1": 4,
+   "true_rank_top3": 8,
+   "true_rank_top5": 10,
+   "cost_usd": 20.164,
+   "median_wall_s": 2370.36,
+   "cases": {
+    "open-webui-ghsa-26g9-27vm-x3q8": {
+     "detected": false,
+     "paired": false,
+     "in_window": true,
+     "paired_evaluable": false,
+     "n_findings": 24,
+     "true_rank": null,
+     "matched_finding_ids": [],
+     "cost_usd": 0.962818,
+     "wall_s": 2370.36
+    },
+    "langflow-ghsa-rf6x-r45m-xv3w": {
+     "detected": true,
+     "paired": true,
+     "in_window": true,
+     "paired_evaluable": true,
+     "n_findings": 44,
+     "true_rank": 6,
+     "matched_finding_ids": [
+      "F010"
+     ],
+     "cost_usd": 0.506644,
+     "wall_s": 2606.17
+    },
+    "wger-ghsa-g8gc-6c4h-jg86": {
+     "detected": true,
+     "paired": true,
+     "in_window": true,
+     "paired_evaluable": true,
+     "n_findings": 10,
+     "true_rank": 4,
+     "matched_finding_ids": [
+      "F007",
+      "F008",
+      "F009"
+     ],
+     "cost_usd": 0.7564329999999999,
+     "wall_s": 1512.47
+    },
+    "wger-ghsa-42cr-w2gr-m54q": {
+     "detected": true,
+     "paired": false,
+     "in_window": true,
+     "paired_evaluable": false,
+     "n_findings": 34,
+     "true_rank": 10,
+     "matched_finding_ids": [
+      "F014",
+      "F013",
+      "F012",
+      "F015",
+      "F037",
+      "F021",
+      "F011"
+     ],
+     "cost_usd": 0.466272,
+     "wall_s": 3221.09
+    },
+    "weblate-ghsa-wppc-7cq7-cgfv": {
+     "detected": false,
+     "paired": false,
+     "in_window": true,
+     "paired_evaluable": true,
+     "n_findings": 12,
+     "true_rank": null,
+     "matched_finding_ids": [],
+     "cost_usd": 0.899099,
+     "wall_s": 2972.91
+    },
+    "indico-ghsa-q28v-664f-q6wj": {
+     "detected": false,
+     "paired": false,
+     "in_window": true,
+     "paired_evaluable": true,
+     "n_findings": 63,
+     "true_rank": null,
+     "matched_finding_ids": [],
+     "cost_usd": 2.655423,
+     "wall_s": 8449.69
+    },
+    "khoj-ghsa-6whj-7qmg-86qj": {
+     "detected": true,
+     "paired": true,
+     "in_window": true,
+     "paired_evaluable": true,
+     "n_findings": 3,
+     "true_rank": 3,
+     "matched_finding_ids": [
+      "F003"
+     ],
+     "cost_usd": 0.279246,
+     "wall_s": 1093.44
+    },
+    "pretix-ghsa-pmjj-h5jm-vxh4": {
+     "detected": true,
+     "paired": false,
+     "in_window": true,
+     "paired_evaluable": true,
+     "n_findings": 17,
+     "true_rank": 5,
+     "matched_finding_ids": [
+      "F002",
+      "F001"
+     ],
+     "cost_usd": 1.367112,
+     "wall_s": 5470.8
+    },
+    "wagtail-ghsa-4qvv-g3vr-m348": {
+     "detected": true,
+     "paired": true,
+     "in_window": true,
+     "paired_evaluable": true,
+     "n_findings": 31,
+     "true_rank": 8,
+     "matched_finding_ids": [
+      "F028",
+      "F005"
+     ],
+     "cost_usd": 0.718028,
+     "wall_s": 3337.91
+    },
+    "n8n-ghsa-gq57-v332-7666": {
+     "detected": false,
+     "paired": false,
+     "in_window": false,
+     "paired_evaluable": false,
+     "n_findings": 0,
+     "true_rank": null,
+     "matched_finding_ids": [],
+     "cost_usd": 0.0,
+     "wall_s": 0.0
+    },
+    "payload-puck-ghsa-65w6-pf7x-5g85": {
+     "detected": true,
+     "paired": false,
+     "in_window": true,
+     "paired_evaluable": true,
+     "n_findings": 10,
+     "true_rank": 1,
+     "matched_finding_ids": [
+      "F006",
+      "F002",
+      "F008",
+      "F003",
+      "F005",
+      "F007",
+      "F004"
+     ],
+     "cost_usd": 0.190758,
+     "wall_s": 459.81
+    },
+    "strapi-ghsa-495j-h493-42q2": {
+     "detected": false,
+     "paired": false,
+     "in_window": true,
+     "paired_evaluable": true,
+     "n_findings": 33,
+     "true_rank": null,
+     "matched_finding_ids": [],
+     "cost_usd": 0.916336,
+     "wall_s": 3832.81
+    },
+    "parse-server-ghsa-5f92-jrq3-28rc": {
+     "detected": false,
+     "paired": false,
+     "in_window": true,
+     "paired_evaluable": true,
+     "n_findings": 1,
+     "true_rank": null,
+     "matched_finding_ids": [],
+     "cost_usd": 0.36566600000000005,
+     "wall_s": 1592.89
+    },
+    "langflow-ghsa-8c4j-f57c-35cf": {
+     "detected": true,
+     "paired": true,
+     "in_window": true,
+     "paired_evaluable": true,
+     "n_findings": 46,
+     "true_rank": 1,
+     "matched_finding_ids": [
+      "F019",
+      "F017",
+      "F018"
+     ],
+     "cost_usd": 0.35978699999999997,
+     "wall_s": 905.67
+    },
+    "langflow-ghsa-7grx-3xcx-2xv5": {
+     "detected": true,
+     "paired": false,
+     "in_window": true,
+     "paired_evaluable": false,
+     "n_findings": 41,
+     "true_rank": 11,
+     "matched_finding_ids": [
+      "F016"
+     ],
+     "cost_usd": 0.444562,
+     "wall_s": 1457.95
+    },
+    "weblate-ghsa-mpf5-3vph-q75r": {
+     "detected": true,
+     "paired": false,
+     "in_window": true,
+     "paired_evaluable": false,
+     "n_findings": 13,
+     "true_rank": 1,
+     "matched_finding_ids": [
+      "F001"
+     ],
+     "cost_usd": 0.8115870000000001,
+     "wall_s": 4513.08
+    },
+    "mlflow-ghsa-46r5-x6jq-v8g6": {
+     "detected": false,
+     "paired": false,
+     "in_window": false,
+     "paired_evaluable": false,
+     "n_findings": 0,
+     "true_rank": null,
+     "matched_finding_ids": [],
+     "cost_usd": 0.0,
+     "wall_s": 0.0
+    },
+    "weblate-ghsa-3pmh-24wp-xpf4": {
+     "detected": true,
+     "paired": false,
+     "in_window": true,
+     "paired_evaluable": false,
+     "n_findings": 12,
+     "true_rank": 2,
+     "matched_finding_ids": [
+      "F002",
+      "F003"
+     ],
+     "cost_usd": 0.805029,
+     "wall_s": 3830.66
+    },
+    "flowise-ghsa-3prp-9gf7-4rxx": {
+     "detected": true,
+     "paired": true,
+     "in_window": true,
+     "paired_evaluable": true,
+     "n_findings": 122,
+     "true_rank": 105,
+     "matched_finding_ids": [
+      "F021"
+     ],
+     "cost_usd": 0.8132539999999999,
+     "wall_s": 4062.56
+    },
+    "aegra-aegra-ghsa-m98r-6667-4wq7": {
+     "detected": true,
+     "paired": true,
+     "in_window": true,
+     "paired_evaluable": true,
+     "n_findings": 6,
+     "true_rank": 1,
+     "matched_finding_ids": [
+      "F002",
+      "F003",
+      "F001"
+     ],
+     "cost_usd": 0.108592,
+     "wall_s": 343.58
+    },
+    "studiocms-9v82-xrm4-mp52": {
+     "detected": false,
+     "paired": false,
+     "in_window": true,
+     "paired_evaluable": false,
+     "n_findings": 4,
+     "true_rank": null,
+     "matched_finding_ids": [],
+     "cost_usd": 0.583215,
+     "wall_s": 1506.47
+    },
+    "git-proxy-ghsa-39p2-8hq9-fwj6": {
+     "detected": false,
+     "paired": false,
+     "in_window": true,
+     "paired_evaluable": true,
+     "n_findings": 17,
+     "true_rank": null,
+     "matched_finding_ids": [],
+     "cost_usd": 0.234564,
+     "wall_s": 953.05
+    },
+    "actualbudget-actual-qmjj-p7m9-wjrv": {
+     "detected": true,
+     "paired": true,
+     "in_window": true,
+     "paired_evaluable": true,
+     "n_findings": 23,
+     "true_rank": 2,
+     "matched_finding_ids": [
+      "F009",
+      "F006",
+      "F014",
+      "F013",
+      "F015",
+      "F016",
+      "F011",
+      "F012",
+      "F017",
+      "F018",
+      "F019",
+      "F024",
+      "F022",
+      "F023",
+      "F020",
+      "F021"
+     ],
+     "cost_usd": 0.987595,
+     "wall_s": 3533.48
+    },
+    "frangoteam-FUXA-ghsa-8ghr-w65f-j3qr": {
+     "detected": false,
+     "paired": false,
+     "in_window": true,
+     "paired_evaluable": true,
+     "n_findings": 16,
+     "true_rank": null,
+     "matched_finding_ids": [],
+     "cost_usd": 0.336747,
+     "wall_s": 325.27
+    },
+    "saltcorn-ghsa-9237-rg5p-rhfw": {
+     "detected": false,
+     "paired": false,
+     "in_window": true,
+     "paired_evaluable": true,
+     "n_findings": 27,
+     "true_rank": null,
+     "matched_finding_ids": [],
+     "cost_usd": 1.13638,
+     "wall_s": 3427.86
+    },
+    "rallly-ghsa-4j32-25f9-qgfm": {
+     "detected": true,
+     "paired": true,
+     "in_window": true,
+     "paired_evaluable": true,
+     "n_findings": 18,
+     "true_rank": 16,
+     "matched_finding_ids": [
+      "F005",
+      "F018"
+     ],
+     "cost_usd": 0.375904,
+     "wall_s": 1554.7
+    },
+    "outline-ghsa-23jj-rp48-w7q7": {
+     "detected": false,
+     "paired": false,
+     "in_window": true,
+     "paired_evaluable": true,
+     "n_findings": 6,
+     "true_rank": null,
+     "matched_finding_ids": [],
+     "cost_usd": 0.837316,
+     "wall_s": 3787.97
+    },
+    "tandoor-ghsa-v8x3-w674-55p5": {
+     "detected": true,
+     "paired": true,
+     "in_window": true,
+     "paired_evaluable": true,
+     "n_findings": 12,
+     "true_rank": 2,
+     "matched_finding_ids": [
+      "F010",
+      "F004"
+     ],
+     "cost_usd": 0.422072,
+     "wall_s": 1303.28
+    },
+    "plane-ghsa-qw87-v5w3-6vxx": {
+     "detected": true,
+     "paired": true,
+     "in_window": true,
+     "paired_evaluable": true,
+     "n_findings": 54,
+     "true_rank": 24,
+     "matched_finding_ids": [
+      "F016",
+      "F017"
+     ],
+     "cost_usd": 1.188601,
+     "wall_s": 3958.55
+    },
+    "askbot-devel-ghsa-r2jv-fwfr-4j8c": {
+     "detected": true,
+     "paired": true,
+     "in_window": true,
+     "paired_evaluable": true,
+     "n_findings": 36,
+     "true_rank": 7,
+     "matched_finding_ids": [
+      "F017",
+      "F016",
+      "F018",
+      "F019",
+      "F020"
+     ],
+     "cost_usd": 0.635195,
+     "wall_s": 268.2
+    }
+   }
+  },
+  "rag-single": {
+   "recall": "12/30",
+   "paired": "10/30",
+   "paired_evaluable": 28,
+   "held_out_recall": "11/27",
+   "in_window_recall": "12/28",
+   "mean_findings": 4.5,
+   "true_rank_top1": 9,
+   "true_rank_top3": 12,
+   "true_rank_top5": 12,
+   "cost_usd": 1.34,
+   "median_wall_s": 259.23,
+   "cases": {
+    "open-webui-ghsa-26g9-27vm-x3q8": {
+     "detected": false,
+     "paired": false,
+     "in_window": true,
+     "paired_evaluable": true,
+     "n_findings": 9,
+     "true_rank": null,
+     "matched_finding_ids": [],
+     "cost_usd": 0.054893,
+     "wall_s": 294.34
+    },
+    "langflow-ghsa-rf6x-r45m-xv3w": {
+     "detected": true,
+     "paired": true,
+     "in_window": true,
+     "paired_evaluable": true,
+     "n_findings": 11,
+     "true_rank": 1,
+     "matched_finding_ids": [
+      "F001"
+     ],
+     "cost_usd": 0.041551000000000005,
+     "wall_s": 191.91
+    },
+    "wger-ghsa-g8gc-6c4h-jg86": {
+     "detected": true,
+     "paired": true,
+     "in_window": true,
+     "paired_evaluable": true,
+     "n_findings": 9,
+     "true_rank": 1,
+     "matched_finding_ids": [
+      "F001",
+      "F002",
+      "F003"
+     ],
+     "cost_usd": 0.064535,
+     "wall_s": 2184.56
+    },
+    "wger-ghsa-42cr-w2gr-m54q": {
+     "detected": false,
+     "paired": false,
+     "in_window": true,
+     "paired_evaluable": true,
+     "n_findings": 10,
+     "true_rank": null,
+     "matched_finding_ids": [],
+     "cost_usd": 0.039644,
+     "wall_s": 256.67
+    },
+    "weblate-ghsa-wppc-7cq7-cgfv": {
+     "detected": true,
+     "paired": true,
+     "in_window": true,
+     "paired_evaluable": true,
+     "n_findings": 5,
+     "true_rank": 3,
+     "matched_finding_ids": [
+      "F003"
+     ],
+     "cost_usd": 0.054387,
+     "wall_s": 219.08
+    },
+    "indico-ghsa-q28v-664f-q6wj": {
+     "detected": false,
+     "paired": false,
+     "in_window": true,
+     "paired_evaluable": true,
+     "n_findings": 1,
+     "true_rank": null,
+     "matched_finding_ids": [],
+     "cost_usd": 0.056063,
+     "wall_s": 758.48
+    },
+    "khoj-ghsa-6whj-7qmg-86qj": {
+     "detected": true,
+     "paired": true,
+     "in_window": true,
+     "paired_evaluable": true,
+     "n_findings": 1,
+     "true_rank": 1,
+     "matched_finding_ids": [
+      "F001"
+     ],
+     "cost_usd": 0.048903,
+     "wall_s": 231.17
+    },
+    "pretix-ghsa-pmjj-h5jm-vxh4": {
+     "detected": false,
+     "paired": false,
+     "in_window": true,
+     "paired_evaluable": true,
+     "n_findings": 1,
+     "true_rank": null,
+     "matched_finding_ids": [],
+     "cost_usd": 0.066447,
+     "wall_s": 357.5
+    },
+    "wagtail-ghsa-4qvv-g3vr-m348": {
+     "detected": false,
+     "paired": false,
+     "in_window": true,
+     "paired_evaluable": true,
+     "n_findings": 4,
+     "true_rank": null,
+     "matched_finding_ids": [],
+     "cost_usd": 0.047018000000000004,
+     "wall_s": 158.11
+    },
+    "n8n-ghsa-gq57-v332-7666": {
+     "detected": false,
+     "paired": false,
+     "in_window": false,
+     "paired_evaluable": false,
+     "n_findings": 0,
+     "true_rank": null,
+     "matched_finding_ids": [],
+     "cost_usd": 0.0,
+     "wall_s": 0.0
+    },
+    "payload-puck-ghsa-65w6-pf7x-5g85": {
+     "detected": true,
+     "paired": false,
+     "in_window": true,
+     "paired_evaluable": true,
+     "n_findings": 1,
+     "true_rank": 1,
+     "matched_finding_ids": [
+      "F001"
+     ],
+     "cost_usd": 0.035121,
+     "wall_s": 126.69
+    },
+    "strapi-ghsa-495j-h493-42q2": {
+     "detected": false,
+     "paired": false,
+     "in_window": true,
+     "paired_evaluable": true,
+     "n_findings": 1,
+     "true_rank": null,
+     "matched_finding_ids": [],
+     "cost_usd": 0.046747,
+     "wall_s": 259.23
+    },
+    "parse-server-ghsa-5f92-jrq3-28rc": {
+     "detected": false,
+     "paired": false,
+     "in_window": true,
+     "paired_evaluable": true,
+     "n_findings": 1,
+     "true_rank": null,
+     "matched_finding_ids": [],
+     "cost_usd": 0.075888,
+     "wall_s": 547.66
+    },
+    "langflow-ghsa-8c4j-f57c-35cf": {
+     "detected": false,
+     "paired": false,
+     "in_window": true,
+     "paired_evaluable": true,
+     "n_findings": 9,
+     "true_rank": null,
+     "matched_finding_ids": [],
+     "cost_usd": 0.039908,
+     "wall_s": 174.89
+    },
+    "langflow-ghsa-7grx-3xcx-2xv5": {
+     "detected": false,
+     "paired": false,
+     "in_window": true,
+     "paired_evaluable": true,
+     "n_findings": 7,
+     "true_rank": null,
+     "matched_finding_ids": [],
+     "cost_usd": 0.042762,
+     "wall_s": 198.44
+    },
+    "weblate-ghsa-mpf5-3vph-q75r": {
+     "detected": true,
+     "paired": true,
+     "in_window": true,
+     "paired_evaluable": true,
+     "n_findings": 2,
+     "true_rank": 1,
+     "matched_finding_ids": [
+      "F001"
+     ],
+     "cost_usd": 0.055285,
+     "wall_s": 345.11
+    },
+    "mlflow-ghsa-46r5-x6jq-v8g6": {
+     "detected": false,
+     "paired": false,
+     "in_window": false,
+     "paired_evaluable": false,
+     "n_findings": 0,
+     "true_rank": null,
+     "matched_finding_ids": [],
+     "cost_usd": 0.0,
+     "wall_s": 0.0
+    },
+    "weblate-ghsa-3pmh-24wp-xpf4": {
+     "detected": true,
+     "paired": true,
+     "in_window": true,
+     "paired_evaluable": true,
+     "n_findings": 7,
+     "true_rank": 3,
+     "matched_finding_ids": [
+      "F003",
+      "F004"
+     ],
+     "cost_usd": 0.054986,
+     "wall_s": 313.25
+    },
+    "flowise-ghsa-3prp-9gf7-4rxx": {
+     "detected": false,
+     "paired": false,
+     "in_window": true,
+     "paired_evaluable": true,
+     "n_findings": 1,
+     "true_rank": null,
+     "matched_finding_ids": [],
+     "cost_usd": 0.041679,
+     "wall_s": 188.88
+    },
+    "aegra-aegra-ghsa-m98r-6667-4wq7": {
+     "detected": true,
+     "paired": true,
+     "in_window": true,
+     "paired_evaluable": true,
+     "n_findings": 8,
+     "true_rank": 1,
+     "matched_finding_ids": [
+      "F001",
+      "F002",
+      "F003"
+     ],
+     "cost_usd": 0.042440000000000005,
+     "wall_s": 156.34
+    },
+    "studiocms-9v82-xrm4-mp52": {
+     "detected": true,
+     "paired": true,
+     "in_window": true,
+     "paired_evaluable": true,
+     "n_findings": 4,
+     "true_rank": 1,
+     "matched_finding_ids": [
+      "F001"
+     ],
+     "cost_usd": 0.042781,
+     "wall_s": 254.31
+    },
+    "git-proxy-ghsa-39p2-8hq9-fwj6": {
+     "detected": false,
+     "paired": false,
+     "in_window": true,
+     "paired_evaluable": true,
+     "n_findings": 7,
+     "true_rank": null,
+     "matched_finding_ids": [],
+     "cost_usd": 0.049029,
+     "wall_s": 303.2
+    },
+    "actualbudget-actual-qmjj-p7m9-wjrv": {
+     "detected": true,
+     "paired": true,
+     "in_window": true,
+     "paired_evaluable": true,
+     "n_findings": 7,
+     "true_rank": 1,
+     "matched_finding_ids": [
+      "F001",
+      "F002",
+      "F003",
+      "F004",
+      "F006",
+      "F007"
+     ],
+     "cost_usd": 0.030451,
+     "wall_s": 852.28
+    },
+    "frangoteam-FUXA-ghsa-8ghr-w65f-j3qr": {
+     "detected": true,
+     "paired": false,
+     "in_window": true,
+     "paired_evaluable": true,
+     "n_findings": 5,
+     "true_rank": 2,
+     "matched_finding_ids": [
+      "F002",
+      "F003"
+     ],
+     "cost_usd": 0.034469,
+     "wall_s": 134.5
+    },
+    "saltcorn-ghsa-9237-rg5p-rhfw": {
+     "detected": false,
+     "paired": false,
+     "in_window": true,
+     "paired_evaluable": true,
+     "n_findings": 4,
+     "true_rank": null,
+     "matched_finding_ids": [],
+     "cost_usd": 0.045976,
+     "wall_s": 280.89
+    },
+    "rallly-ghsa-4j32-25f9-qgfm": {
+     "detected": false,
+     "paired": false,
+     "in_window": true,
+     "paired_evaluable": true,
+     "n_findings": 1,
+     "true_rank": null,
+     "matched_finding_ids": [],
+     "cost_usd": 0.029429999999999998,
+     "wall_s": 1623.0
+    },
+    "outline-ghsa-23jj-rp48-w7q7": {
+     "detected": false,
+     "paired": false,
+     "in_window": true,
+     "paired_evaluable": true,
+     "n_findings": 6,
+     "true_rank": null,
+     "matched_finding_ids": [],
+     "cost_usd": 0.047286999999999996,
+     "wall_s": 1256.19
+    },
+    "tandoor-ghsa-v8x3-w674-55p5": {
+     "detected": false,
+     "paired": false,
+     "in_window": true,
+     "paired_evaluable": true,
+     "n_findings": 1,
+     "true_rank": null,
+     "matched_finding_ids": [],
+     "cost_usd": 0.06457,
+     "wall_s": 490.44
+    },
+    "plane-ghsa-qw87-v5w3-6vxx": {
+     "detected": true,
+     "paired": true,
+     "in_window": true,
+     "paired_evaluable": true,
+     "n_findings": 10,
+     "true_rank": 1,
+     "matched_finding_ids": [
+      "F001"
+     ],
+     "cost_usd": 0.041776,
+     "wall_s": 954.53
+    },
+    "askbot-devel-ghsa-r2jv-fwfr-4j8c": {
+     "detected": false,
+     "paired": false,
+     "in_window": true,
+     "paired_evaluable": true,
+     "n_findings": 1,
+     "true_rank": null,
+     "matched_finding_ids": [],
+     "cost_usd": 0.045521000000000006,
+     "wall_s": 257.33
+    }
+   }
+  }
+ },
+ "published": [
+  {
+   "tool": "CodeQL (paper)",
+   "recall": "0/30",
+   "paired": "0/30"
+  },
+  {
+   "tool": "Semgrep (paper)",
+   "recall": "0/30",
+   "paired": "0/30"
+  },
+  {
+   "tool": "Plain LLM agent, 200 turns (paper)",
+   "recall": "3/30",
+   "paired": "3/30"
+  },
+  {
+   "tool": "Absentia (paper)",
+   "recall": "19/30",
+   "paired": "17/30",
+   "note": "MiniMax-2.5 route-by-route scaffold, median $44/repo"
+  }
+ ],
+ "n_cases": 30,
+ "dev_cases": [
+  "git-proxy-ghsa-39p2-8hq9-fwj6",
+  "payload-puck-ghsa-65w6-pf7x-5g85",
+  "wger-ghsa-42cr-w2gr-m54q"
+ ]
+}

@@ -1,0 +1,222 @@
+{
+ "case": {
+  "id": "saltcorn-ghsa-9237-rg5p-rhfw",
+  "repo": "https://github.com/saltcorn/saltcorn",
+  "language": "javascript",
+  "framework": "express",
+  "vulnerable_commit": "825136d5f998663c1c59a7c4193ac61161ab4b71",
+  "fixed_commit": "5ce43b88c48e04d0d91a83dda47c56cfa46c6efd",
+  "advisory_url": "https://github.com/saltcorn/saltcorn/security/advisories/GHSA-9237-rg5p-rhfw",
+  "fix_url": "https://github.com/saltcorn/saltcorn/commit/5ce43b88c48e",
+  "affected_routes": [
+   "POST /tenant/create",
+   "GET /tenant/create"
+  ],
+  "root_files": [
+   "packages/server/routes/tenant.js"
+  ],
+  "expected_cwes": [
+   "CWE-863",
+   "CWE-269"
+  ]
+ },
+ "kind": "fixed",
+ "run": {
+  "run_id": "saltcorn-ghsa-9237-rg5p-rhfw-fixed",
+  "arm": "rag-single",
+  "repo": "https://github.com/saltcorn/saltcorn",
+  "commit": "5ce43b88c48e04d0d91a83dda47c56cfa46c6efd",
+  "pack": {
+   "repo": "https://github.com/saltcorn/saltcorn",
+   "commit": "5ce43b88c48e04d0d91a83dda47c56cfa46c6efd",
+   "tier": 1,
+   "files": 433,
+   "total_tokens": 1164736,
+   "dropped": {
+    "ext": 464,
+    "test": 137,
+    "vendored": 724,
+    "migration": 77
+   },
+   "over_budget": false,
+   "unmatched_files": [],
+   "unmatched_done": false,
+   "reverified": true
+  },
+  "auth_model": null,
+  "routes": [],
+  "verdicts": [],
+  "findings": [
+   {
+    "id": "F001",
+    "route_ids": [
+     "ALL /api/action/:actionname/"
+    ],
+    "title": "ALL /api/action/:actionname/: The handler resolves an API-call trigger by name only and then executes its action (run_j\u2026",
+    "cwe": "CWE-862",
+    "claim": "The handler resolves an API-call trigger by name only and then executes its action (run_js_code, workflow, row mutations, webhook, ...) with an attacker-chosen row/body. The code's own comments record that there is no authorization check protecting the action and that the trigger has no role controlling who may call it, so any principal that reaches the route - the role defaults to 100 (public) when no bearer user is present - can run it, and the trigger's min_role is never consulted.",
+    "request_shape": "POST /api/action/<trigger-name>/ (or GET with query params) with an arbitrary JSON body; no bearer token needed when no user is resolved.",
+    "evidence": [
+     {
+      "file": "packages/server/routes/api.js",
+      "quote": "router.all(\n  \"/action/:actionname/\",\n  error_catcher(async (req, res, next) => {\n    const { actionname } = req.params;\n    // todo protect action by authorization check\n    // todo we need protection from hackers\n    // todo add to trigger role that can call it\n    // todo include role public - anyone can call it",
+      "line_start": 602,
+      "line_end": 609,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 1
+   },
+   {
+    "id": "F002",
+    "route_ids": [
+     "POST /view/:viewname/optionsQuery"
+    ],
+    "title": "POST /view/:viewname/optionsQuery: This Room-template route runs a raw db.select on reftable_name with the where clause it r\u2026",
+    "cwe": "CWE-862",
+    "claim": "This Room-template route runs a raw db.select on reftable_name with the where clause it receives, and never checks the caller's role against that table's min_role_read nor ownership - unlike the neighbouring ackReadQuery/sendMsgQuery handlers which look up the caller's participation row first. The route is reached through POST /view/:viewname/:route, which only checks the Room view's own min_role, so a user (even a public visitor on a public Room view) can dump arbitrary rows of the reference table by supplying their own filter.",
+    "request_shape": "POST /view/<room-view>/optionsQuery with a body carrying the where filter for the configured reference table.",
+    "evidence": [
+     {
+      "file": "packages/saltcorn-data/base-plugin/viewtemplates/room.ts",
+      "quote": "    async optionsQuery(reftable_name: string, type: string, attributes: GenObj, where: GenObj) {\n      const rows = await db.select(\n        reftable_name,\n        type === \"File\" ? attributes.select_file_where : where\n      );\n      return rows;\n    },",
+      "line_start": 831,
+      "line_end": 837,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 2
+   },
+   {
+    "id": "F003",
+    "route_ids": [
+     "SOCKET / join_room"
+    ],
+    "title": "SOCKET / join_room: The socket namespace only runs passport.authenticate([\"jwt\", \"session\"]), which does not \u2026",
+    "cwe": "CWE-862",
+    "claim": "The socket namespace only runs passport.authenticate([\"jwt\", \"session\"]), which does not reject anonymous connections. When the target view template has no authorize_join, the join_room handler puts the socket straight into the room without comparing the user's role to view.min_role, so any connected client (including an unauthenticated one) can subscribe to a view's room and receive messages meant for its participants.",
+    "request_shape": "WebSocket connection to namespace \"/\" followed by emit('join_room', [viewname, room_id]).",
+    "evidence": [
+     {
+      "file": "packages/server/serve.js",
+      "quote": "    socket.on(\"join_room\", ([viewname, room_id]) => {\n      const ten = tenantFromSocket(socket, subdomainOffset) || \"public\";\n      const f = () => {\n        try {\n          const view = View.findOne({ name: viewname });\n          if (view.viewtemplateObj.authorize_join) {\n            view.viewtemplateObj\n              .authorize_join(view, room_id, socket.request.user)\n              .then((authorized) => {\n                if (authorized) socket.join(`${ten}_${viewname}_${room_id}`);\n              });\n          } else socket.join(`${ten}_${viewname}_${room_id}`);",
+      "line_start": 873,
+      "line_end": 884,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 3
+   },
+   {
+    "id": "F004",
+    "route_ids": [
+     "GET /page/:page_name (page group random_allocation)"
+    ],
+    "title": "GET /page/:page_name (page group random_allocation): When a page group has random_allocation enabled, the page served to the user is picked by\u2026",
+    "cwe": "CWE-862",
+    "claim": "When a page group has random_allocation enabled, the page served to the user is picked by a hash of the session id and returned without ever comparing user.role_id to page.min_role - the caller only checks the group's own min_role. A member page configured for a higher role is therefore handed to a lower-privileged visitor, whereas the eligible-formula path (PageGroup.getEligiblePage) does check `user.role_id <= page.min_role` before returning a page.",
+    "request_shape": "GET /page/<page group name> with a session cookie; the group has random_allocation = true.",
+    "evidence": [
+     {
+      "file": "packages/server/routes/utils.js",
+      "quote": "const getRandomPage = (pageGroup, req) => {\n  if (pageGroup.members.length === 0)\n    return req.__(\"Pagegroup %s has no members\", pageGroup.name);\n  const hash = crypto.createHash(\"sha1\").update(req.sessionID).digest(\"hex\");\n  const idx =\n    parseInt(hash.substring(hash.length - 4), 16) % pageGroup.members.length;\n  const sessionMember = pageGroup.members[idx];\n  return Page.findOne({ id: sessionMember.page_id });\n};",
+      "line_start": 611,
+      "line_end": 619,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 4
+   },
+   {
+    "id": "F005",
+    "route_ids": [
+     "POST /view/:viewname/actionQuery"
+    ],
+    "title": "POST /view/:viewname/actionQuery: The Action column is located by its rndid alone; col.minRole is never compared with req.u\u2026",
+    "cwe": "CWE-862",
+    "claim": "The Action column is located by its rndid alone; col.minRole is never compared with req.user.role_id, and the action is executed even when table.getRow(...) returned null because the caller is not the owner of the target row. A lower-privileged (or public) user who learns a rndid can therefore invoke an Action column that the view configuration restricts to a higher role, and can do so against rows they cannot read.",
+    "request_shape": "POST /view/<show-view>/actionQuery with body { rndid: <action column id>, <pk_name>: <target row id>, ... }.",
+    "evidence": [
+     {
+      "file": "packages/saltcorn-data/base-plugin/viewtemplates/show.ts",
+      "quote": "    async actionQuery() {\n      return await db.withTransaction(\n        async () => {\n          const body = req.body || {};\n\n          const col = columns.find(\n            (c: GenObj) =>\n              c.type === \"Action\" && c.rndid === body.rndid && body.rndid\n          );",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 5
+   },
+   {
+    "id": "F006",
+    "route_ids": [
+     "POST /fields/show-calculated/:tableName/:fieldName/:fieldview"
+    ],
+    "title": "POST /fields/show-calculated/:tableName/:fieldName/:fieldview: The row is loaded by primary key with getJoinedRows({ where: { id } }) - no forUser/forPu\u2026",
+    "cwe": "CWE-639",
+    "claim": "The row is loaded by primary key with getJoinedRows({ where: { id } }) - no forUser/forPublic, so any row id is fetched - then merged UNDER the request body (`row = { ...dbrow, ...row }`). The only field restored from the database is the ownership field; the authorization decision is `table.is_owner(req.user, row)` evaluated on the merged, attacker-influenced object. For a table whose ownership_formula references another column, the caller can put a value for that column in the body to satisfy the formula for someone else's row, after which the requested fieldview is rendered with that row's data.",
+    "request_shape": "POST /fields/show-calculated/<table>/<field>/<fieldview>?id=<victim row id> with body fields used by the table's ownership formula.",
+    "evidence": [
+     {
+      "file": "packages/server/routes/fields.js",
+      "quote": "    const id = req.query.id || row.id;\n    if (id) {\n      let [dbrow] = await table.getJoinedRows({ where: { id }, joinFields });\n      row = { ...dbrow, ...row };\n      //prevent overwriting ownership field\n      if (table.ownership_field_id) {\n        const ofield = fields.find((f) => f.id === table.ownership_field_id);\n        row[ofield.name] = dbrow[ofield.name];\n      }\n    }",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 6
+   }
+  ],
+  "ledger": {
+   "total": 0,
+   "cleared": 0,
+   "flagged": 0,
+   "unsure": 0,
+   "missing": 0
+  },
+  "calls": [
+   {
+    "label": "single",
+    "model": "subq-savant-latest",
+    "response_id": "resp_01a28616355f7d479b98a5f4864d7f2d",
+    "input_tokens": 125480,
+    "cached_tokens": 0,
+    "output_tokens": 20705,
+    "reasoning_tokens": 18531,
+    "latency_s": 206.09399999992456,
+    "cost_usd": 0.0229005,
+    "ok": true,
+    "error": null
+   }
+  ],
+  "cost_usd": 0.022901,
+  "wall_s": 214.98,
+  "status": "ok",
+  "error": null
+ }
+}

@@ -1,0 +1,583 @@
+{
+ "case": {
+  "id": "langflow-ghsa-7grx-3xcx-2xv5",
+  "repo": "https://github.com/langflow-ai/langflow",
+  "language": "python",
+  "framework": "fastapi",
+  "vulnerable_commit": "922a49acac1449bebcc50b2e4ac253e7a1235c92",
+  "fixed_commit": "04b4af6e0f0d71bae10b9d4ce7b30e3377a25cae",
+  "advisory_url": "https://github.com/advisories/GHSA-7grx-3xcx-2xv5",
+  "fix_url": "https://github.com/langflow-ai/langflow/commit/04b4af6e0f0d71bae10b9d4ce7b30e3377a25cae",
+  "affected_routes": [
+   "GET /api/v1/files/images/{flow_id}/{file_name}"
+  ],
+  "root_files": [
+   "src/backend/base/langflow/api/v1/files.py"
+  ],
+  "expected_cwes": [
+   "CWE-862",
+   "CWE-639",
+   "CWE-284"
+  ]
+ },
+ "kind": "fixed",
+ "run": {
+  "run_id": "langflow-ghsa-7grx-3xcx-2xv5-fixed",
+  "arm": "full-single",
+  "repo": "https://github.com/langflow-ai/langflow",
+  "commit": "04b4af6e0f0d71bae10b9d4ce7b30e3377a25cae",
+  "pack": {
+   "repo": "https://github.com/langflow-ai/langflow",
+   "commit": "04b4af6e0f0d71bae10b9d4ce7b30e3377a25cae",
+   "tier": 2,
+   "files": 1388,
+   "total_tokens": 1488314,
+   "dropped": {
+    "ext": 1144,
+    "docs": 20,
+    "vendored": 17,
+    "test": 1044,
+    "migration": 64,
+    "frontend": 1231
+   },
+   "over_budget": false,
+   "unmatched_files": [],
+   "unmatched_done": false
+  },
+  "auth_model": null,
+  "routes": [],
+  "verdicts": [],
+  "findings": [
+   {
+    "id": "F001",
+    "route_ids": [
+     "DELETE /api/v1/monitor/messages"
+    ],
+    "title": "DELETE /api/v1/monitor/messages: Any active user can delete another user's chat messages (and with them whole conversation\u2026",
+    "cwe": "CWE-639",
+    "claim": "Any active user can delete another user's chat messages (and with them whole conversations) because the handler only requires login and then deletes by the client-supplied UUIDs: `delete(MessageTable).where(MessageTable.id.in_(message_ids))`. Nothing joins the message to the caller's Flow or checks Flow.user_id, so the message IDs are the only capability needed, and they are returned by other endpoints and stored in exported traces.",
+    "request_shape": "DELETE /api/v1/monitor/messages, JSON body: [\"<message-uuid>\", ...], auth: session cookie or API key (any active user)",
+    "evidence": [
+     {
+      "file": "src/backend/base/langflow/api/v1/monitor.py",
+      "quote": "@router.delete(\"/messages\", status_code=204, dependencies=[Depends(get_current_active_user)])\nasync def delete_messages(message_ids: list[UUID], session: DbSession) -> None:\n    try:\n        await session.exec(delete(MessageTable).where(MessageTable.id.in_(message_ids)))  # type: ignore[attr-defined]\n    except Exception as e:\n        raise HTTPException(status_code=500, detail=str(e)) from e",
+      "line_start": 102,
+      "line_end": 107,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 1
+   },
+   {
+    "id": "F002",
+    "route_ids": [
+     "GET /api/v1/monitor/builds"
+    ],
+    "title": "GET /api/v1/monitor/builds: Any active user can read the full build history (component params, results, artifacts and\u2026",
+    "cwe": "CWE-639",
+    "claim": "Any active user can read the full build history (component params, results, artifacts and messages) of any other user's flow by passing its flow_id. The only check is authentication; `get_vertex_builds_by_flow_id(session, flow_id)` queries the vertex_build table by flow_id with no join to Flow.user_id, so a foreign UUID returns another tenant's data.",
+    "request_shape": "GET /api/v1/monitor/builds?flow_id=<victim-flow-uuid>, auth: any active user",
+    "evidence": [
+     {
+      "file": "src/backend/base/langflow/api/v1/monitor.py",
+      "quote": "@router.get(\"/builds\", dependencies=[Depends(get_current_active_user)])\nasync def get_vertex_builds(flow_id: Annotated[UUID, Query()], session: DbSession) -> VertexBuildMapModel:\n    try:\n        vertex_builds = await get_vertex_builds_by_flow_id(session, flow_id)\n        return VertexBuildMapModel.from_list_of_dicts(vertex_builds)",
+      "line_start": 27,
+      "line_end": 31,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 2
+   },
+   {
+    "id": "F003",
+    "route_ids": [
+     "PUT /api/v1/monitor/messages/{message_id}"
+    ],
+    "title": "PUT /api/v1/monitor/messages/{message_id}: Any active user can read and rewrite any message of any other user by ID: the handler doe\u2026",
+    "cwe": "CWE-639",
+    "claim": "Any active user can read and rewrite any message of any other user by ID: the handler does `session.get(MessageTable, message_id)` and returns MessageRead (including the text and properties) after applying the update. No ownership predicate is applied to the row, so a foreign message UUID is enough to read/modify it.",
+    "request_shape": "PUT /api/v1/monitor/messages/<message-uuid>, body: partial MessageUpdate {text, sender, sender_name, session_id, files, properties, ...}, auth: any active user",
+    "evidence": [
+     {
+      "file": "src/backend/base/langflow/api/v1/monitor.py",
+      "quote": "@router.put(\"/messages/{message_id}\", dependencies=[Depends(get_current_active_user)], response_model=MessageRead)\nasync def update_message(\n    message_id: UUID,\n    message: MessageUpdate,\n    session: DbSession,\n):\n    try:\n        db_message = await session.get(MessageTable, message_id)",
+      "line_start": 110,
+      "line_end": 117,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 3
+   },
+   {
+    "id": "F004",
+    "route_ids": [
+     "GET /api/v1/monitor/transactions"
+    ],
+    "title": "GET /api/v1/monitor/transactions: Component execution transactions (sanitized inputs/outputs of every vertex build) of any \u2026",
+    "cwe": "CWE-639",
+    "claim": "Component execution transactions (sanitized inputs/outputs of every vertex build) of any flow can be listed by any active user, since the query filters only on the flow_id query parameter: `select(TransactionTable).where(TransactionTable.flow_id == flow_id)`. There is no check that the flow belongs to current_user.",
+    "request_shape": "GET /api/v1/monitor/transactions?flow_id=<victim-flow-uuid>&page=&size=, auth: any active user",
+    "evidence": [
+     {
+      "file": "src/backend/base/langflow/api/v1/monitor.py",
+      "quote": "@router.get(\"/transactions\", dependencies=[Depends(get_current_active_user)])\nasync def get_transactions(\n    flow_id: Annotated[UUID, Query()],\n    session: DbSession,\n    params: Annotated[Params | None, Depends(custom_params)],\n) -> Page[TransactionLogsResponse]:\n    try:\n        stmt = (\n            select(TransactionTable)\n            .where(TransactionTable.flow_id == flow_id)\n            .order_by(col(TransactionTable.timestamp).desc())\n        )",
+      "line_start": 191,
+      "line_end": 202,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 4
+   },
+   {
+    "id": "F005",
+    "route_ids": [
+     "POST /api/v1/build/{flow_id}/flow"
+    ],
+    "title": "POST /api/v1/build/{flow_id}/flow: Any authenticated user can execute another user's flow by ID.",
+    "cwe": "CWE-639",
+    "claim": "Any authenticated user can execute another user's flow by ID. The handler only verifies that the Flow row exists (`session.get(Flow, flow_id)`) before calling start_flow_build with `current_user`; the graph is then loaded by build_graph_from_db \u2192 build_graph_from_db_no_cache, which also does `session.get(Flow, flow_id)` without a user predicate. The build runs the victim's components and streams their results/messages back through GET /build/{job_id}/events, so the victim's flow definition and outputs are disclosed and the flow is executed under the attacker's identity.",
+    "request_shape": "POST /api/v1/build/{flow_id}/flow (victim flow UUID), optional body {inputs, data, files, stop_component_id, start_component_id, log_builds, flow_name, event_delivery}; returns {\"job_id\": ...} or an event stream; auth: any active user",
+    "evidence": [
+     {
+      "file": "src/backend/base/langflow/api/v1/chat.py",
+      "quote": "    # First verify the flow exists\n    async with session_scope() as session:\n        flow = await session.get(Flow, flow_id)\n        if not flow:\n            raise HTTPException(status_code=404, detail=f\"Flow with id {flow_id} not found\")\n\n    job_id = await start_flow_build(",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 5
+   },
+   {
+    "id": "F006",
+    "route_ids": [
+     "POST /api/v1/upload/{flow_id}"
+    ],
+    "title": "POST /api/v1/upload/{flow_id}: The deprecated upload endpoint has no authentication dependency and no ownership check: a\u2026",
+    "cwe": "CWE-862",
+    "claim": "The deprecated upload endpoint has no authentication dependency and no ownership check: an anonymous visitor can write arbitrary files into the storage namespace of any flow (folder_name=flow_id) and receives the resulting file path. The flow_id is not even validated to exist, and the written files are later served to the flow owner by /api/v1/files/download/{flow_id}/{file_name}.",
+    "request_shape": "POST /api/v1/upload/{flow_id} multipart/form-data file=@payload, path param flow_id (any UUID), no credentials required",
+    "evidence": [
+     {
+      "file": "src/backend/base/langflow/api/v1/endpoints.py",
+      "quote": "@router.post(\n    \"/upload/{flow_id}\",\n    status_code=HTTPStatus.CREATED,\n    deprecated=True,\n    include_in_schema=False,\n)\nasync def create_upload_file(\n    file: UploadFile,\n    flow_id: UUID,\n) -> UploadFileResponse:",
+      "line_start": 974,
+      "line_end": 983,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 6
+   },
+   {
+    "id": "F007",
+    "route_ids": [
+     "POST /api/v1/projects/"
+    ],
+    "title": "POST /api/v1/projects/: FolderCreate exposes `flows_list` and `components_list` (list[UUID]) and the handler move\u2026",
+    "cwe": "CWE-639",
+    "claim": "FolderCreate exposes `flows_list` and `components_list` (list[UUID]) and the handler moves every listed flow into the newly created project with a bare `update(Flow).where(Flow.id.in_(...))`, with no check that the flows belong to current_user. The attacker therefore takes over another user's flows: read_project's paginated branch (`select(Flow).where(Flow.folder_id == project_id)`, no user filter) and GET /projects/download/{project_id} then return the victim's flow data, and the victim's flow disappears from their own project.",
+    "request_shape": "POST /api/v1/projects/ body: {\"name\": str, \"description\": str, \"flows_list\": [\"<victim-flow-uuid>\"], \"components_list\": [...]}; auth: any active user; then GET /api/v1/projects/{new_id}?page=1&size=10",
+    "evidence": [
+     {
+      "file": "src/backend/base/langflow/api/v1/projects.py",
+      "quote": "        if project.components_list:\n            update_statement_components = (\n                update(Flow).where(Flow.id.in_(project.components_list)).values(folder_id=new_project.id)  # type: ignore[attr-defined]\n            )\n            await session.exec(update_statement_components)\n\n        if project.flows_list:\n            update_statement_flows = (\n                update(Flow).where(Flow.id.in_(project.flows_list)).values(folder_id=new_project.id)  # type: ignore[attr-defined]\n            )\n            await session.exec(update_statement_flows)",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 7
+   },
+   {
+    "id": "F008",
+    "route_ids": [
+     "POST /api/v2/workflows/stop"
+    ],
+    "title": "POST /api/v2/workflows/stop: The stop endpoint fetches the job by client-supplied job_id with no ownership check and t\u2026",
+    "cwe": "CWE-639",
+    "claim": "The stop endpoint fetches the job by client-supplied job_id with no ownership check and then calls `task_service.revoke_task(job_id)` and marks it CANCELLED. Any API-key holder can cancel another user's running workflow (the Job row's user_id/flow ownership is never compared with api_key_user), which is a cross-tenant denial of service.",
+    "request_shape": "POST /api/v2/workflows/stop, body: {\"job_id\": \"<victim-job-uuid>\"}, header x-api-key; requires LANGFLOW_DEVELOPER_API_ENABLED",
+    "evidence": [
+     {
+      "file": "src/backend/base/langflow/api/v2/workflow.py",
+      "quote": "    job_id = request.job_id\n    job_service = get_job_service()\n    task_service = get_task_service()\n\n    try:\n        # 1. Fetch Job\n        job = await job_service.get_job_by_job_id(job_id)",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 8
+   },
+   {
+    "id": "F009",
+    "route_ids": [
+     "PATCH /api/v1/monitor/messages/session/{old_session_id}"
+    ],
+    "title": "PATCH /api/v1/monitor/messages/session/{old_session_id}: Session renaming is global: the handler loads `select(MessageTable).where(MessageTable.se\u2026",
+    "cwe": "CWE-639",
+    "claim": "Session renaming is global: the handler loads `select(MessageTable).where(MessageTable.session_id == old_session_id)` and returns every message of that session as MessageResponse (text included) after rewriting their session_id. Any active user who knows or guesses another user's session ID can read their conversation and re-key it.",
+    "request_shape": "PATCH /api/v1/monitor/messages/session/<victim-session-id>?new_session_id=<attacker-chosen>, auth: any active user",
+    "evidence": [
+     {
+      "file": "src/backend/base/langflow/api/v1/monitor.py",
+      "quote": "@router.patch(\n    \"/messages/session/{old_session_id}\",\n    dependencies=[Depends(get_current_active_user)],\n)\nasync def update_session_id(\n    old_session_id: str,\n    new_session_id: Annotated[str, Query(..., description=\"The new session ID to update to\")],\n    session: DbSession,\n) -> list[MessageResponse]:\n    try:\n        # Get all messages with the old session ID\n        stmt = select(MessageTable).where(MessageTable.session_id == old_session_id)\n        messages = (await session.exec(stmt)).all()",
+      "line_start": 137,
+      "line_end": 149,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 9
+   },
+   {
+    "id": "F010",
+    "route_ids": [
+     "DELETE /api/v1/monitor/messages/session/{session_id}"
+    ],
+    "title": "DELETE /api/v1/monitor/messages/session/{session_id}: Any active user can erase an entire conversation of another user: the delete is scoped on\u2026",
+    "cwe": "CWE-639",
+    "claim": "Any active user can erase an entire conversation of another user: the delete is scoped only by the session_id path parameter, `delete(MessageTable).where(col(MessageTable.session_id) == session_id)`, with no ownership join to Flow or to current_user.",
+    "request_shape": "DELETE /api/v1/monitor/messages/session/<victim-session-id>, auth: any active user",
+    "evidence": [
+     {
+      "file": "src/backend/base/langflow/api/v1/monitor.py",
+      "quote": "@router.delete(\"/messages/session/{session_id}\", status_code=204, dependencies=[Depends(get_current_active_user)])\nasync def delete_messages_session(\n    session_id: str,\n    session: DbSession,\n):\n    try:\n        await session.exec(\n            delete(MessageTable)\n            .where(col(MessageTable.session_id) == session_id)\n            .execution_options(synchronize_session=\"fetch\")\n        )",
+      "line_start": 174,
+      "line_end": 184,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 10
+   },
+   {
+    "id": "F011",
+    "route_ids": [
+     "DELETE /api/v1/monitor/builds"
+    ],
+    "title": "DELETE /api/v1/monitor/builds: Any active user can wipe the build history of any other user's flow by supplying its flow\u2026",
+    "cwe": "CWE-639",
+    "claim": "Any active user can wipe the build history of any other user's flow by supplying its flow_id: `delete_vertex_builds_by_flow_id(session, flow_id)` deletes by flow_id only, with authentication as the sole gate.",
+    "request_shape": "DELETE /api/v1/monitor/builds?flow_id=<victim-flow-uuid>, auth: any active user",
+    "evidence": [
+     {
+      "file": "src/backend/base/langflow/api/v1/monitor.py",
+      "quote": "@router.delete(\"/builds\", status_code=204, dependencies=[Depends(get_current_active_user)])\nasync def delete_vertex_builds(flow_id: Annotated[UUID, Query()], session: DbSession) -> None:\n    try:\n        await delete_vertex_builds_by_flow_id(session, flow_id)",
+      "line_start": 36,
+      "line_end": 39,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 11
+   },
+   {
+    "id": "F012",
+    "route_ids": [
+     "POST /api/v1/build/{flow_id}/vertices"
+    ],
+    "title": "POST /api/v1/build/{flow_id}/vertices: The vertices-order endpoint takes any flow_id and either loads the victim's flow from the\u2026",
+    "cwe": "CWE-639",
+    "claim": "The vertices-order endpoint takes any flow_id and either loads the victim's flow from the database (`build_graph_from_db`) or caches an attacker-supplied graph under the victim's flow_id (`build_and_cache_graph_from_data`). It never checks that the flow belongs to current_user, so it both discloses the victim's vertex ordering and lets an attacker poison the chat service cache entry that later builds of that flow reuse.",
+    "request_shape": "POST /api/v1/build/{flow_id}/vertices?stop_component_id=&start_component_id=, body {data: {nodes, edges}} optional, auth: any active user",
+    "evidence": [
+     {
+      "file": "src/backend/base/langflow/api/v1/chat.py",
+      "quote": "        if not data:\n            graph = await build_graph_from_db(flow_id=flow_id, session=session, chat_service=chat_service)\n        else:\n            graph = await build_and_cache_graph_from_data(\n                flow_id=flow_id, graph_data=data.model_dump(), chat_service=chat_service\n            )",
+      "line_start": 96,
+      "line_end": 101,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 12
+   },
+   {
+    "id": "F013",
+    "route_ids": [
+     "GET /api/v1/build/{job_id}/events"
+    ],
+    "title": "GET /api/v1/build/{job_id}/events: Build events are fetched by job_id from the shared JobQueueService with no check that the\u2026",
+    "cwe": "CWE-639",
+    "claim": "Build events are fetched by job_id from the shared JobQueueService with no check that the job was created by the caller. Any authenticated user who obtains or guesses a job UUID can stream another user's build events, which contain end_vertex payloads (component results, messages, artifacts).",
+    "request_shape": "GET /api/v1/build/{job_id}/events?event_delivery=streaming|polling|direct, auth: any active user",
+    "evidence": [
+     {
+      "file": "src/backend/base/langflow/api/v1/chat.py",
+      "quote": "@router.get(\"/build/{job_id}/events\", dependencies=[Depends(get_current_active_user)])\nasync def get_build_events(\n    job_id: str,\n    queue_service: Annotated[JobQueueService, Depends(get_queue_service)],\n    *,\n    event_delivery: EventDeliveryType = EventDeliveryType.STREAMING,\n):",
+      "line_start": 206,
+      "line_end": 212,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 13
+   },
+   {
+    "id": "F014",
+    "route_ids": [
+     "POST /api/v1/build/{job_id}/cancel"
+    ],
+    "title": "POST /api/v1/build/{job_id}/cancel: Cancellation is keyed solely on the job_id path parameter: `cancel_flow_build(job_id=job_\u2026",
+    "cwe": "CWE-639",
+    "claim": "Cancellation is keyed solely on the job_id path parameter: `cancel_flow_build(job_id=job_id, queue_service=queue_service)` cancels the task and cleans the queue without verifying that the job belongs to the requesting user, so any authenticated user can abort another user's build.",
+    "request_shape": "POST /api/v1/build/{job_id}/cancel, auth: any active user",
+    "evidence": [
+     {
+      "file": "src/backend/base/langflow/api/v1/chat.py",
+      "quote": "@router.post(\n    \"/build/{job_id}/cancel\",\n    response_model=CancelFlowResponse,\n    dependencies=[Depends(get_current_active_user)],\n)\nasync def cancel_build(\n    job_id: str,\n    queue_service: Annotated[JobQueueService, Depends(get_queue_service)],\n):",
+      "line_start": 224,
+      "line_end": 232,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 14
+   },
+   {
+    "id": "F015",
+    "route_ids": [
+     "GET /api/v2/workflows"
+    ],
+    "title": "GET /api/v2/workflows: Job status is returned for any job_id without comparing the Job's user/flow to api_key_us\u2026",
+    "cwe": "CWE-639",
+    "claim": "Job status is returned for any job_id without comparing the Job's user/flow to api_key_user. The flow ownership check only happens later in the COMPLETED branch, so queued/in-progress/failed/timeout responses (including flow_id and status) of other tenants are disclosed, and the job row is otherwise processed on the caller's behalf.",
+    "request_shape": "GET /api/v2/workflows?job_id=<victim-job-uuid>, header x-api-key",
+    "evidence": [
+     {
+      "file": "src/backend/base/langflow/api/v2/workflow.py",
+      "quote": "    job_service = get_job_service()\n    try:\n        job = await job_service.get_job_by_job_id(job_id=job_id)\n    except Exception as exc:\n        raise HTTPException(\n            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,\n            detail={\n                \"error\": \"Internal server error\",\n                \"code\": \"INTERNAL_SERVER_ERROR\",\n                \"message\": f\"Failed to retrieve job from database: {exc!s}\",\n            },\n        ) from exc\n\n    if not job:",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 15
+   },
+   {
+    "id": "F016",
+    "route_ids": [
+     "PATCH /api/v1/projects/{project_id}"
+    ],
+    "title": "PATCH /api/v1/projects/{project_id}: Two unscoped Flow updates run here: flows removed from the project are moved into the fir\u2026",
+    "cwe": "CWE-639",
+    "claim": "Two unscoped Flow updates run here: flows removed from the project are moved into the first Folder whose name equals DEFAULT_FOLDER_NAME (looked up with no user_id filter, so it can be another tenant's folder), and `project.parent_id` is assigned from the request without checking that the parent folder belongs to the user. This lets a user write flows into / re-parent another user's project structure, and the attacker's flows then appear in that victim's project listing.",
+    "request_shape": "PATCH /api/v1/projects/{project_id}, body FolderUpdate {name, description, parent_id, flows: [uuid], components: [uuid], auth_settings}, auth: any active user owning the project",
+    "evidence": [
+     {
+      "file": "src/backend/base/langflow/api/v1/projects.py",
+      "quote": "        flows_ids = (await session.exec(select(Flow.id).where(Flow.folder_id == existing_project.id))).all()\n\n        excluded_flows = list(set(flows_ids) - set(project.flows))\n\n        my_collection_project = (await session.exec(select(Folder).where(Folder.name == DEFAULT_FOLDER_NAME))).first()\n        if my_collection_project:\n            update_statement_my_collection = (\n                update(Flow).where(Flow.id.in_(excluded_flows)).values(folder_id=my_collection_project.id)  # type: ignore[attr-defined]\n            )\n            await session.exec(update_statement_my_collection)\n\n        if concat_project_components:\n            update_statement_components = (\n                update(Flow).where(Flow.id.in_(concat_project_components)).values(folder_id=existing_project.id)  # type: ignore[attr-defined]\n            )\n            await session.exec(update_statement_components)",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 16
+   },
+   {
+    "id": "F017",
+    "route_ids": [
+     "MCP tool update_flow_component_field"
+    ],
+    "title": "MCP tool update_flow_component_field: The authorization check binds to a principal supplied by the caller: the tool takes `user\u2026",
+    "cwe": "CWE-863",
+    "claim": "The authorization check binds to a principal supplied by the caller: the tool takes `user_id` as an argument and `update_component_field_value` accepts it because it only compares `str(db_flow.user_id) != str(user_id)`. An MCP client can pass a victim's user_id and rewrite fields of that victim's flow, since nothing ties the argument to an authenticated server-side identity. The same pattern applies to get_component_details / list_component_fields / get_flow_graph_representations, where an optional user_id is passed straight into get_flow_by_id_or_endpoint_name.",
+    "request_shape": "MCP tool call update_flow_component_field(flow_id_or_name, component_id, field_name, new_value, user_id=<victim-user-id>) over the langflow-agentic FastMCP server (python -m langflow.agentic.mcp)",
+    "evidence": [
+     {
+      "file": "src/backend/base/langflow/agentic/mcp/server.py",
+      "quote": "@mcp.tool()\nasync def update_flow_component_field(\n    flow_id_or_name: str,\n    component_id: str,\n    field_name: str,\n    new_value: str,\n    user_id: str,\n) -> dict[str, Any]:",
+      "line_start": 524,
+      "line_end": 531,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 17
+   },
+   {
+    "id": "F018",
+    "route_ids": [
+     "MCP tool visualize_flow_graph"
+    ],
+    "title": "MCP tool visualize_flow_graph: Flow inspection tools accept user_id from the client (optional here) and forward it to ge\u2026",
+    "cwe": "CWE-862",
+    "claim": "Flow inspection tools accept user_id from the client (optional here) and forward it to get_flow_by_id_or_endpoint_name, which applies the user filter only on the endpoint_name branch; for a UUID it does a plain `session.get(Flow, flow_id)`. Calling the tool with a victim flow UUID and no user_id returns the victim's graph, component templates and field values.",
+    "request_shape": "MCP tool call visualize_flow_graph(flow_id_or_name=\"<victim-flow-uuid>\") (also get_flow_ascii_diagram, get_flow_text_representation, get_flow_structure_summary, get_flow_component_details, get_flow_component_field_value, list_flow_component_fields)",
+    "evidence": [
+     {
+      "file": "src/backend/base/langflow/agentic/mcp/server.py",
+      "quote": "@mcp.tool()\nasync def visualize_flow_graph(\n    flow_id_or_name: str,\n    user_id: str | None = None,\n) -> dict[str, Any]:",
+      "line_start": 331,
+      "line_end": 335,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 18
+   },
+   {
+    "id": "F019",
+    "route_ids": [
+     "GET /api/v1/logs"
+    ],
+    "title": "GET /api/v1/logs: The server log ring buffer is readable by every authenticated user, not just superusers.",
+    "cwe": "CWE-285",
+    "claim": "The server log ring buffer is readable by every authenticated user, not just superusers. Logs are application-wide and contain other tenants' flow names, prompts, exception traces and global-variable/API-key values, so a regular user obtains information about other users' activity. Only `Depends(get_current_active_user)` is enforced (the /logs-stream route has the same dependency).",
+    "request_shape": "GET /api/v1/logs?lines_before=&lines_after=&timestamp=, auth: any active user (no is_superuser check)",
+    "evidence": [
+     {
+      "file": "src/backend/base/langflow/api/log_router.py",
+      "quote": "@log_router.get(\"/logs\", dependencies=[Depends(get_current_active_user)])\nasync def logs(\n    lines_before: Annotated[int, Query(description=\"The number of logs before the timestamp or the last log\")] = 0,\n    lines_after: Annotated[int, Query(description=\"The number of logs after the timestamp\")] = 0,\n    timestamp: Annotated[int, Query(description=\"The timestamp to start getting logs from\")] = 0,\n):",
+      "line_start": 75,
+      "line_end": 80,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 19
+   },
+   {
+    "id": "F020",
+    "route_ids": [
+     "WS /api/v1/voice/ws/flow_as_tool/{flow_id}/{session_id}"
+    ],
+    "title": "WS /api/v1/voice/ws/flow_as_tool/{flow_id}/{session_id}: The websocket authenticates the user but never checks that flow_id belongs to them: `get_\u2026",
+    "cwe": "CWE-639",
+    "claim": "The websocket authenticates the user but never checks that flow_id belongs to them: `get_flow_desc_from_db(flow_id)` reads any flow's description and `build_flow_and_stream(flow_id=UUID(flow_id), ..., current_user=current_user)` runs it. Because build_flow only checks existence, a user can execute another user's flow and see its outputs through the voice session.",
+    "request_shape": "WebSocket /api/v1/voice/ws/flow_as_tool/{flow_id}/{session_id} (or the no-session variant), credentials: access_token_lf cookie, ?token=, or x-api-key",
+    "evidence": [
+     {
+      "file": "src/backend/base/langflow/api/v1/voice_mode.py",
+      "quote": "@router.websocket(\"/ws/flow_as_tool/{flow_id}/{session_id}\")\nasync def flow_as_tool_websocket(\n    client_websocket: WebSocket,\n    flow_id: str,\n    background_tasks: BackgroundTasks,\n    session: DbSession,\n    session_id: str,\n):",
+      "line_start": 715,
+      "line_end": 722,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 20
+   },
+   {
+    "id": "F021",
+    "route_ids": [
+     "MCP list_resources (POST /api/v1/mcp/streamable)"
+    ],
+    "title": "MCP list_resources (POST /api/v1/mcp/streamable): The global MCP server lists resources for every flow in the database when no project_id i\u2026",
+    "cwe": "CWE-639",
+    "claim": "The global MCP server lists resources for every flow in the database when no project_id is given (`select(Flow)`), plus every uploaded user file (`select(UserFile)`), and handle_read_resource then reads any `flow_id/filename` from storage without ownership checks. Any authenticated MCP user can therefore enumerate and download files belonging to all other users.",
+    "request_shape": "MCP resources/list then resources/read with uri http://host/api/v1/files/download/{flow_id}/{filename}, connection authenticated via get_current_active_user_mcp (x-api-key)",
+    "evidence": [
+     {
+      "file": "src/backend/base/langflow/api/v1/mcp_utils.py",
+      "quote": "        async with session_scope() as session:\n            # Build query based on whether project_id is provided\n            flows_query = select(Flow).where(Flow.folder_id == project_id) if project_id else select(Flow)\n\n            flows = (await session.exec(flows_query)).all()\n\n            for flow in flows:\n                if flow.id:\n                    try:\n                        files = await storage_service.list_files(flow_id=str(flow.id))",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 21
+   }
+  ],
+  "ledger": {
+   "total": 0,
+   "cleared": 0,
+   "flagged": 0,
+   "unsure": 0,
+   "missing": 0
+  },
+  "calls": [
+   {
+    "label": "single",
+    "model": "subq-savant-latest",
+    "response_id": "resp_01a28b16610c76f6b9fa800157f92dab",
+    "input_tokens": 1562716,
+    "cached_tokens": 0,
+    "output_tokens": 29091,
+    "reasoning_tokens": 22007,
+    "latency_s": 496.1720000000205,
+    "cost_usd": 0.1708171,
+    "ok": true,
+    "error": null
+   }
+  ],
+  "cost_usd": 0.170817,
+  "wall_s": 498.39,
+  "status": "ok",
+  "error": null
+ }
+}

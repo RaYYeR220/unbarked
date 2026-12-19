@@ -1,0 +1,63 @@
+{
+ "case": {
+  "id": "n8n-ghsa-gq57-v332-7666",
+  "repo": "https://github.com/n8n-io/n8n",
+  "language": "typescript",
+  "framework": "express",
+  "vulnerable_commit": "569e522232b1fc6fcaa7935b4a601b391b96b891",
+  "fixed_commit": "e5edc60e344924230baafb11fa1f0af788e9ca9a",
+  "advisory_url": "https://github.com/n8n-io/n8n/security/advisories/GHSA-gq57-v332-7666",
+  "fix_url": "https://github.com/n8n-io/n8n/pull/16405",
+  "affected_routes": [
+   "POST /rest/executions/{id}/stop"
+  ],
+  "root_files": [
+   "packages/cli/src/executions/executions.controller.ts",
+   "packages/cli/src/executions/execution.service.ts"
+  ],
+  "expected_cwes": [
+   "CWE-862",
+   "CWE-639"
+  ]
+ },
+ "kind": "vuln",
+ "run": {
+  "run_id": "90c093f07b2c",
+  "arm": "full-single",
+  "repo": "https://github.com/n8n-io/n8n",
+  "commit": "569e522232b1fc6fcaa7935b4a601b391b96b891",
+  "pack": {
+   "repo": "https://github.com/n8n-io/n8n",
+   "commit": "569e522232b1fc6fcaa7935b4a601b391b96b891",
+   "tier": 2,
+   "files": 4515,
+   "total_tokens": 5456892,
+   "dropped": {
+    "ext": 3891,
+    "test": 1658,
+    "vendored": 4,
+    "migration": 197,
+    "locale": 10,
+    "docs": 4,
+    "frontend": 602
+   },
+   "over_budget": true
+  },
+  "auth_model": null,
+  "routes": [],
+  "verdicts": [],
+  "findings": [],
+  "ledger": {
+   "total": 0,
+   "cleared": 0,
+   "flagged": 0,
+   "unsure": 0,
+   "missing": 0
+  },
+  "calls": [],
+  "cost_usd": 0.0,
+  "wall_s": 0.0,
+  "status": "error",
+  "error": "out_of_window"
+ }
+}

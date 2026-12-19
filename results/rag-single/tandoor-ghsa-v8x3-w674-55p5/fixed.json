@@ -1,0 +1,224 @@
+{
+ "case": {
+  "id": "tandoor-ghsa-v8x3-w674-55p5",
+  "repo": "https://github.com/TandoorRecipes/recipes",
+  "language": "python",
+  "framework": "django-rest-framework",
+  "vulnerable_commit": "0b363fb6100e0c5d0044f60f64c0c285f86c786b",
+  "fixed_commit": "84fa837c5412d50758ce32965b49a041517ce28d",
+  "advisory_url": "https://github.com/TandoorRecipes/recipes/security/advisories/GHSA-v8x3-w674-55p5",
+  "fix_url": "https://github.com/TandoorRecipes/recipes/commit/84fa837c5412d50758ce32965b49a041517ce28d",
+  "affected_routes": [
+   "PUT /api/recipe/batch_update/"
+  ],
+  "root_files": [
+   "cookbook/views/api.py",
+   "cookbook/helper/permission_helper.py",
+   "cookbook/urls.py"
+  ],
+  "expected_cwes": [
+   "CWE-639",
+   "CWE-862"
+  ]
+ },
+ "kind": "fixed",
+ "run": {
+  "run_id": "tandoor-ghsa-v8x3-w674-55p5-fixed",
+  "arm": "rag-single",
+  "repo": "https://github.com/TandoorRecipes/recipes",
+  "commit": "84fa837c5412d50758ce32965b49a041517ce28d",
+  "pack": {
+   "repo": "https://github.com/TandoorRecipes/recipes",
+   "commit": "84fa837c5412d50758ce32965b49a041517ce28d",
+   "tier": 1,
+   "files": 393,
+   "total_tokens": 624746,
+   "dropped": {
+    "ext": 952,
+    "migration": 244,
+    "vendored": 11,
+    "test": 67,
+    "docs": 1
+   },
+   "over_budget": false,
+   "unmatched_files": [],
+   "unmatched_done": false,
+   "reverified": true
+  },
+  "auth_model": null,
+  "routes": [],
+  "verdicts": [],
+  "findings": [
+   {
+    "id": "F001",
+    "route_ids": [
+     "PUT /api/recipe/{id}/ (also PATCH/DELETE, /image/, /shopping/)"
+    ],
+    "title": "PUT /api/recipe/{id}/ (also PATCH/DELETE, /image/, /shopping/): Share links are intended read-only public access, but CustomRecipePermission returns True\u2026",
+    "cwe": "CWE-863",
+    "claim": "Share links are intended read-only public access, but CustomRecipePermission returns True for a valid share before evaluating obj.private or the request method. RecipeViewSet (PUT/PATCH/DELETE /api/recipe/{id}/, PUT .../image/, PUT .../shopping/) calls get_object(), so a member of the recipe's space who merely holds the share uuid can update or delete another user's private recipe; the owner/private check is skipped.",
+    "request_shape": "PUT /api/recipe/42/?share=<uuid of a share link for recipe 42>  (session or token auth as a 'user' group member of the recipe's space)",
+    "evidence": [
+     {
+      "file": "cookbook/helper/permission_helper.py",
+      "quote": "    def has_object_permission(self, request, view, obj):\n        share = request.query_params.get('share', None)\n        if share:\n            if share_link_valid(obj, share):\n                return True",
+      "line_start": 396,
+      "line_end": 400,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 1
+   },
+   {
+    "id": "F002",
+    "route_ids": [
+     "POST /api/recipe/{id}/aiproperties/"
+    ],
+    "title": "POST /api/recipe/{id}/aiproperties/: AiProviderViewSet's object permission reserves space-less (global) providers for superuse\u2026",
+    "cwe": "CWE-863",
+    "claim": "AiProviderViewSet's object permission reserves space-less (global) providers for superusers, yet the aiproperties action resolves a provider with Q(space=request.space) | Q(space__isnull=True) and uses it (its api_key/model). Any user of a space who knows a global provider id can trigger AI requests billed to the global provider key; can_perform_ai_request only checks the caller's own space credits.",
+    "request_shape": "POST /api/recipe/1/aiproperties/?provider=<id of a global AiProvider> with a recipe JSON body (authenticated 'user')",
+    "evidence": [
+     {
+      "file": "cookbook/views/api.py",
+      "quote": "            ai_provider = AiProvider.objects.filter(pk=request.query_params.get('provider')).filter(Q(space=request.space) | Q(space__isnull=True)).first()",
+      "line_start": 1239,
+      "line_end": 1239,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 2
+   },
+   {
+    "id": "F003",
+    "route_ids": [
+     "POST /api/shopping-list-entry/bulk/"
+    ],
+    "title": "POST /api/shopping-list-entry/bulk/: In the bulk action the through-table relations are written with attacker-supplied Shoppin\u2026",
+    "cwe": "CWE-639",
+    "claim": "In the bulk action the through-table relations are written with attacker-supplied ShoppingList ids that are never intersected with the caller's space (only the entry ids are constrained by safe_entry_ids). A user can therefore attach their shopping-list entries to ShoppingList rows belonging to another space, writing rows into another tenant's list.",
+    "request_shape": "POST /api/shopping-list-entry/bulk/ {\"ids\": [<my entry ids>], \"shopping_lists_set\": [<shopping list id from another space>]}",
+    "evidence": [
+     {
+      "file": "cookbook/views/api.py",
+      "quote": "            if 'shopping_lists_set' in serializer.validated_data and len(serializer.validated_data['shopping_lists_set']) > 0:\n                set_relation(ShoppingListEntry.shopping_lists.through, 'shoppinglistentry_id', safe_entry_ids, 'shoppinglist_id', serializer.validated_data['shopping_lists_set'])",
+      "line_start": 2361,
+      "line_end": 2362,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 3
+   },
+   {
+    "id": "F004",
+    "route_ids": [
+     "PUT /api/recipe/batch_update/"
+    ],
+    "title": "PUT /api/recipe/batch_update/: batch_update restricts the Recipe rows to the caller's space/private rules, but the relat\u2026",
+    "cwe": "CWE-639",
+    "claim": "batch_update restricts the Recipe rows to the caller's space/private rules, but the related ids used in keywords_add/shared_add/shared_set are taken straight from the request body and bulk-created in the through tables. A user can bind Keyword or User rows that belong to another space/tenant to their own recipes (cross-tenant reference, and the foreign keyword name becomes readable on their recipe).",
+    "request_shape": "PUT /api/recipe/batch_update/ {\"recipes\": [<my recipe ids>], \"keywords_add\": [<keyword id from another space>]}",
+    "evidence": [
+     {
+      "file": "cookbook/views/api.py",
+      "quote": "            if 'keywords_add' in serializer.validated_data:\n                keyword_relations = []\n                for r in recipes:\n                    for k in serializer.validated_data['keywords_add']:\n                        keyword_relations.append(Recipe.keywords.through(recipe_id=r.pk, keyword_id=k))",
+      "line_start": 1948,
+      "line_end": 1952,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 4
+   },
+   {
+    "id": "F005",
+    "route_ids": [
+     "GET /api/ai-provider/"
+    ],
+    "title": "GET /api/ai-provider/: get_queryset disables scopes and returns the space's providers plus every global (space I\u2026",
+    "cwe": "CWE-862",
+    "claim": "get_queryset disables scopes and returns the space's providers plus every global (space IS NULL) provider for the list action, but has_object_permission allows a global provider only to superusers. Since list never runs object checks, an ordinary user can enumerate global providers (their detail view is 403); if the serializer exposes the key this leaks the credential and otherwise still exposes provider configuration of the whole deployment.",
+    "request_shape": "GET /api/ai-provider/ as a normal 'user' (no superuser flag)",
+    "evidence": [
+     {
+      "file": "cookbook/views/api.py",
+      "quote": "    def get_queryset(self):\n        # read only access to all space and global AiProviders\n        with scopes_disabled():\n            return self.queryset.filter(Q(space=self.request.space) | Q(space__isnull=True))",
+      "line_start": 828,
+      "line_end": 831,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 5
+   },
+   {
+    "id": "F006",
+    "route_ids": [
+     "DELETE /api/user-space/{id}/"
+    ],
+    "title": "DELETE /api/user-space/{id}/: destroy() looks the UserSpace up with the unscoped manager before DRF's get_object()/perm\u2026",
+    "cwe": "CWE-639",
+    "claim": "destroy() looks the UserSpace up with the unscoped manager before DRF's get_object()/permission check runs, and raises APIException (500) when the row's space owner equals its user while non-existent or foreign rows give 404. A user from any space can probe arbitrary UserSpace primary keys and learn whether a row exists and whether its user owns the space, across tenants.",
+    "request_shape": "DELETE /api/user-space/<id belonging to another space or another user>/",
+    "evidence": [
+     {
+      "file": "cookbook/views/api.py",
+      "quote": "    def destroy(self, request, *args, **kwargs):\n        userspace = UserSpace.objects.get(pk=kwargs['pk'])\n        if userspace.space.created_by == userspace.user:\n            raise APIException('Cannot delete Space owner permission.')\n        return super().destroy(request, *args, **kwargs)",
+      "line_start": 736,
+      "line_end": 740,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 6
+   }
+  ],
+  "ledger": {
+   "total": 0,
+   "cleared": 0,
+   "flagged": 0,
+   "unsure": 0,
+   "missing": 0
+  },
+  "calls": [
+   {
+    "label": "single",
+    "model": "subq-savant-latest",
+    "response_id": "resp_01a286615fce79f389cc613bfb75f2f1",
+    "input_tokens": 126142,
+    "cached_tokens": 0,
+    "output_tokens": 36162,
+    "reasoning_tokens": 34454,
+    "latency_s": 438.98399999993853,
+    "cost_usd": 0.030695200000000002,
+    "ok": true,
+    "error": null
+   }
+  ],
+  "cost_usd": 0.030695,
+  "wall_s": 450.41,
+  "status": "ok",
+  "error": null
+ }
+}

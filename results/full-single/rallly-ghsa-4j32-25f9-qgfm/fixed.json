@@ -1,0 +1,102 @@
+{
+ "case": {
+  "id": "rallly-ghsa-4j32-25f9-qgfm",
+  "repo": "https://github.com/lukevella/rallly",
+  "language": "typescript",
+  "framework": "nextjs-trpc",
+  "vulnerable_commit": "cbe8e5c2bd7f4d7c65596849359c32d42f18450e",
+  "fixed_commit": "99ba6533bca9edae76e595dc1956ab9a53767ffa",
+  "advisory_url": "https://github.com/lukevella/rallly/security/advisories/GHSA-4j32-25f9-qgfm",
+  "fix_url": "https://github.com/lukevella/rallly/commit/99ba6533bca9edae76e595dc1956ab9a53767ffa",
+  "affected_routes": [
+   "polls.comments.delete",
+   "POST /api/trpc/polls.comments.delete"
+  ],
+  "root_files": [
+   "apps/web/src/trpc/routers/polls/comments.ts"
+  ],
+  "expected_cwes": [
+   "CWE-285",
+   "CWE-639"
+  ]
+ },
+ "kind": "fixed",
+ "run": {
+  "run_id": "rallly-ghsa-4j32-25f9-qgfm-fixed",
+  "arm": "full-single",
+  "repo": "https://github.com/lukevella/rallly",
+  "commit": "99ba6533bca9edae76e595dc1956ab9a53767ffa",
+  "pack": {
+   "repo": "https://github.com/lukevella/rallly",
+   "commit": "99ba6533bca9edae76e595dc1956ab9a53767ffa",
+   "tier": 1,
+   "files": 673,
+   "total_tokens": 358093,
+   "dropped": {
+    "ext": 557,
+    "locale": 17,
+    "test": 29,
+    "vendored": 1
+   },
+   "over_budget": false,
+   "unmatched_files": [],
+   "unmatched_done": false,
+   "reverified": true
+  },
+  "auth_model": null,
+  "routes": [],
+  "verdicts": [],
+  "findings": [
+   {
+    "id": "F001",
+    "route_ids": [
+     "POST /api/trpc/polls.participants.rename"
+    ],
+    "title": "POST /api/trpc/polls.participants.rename: Any anonymous caller can rename any participant by ID.",
+    "cwe": "CWE-862",
+    "claim": "Any anonymous caller can rename any participant by ID. The procedure is public and updates the participant by primary key without checking poll ownership, participant ownership, or admin rights.",
+    "request_shape": "POST /api/trpc/polls.participants.rename with {\"participantId\":\"<participant id>\",\"newName\":\"<new name>\"}",
+    "evidence": [
+     {
+      "file": "apps/web/src/trpc/routers/polls/participants.ts",
+      "quote": "",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 1
+   }
+  ],
+  "ledger": {
+   "total": 0,
+   "cleared": 0,
+   "flagged": 0,
+   "unsure": 0,
+   "missing": 0
+  },
+  "calls": [
+   {
+    "label": "single",
+    "model": "subq-savant-latest",
+    "response_id": "resp_01a28652d1967d188d9d8b06adb8568c",
+    "input_tokens": 363775,
+    "cached_tokens": 0,
+    "output_tokens": 30005,
+    "reasoning_tokens": 29841,
+    "latency_s": 348.454000000027,
+    "cost_usd": 0.05138,
+    "ok": true,
+    "error": null
+   }
+  ],
+  "cost_usd": 0.05138,
+  "wall_s": 348.45,
+  "status": "ok",
+  "error": null
+ }
+}

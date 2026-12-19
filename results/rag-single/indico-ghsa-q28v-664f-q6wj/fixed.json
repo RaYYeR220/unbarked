@@ -1,0 +1,321 @@
+{
+ "case": {
+  "id": "indico-ghsa-q28v-664f-q6wj",
+  "repo": "https://github.com/indico/indico",
+  "language": "python",
+  "framework": "flask",
+  "vulnerable_commit": "17ba9730a713b0be704a0670f7016b8bcb59a390",
+  "fixed_commit": "189b0c403610951eba75b6ed9393e650ee0871bb",
+  "advisory_url": "https://github.com/indico/indico/security/advisories/GHSA-q28v-664f-q6wj",
+  "fix_url": "https://github.com/indico/indico/commit/189b0c403610951eba75b6ed9393e650ee0871bb",
+  "affected_routes": [
+   "/user/search/"
+  ],
+  "root_files": [
+   "indico/modules/users/controllers.py",
+   "indico/modules/users/util.py"
+  ],
+  "expected_cwes": [
+   "CWE-639",
+   "CWE-862",
+   "CWE-200"
+  ]
+ },
+ "kind": "fixed",
+ "run": {
+  "run_id": "indico-ghsa-q28v-664f-q6wj-fixed",
+  "arm": "rag-single",
+  "repo": "https://github.com/indico/indico",
+  "commit": "189b0c403610951eba75b6ed9393e650ee0871bb",
+  "pack": {
+   "repo": "https://github.com/indico/indico",
+   "commit": "189b0c403610951eba75b6ed9393e650ee0871bb",
+   "tier": 1,
+   "files": 1664,
+   "total_tokens": 1939010,
+   "dropped": {
+    "ext": 1541,
+    "test": 138,
+    "docs": 3,
+    "migration": 163,
+    "vendored": 21,
+    "fixture": 22
+   },
+   "over_budget": false,
+   "unmatched_files": [],
+   "unmatched_done": false,
+   "reverified": true
+  },
+  "auth_model": null,
+  "routes": [],
+  "verdicts": [],
+  "findings": [
+   {
+    "id": "F001",
+    "route_ids": [
+     "DELETE /files/<uuid> (RHDeleteFile)"
+    ],
+    "title": "DELETE /files/<uuid> (RHDeleteFile): RHDeleteFile overrides _check_access without calling RHFileBase._check_access, so whateve\u2026",
+    "cwe": "CWE-862",
+    "claim": "RHDeleteFile overrides _check_access without calling RHFileBase._check_access, so whatever the base enforced (login, file ownership) is dropped. The only remaining condition is that the file is not claimed; the file itself is selected purely by the UUID in the URL. Any caller who can reach the endpoint with a stored-file UUID can delete another user's unclaimed file, since the UUID is the only capability needed.",
+    "request_shape": "An unauthenticated or low-privileged client sends DELETE /files/<uuid> using a stored-file UUID whose file has not been claimed.",
+    "evidence": [
+     {
+      "file": "indico/modules/files/controllers.py",
+      "quote": "class RHDeleteFile(RHFileBase):\n    def _check_access(self):\n        if self.file.claimed:\n            raise Forbidden('Cannot delete claimed file')",
+      "line_start": 82,
+      "line_end": 85,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 1
+   },
+   {
+    "id": "F002",
+    "route_ids": [
+     "Receipt-template management RHs under /event/<int:event_id>/ (EventReceiptTemplateMixin)"
+    ],
+    "title": "Receipt-template management RHs under /event/<int:event_id>/ (EventReceiptTemplateMixin): Despite the docstring ('Mixin to require event management permissions'), _check_access ne\u2026",
+    "cwe": "CWE-862",
+    "claim": "Despite the docstring ('Mixin to require event management permissions'), _check_access never calls super() or RHManageEventBase._check_access and returns immediately when the template belongs to the event. When the RH class places this mixin before RHManageEventBase in the MRO, the mixin's _check_access wins and an ordinary authenticated user with no rights on the event passes, making the RH's actions on that event's receipt templates reachable.",
+    "request_shape": "A logged-in user with no role on the event opens the receipt-template URL with a template_id owned by that event.",
+    "evidence": [
+     {
+      "file": "indico/modules/receipts/controllers/event.py",
+      "quote": "class EventReceiptTemplateMixin:\n    \"\"\"Mixin to require event management permissions for a receipt template.\"\"\"\n\n    def _process_args(self):\n        self.template = ReceiptTemplate.get_or_404(request.view_args['template_id'], is_deleted=False)\n\n    def _check_access(self):\n        # Check that template belongs to this event or a category that is a parent\n        if self.template.owner == self.event:\n            return\n        valid_category_ids = self.event.category_chain or [Category.get_root().id]\n        if self.template.owner.id not in valid_category_ids:\n            raise Forbidden",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 2
+   },
+   {
+    "id": "F003",
+    "route_ids": [
+     "GET /event/<int:event_id>/contributions/<int:contrib_id>/check-person-email (Contribution.can_edit -> Contribution.can_manage)"
+    ],
+    "title": "GET /event/<int:event_id>/contributions/<int:contrib_id>/check-person-email (Contribution.can_edit -> Contribution.can_manage): The parent-management branch ignores the user being checked and asks whether session.user\u2026",
+    "cwe": "CWE-863",
+    "claim": "The parent-management branch ignores the user being checked and asks whether session.user can manage 'contributions' in the event. Every caller that performs the check on behalf of another principal therefore receives the session user's event-management privileges, and a legitimate principal is denied when the session user lacks them. Contribution.can_edit(user) forwards its argument here with check_parent left at its default True, so the branch is reachable from user-facing permission checks such as RHEventCheckEmail's obj.can_edit(session.user).",
+    "request_shape": "Any request that evaluates contribution permissions for another user while a more privileged user's session is active.",
+    "evidence": [
+     {
+      "file": "indico/modules/events/contributions/models/contributions.py",
+      "quote": "    def can_manage(self, user, permission=None, allow_admin=True, check_parent=True, explicit_permission=False):\n        if super().can_manage(user, permission, allow_admin=allow_admin, check_parent=check_parent,\n                              explicit_permission=explicit_permission):\n            return True\n        if check_parent and self.event.can_manage(session.user, permission='contributions'):\n            return True",
+      "line_start": 548,
+      "line_end": 553,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 3
+   },
+   {
+    "id": "F004",
+    "route_ids": [
+     "POST /admin/impersonate"
+    ],
+    "title": "POST /admin/impersonate: The admin check is conditional on self.user; with undo=true, _process_args sets self.user\u2026",
+    "cwe": "CWE-862",
+    "claim": "The admin check is conditional on self.user; with undo=true, _process_args sets self.user to None, so RHAdminBase._check_access (the is_admin enforcement) is never called and any authenticated user can invoke undo_impersonate_user(). The privileged action is reachable without the admin role.",
+    "request_shape": "A non-admin authenticated user POSTs /admin/impersonate with undo=true and no user_id.",
+    "evidence": [
+     {
+      "file": "indico/modules/auth/controllers.py",
+      "quote": "class RHAdminImpersonate(RHAdminBase):\n    @use_kwargs({\n        'undo': fields.Bool(load_default=False),\n        'user_id': fields.Int(load_default=None)\n    })\n    def _process_args(self, undo, user_id):\n        RHAdminBase._process_args(self)\n        self.user = None if undo else User.get_or_404(user_id, is_deleted=False)\n\n    def _check_access(self):\n        if self.user:\n            RHAdminBase._check_access(self)",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 4
+   },
+   {
+    "id": "F005",
+    "route_ids": [
+     "Designer-template RHs using BacksideTemplateProtectionMixin (indico/modules/designer/controllers.py)"
+    ],
+    "title": "Designer-template RHs using BacksideTemplateProtectionMixin (indico/modules/designer/controllers.py): For a category-owned template the only gate is _require_user(): SpecificTemplateMixin._ch\u2026",
+    "cwe": "CWE-862",
+    "claim": "For a category-owned template the only gate is _require_user(): SpecificTemplateMixin._check_access (which verifies target.can_manage) is invoked only when the target is an Event. The template is loaded from the URL's template_id and its owner is the category, so any logged-in user can drive this RH against any category's template. The comment justifies relaxing read access for using a template as a backside, but the same _check_access is the sole authorization for the RH's operations.",
+    "request_shape": "Any authenticated user requests a designer template belonging to a category they cannot access, by template_id.",
+    "evidence": [
+     {
+      "file": "indico/modules/designer/controllers.py",
+      "quote": "class BacksideTemplateProtectionMixin:\n    def _check_access(self):\n        self._require_user()\n        # Category templates can be used as backsides - we can't require management\n        # or even read access to the category for this as someone may be managing an\n        # event inside a category they can't access/manage.\n        if isinstance(self.target, Event):\n            SpecificTemplateMixin._check_access(self)",
+      "line_start": 155,
+      "line_end": 162,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 5
+   },
+   {
+    "id": "F006",
+    "route_ids": [
+     "POST /oauth/revoke"
+    ],
+    "title": "POST /oauth/revoke: query_token returns whatever token matches the supplied string and revoke_token deletes i\u2026",
+    "cwe": "CWE-863",
+    "claim": "query_token returns whatever token matches the supplied string and revoke_token deletes it. Unlike IndicoIntrospectionEndpoint, which implements check_permission with token.check_client(client), the revocation endpoint has no ownership check, so an authenticated OAuth client that learns another client's access-token string can revoke it.",
+    "request_shape": "An OAuth client authenticates with its client credentials and submits token=<another client's access token> to /oauth/revoke.",
+    "evidence": [
+     {
+      "file": "indico/core/oauth/endpoints.py",
+      "quote": "class IndicoRevocationEndpoint(RevocationEndpoint):\n    SUPPORTED_TOKEN_TYPES = ('access_token',)\n    CLIENT_AUTH_METHODS = ('client_secret_basic', 'client_secret_post')\n\n    def query_token(self, token, token_type_hint):\n        return query_token(token)\n\n    def revoke_token(self, token, request):\n        db.session.delete(token)\n        logger.info('Token %s was revoked', token)",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 6
+   },
+   {
+    "id": "F007",
+    "route_ids": [
+     "Book-of-abstracts export (RHExportBOA) under /event/<int:event_id>/abstracts/"
+    ],
+    "title": "Book-of-abstracts export (RHExportBOA) under /event/<int:event_id>/abstracts/: The handler requires event read access (RHAbstractsBase -> RHDisplayEventBase) and only c\u2026",
+    "cwe": "CWE-284",
+    "claim": "The handler requires event read access (RHAbstractsBase -> RHDisplayEventBase) and only checks that contributions are published. It never applies Abstract.can_access, although abstracts carry their own protection and other abstract endpoints filter on it (RHListOtherAbstracts does `if abstract.can_access(session.user)`). The export therefore builds/serves the BOA for every abstract (and the custom BOA file) to anyone who can read the event, including abstracts restricted to specific principals.",
+    "request_shape": "A user with ordinary read access to the event (or anyone, for a public event) requests the BOA export URL.",
+    "evidence": [
+     {
+      "file": "indico/modules/events/abstracts/controllers/boa.py",
+      "quote": "class RHExportBOA(RHAbstractsBase):\n    \"\"\"Export the book of abstracts.\"\"\"\n\n    def _check_access(self):\n        RHAbstractsBase._check_access(self)\n        published = contribution_settings.get(self.event, 'published')\n        if not published:\n            raise NotFound(_('The contributions of this event have not been published yet'))",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 7
+   },
+   {
+    "id": "F008",
+    "route_ids": [
+     "Editing editor-assignment endpoint (RHEditorAssignmentBase) under /event/<int:event_id>/editing/"
+    ],
+    "title": "Editing editor-assignment endpoint (RHEditorAssignmentBase) under /event/<int:event_id>/editing/: The shown check only verifies that the target editor (self.editor) holds the editable typ\u2026",
+    "cwe": "CWE-863",
+    "claim": "The shown check only verifies that the target editor (self.editor) holds the editable type's editor permission or editing_manager. It never checks that session.user may assign editors, so any user who passes RHEditablesBase for the type can reassign editables to another user; self-assignment is separately guarded by Editable.can_assign_self, which this endpoint does not use.",
+    "request_shape": "An editor of a type POSTs editor_assignments={editable_id: other_user_id} to the assignment endpoint.",
+    "evidence": [
+     {
+      "file": "indico/modules/events/editing/controllers/backend/editable_list.py",
+      "quote": "class RHEditorAssignmentBase(RHEditablesBase):\n    editor = None\n\n    def _check_access(self):\n        RHEditablesBase._check_access(self)\n        if (self.editor and not self.event.can_manage(self.editor, self.editable_type.editor_permission)\n                and not self.event.can_manage(self.editor, 'editing_manager')):\n            if self.editor == session.user:\n                raise Forbidden(_('You are not an editor of the {} type').format(self.editable_type.name))\n            raise Forbidden(_('This user is not an editor of the {} type').format(self.editable_type.name))",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 8
+   },
+   {
+    "id": "F009",
+    "route_ids": [
+     "Event poster printing (RHPrintEventPoster) under /event/<int:event_id>/manage/posters/"
+    ],
+    "title": "Event poster printing (RHPrintEventPoster) under /event/<int:event_id>/manage/posters/: DesignerTemplate.owner is either an Event or a Category, but the code compares self.templ\u2026",
+    "cwe": "CWE-639",
+    "claim": "DesignerTemplate.owner is either an Event or a Category, but the code compares self.template.owner.id against valid_category_ids without checking the owner type. A manager of another event whose id collides with a category id in this event's chain passes the check and can print a template that does not belong to this event or its category tree. RHRegistrationsPrintBadges uses the same pattern.",
+    "request_shape": "A manager of event X (id equal to a category id in event Y's chain) requests poster printing for event Y with a template_id owned by event X.",
+    "evidence": [
+     {
+      "file": "indico/modules/events/management/controllers/posters.py",
+      "quote": "class RHPrintEventPoster(RHManageEventBase):\n    def _process_args(self):\n        RHManageEventBase._process_args(self)\n        self.template = DesignerTemplate.get_or_404(request.view_args['template_id'])\n\n    def _check_access(self):\n        RHManageEventBase._check_access(self)\n\n        # Check that template belongs to this event or a category that is a parent\n        if self.template.owner == self.event:\n            return\n        valid_category_ids = self.event.category_chain or [Category.get_root().id]\n        if self.template.owner.id not in valid_category_ids:\n            raise Forbidden",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 9
+   },
+   {
+    "id": "F010",
+    "route_ids": [
+     "Paper review update (RHUpdateReview) under /event/<int:event_id>/papers/<int:contrib_id>/"
+    ],
+    "title": "Paper review update (RHUpdateReview) under /event/<int:event_id>/papers/<int:contrib_id>/: The review is fetched by review_id alone; the query is not constrained with_parent(self.p\u2026",
+    "cwe": "CWE-639",
+    "claim": "The review is fetched by review_id alone; the query is not constrained with_parent(self.paper) or to the contribution in the URL. RHPaperBase checks the event, but the object that is then checked and mutated (self.review.can_edit) is selected solely by review_id, so the authorization context and the acted-on object can belong to different papers.",
+    "request_shape": "A reviewer who can access paper B sends a review update to paper B's URL with a review_id belonging to paper A.",
+    "evidence": [
+     {
+      "file": "indico/modules/events/papers/controllers/api.py",
+      "quote": "    def _process_args(self):\n        RHPaperBase._process_args(self)\n        self.review = (PaperReview.query\n                       .filter(PaperReview.id == request.view_args['review_id'])\n                       .first_or_404())",
+      "line_start": 203,
+      "line_end": 207,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 10
+   }
+  ],
+  "ledger": {
+   "total": 0,
+   "cleared": 0,
+   "flagged": 0,
+   "unsure": 0,
+   "missing": 0
+  },
+  "calls": [
+   {
+    "label": "single",
+    "model": "subq-savant-latest",
+    "response_id": "resp_01a2860f0c8d7154a14c04099f642f66",
+    "input_tokens": 126672,
+    "cached_tokens": 0,
+    "output_tokens": 47171,
+    "reasoning_tokens": 43854,
+    "latency_s": 473.780999999959,
+    "cost_usd": 0.0362527,
+    "ok": true,
+    "error": null
+   }
+  ],
+  "cost_usd": 0.036253,
+  "wall_s": 490.64,
+  "status": "ok",
+  "error": null
+ }
+}

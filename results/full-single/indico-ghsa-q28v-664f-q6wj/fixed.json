@@ -1,0 +1,327 @@
+{
+ "case": {
+  "id": "indico-ghsa-q28v-664f-q6wj",
+  "repo": "https://github.com/indico/indico",
+  "language": "python",
+  "framework": "flask",
+  "vulnerable_commit": "17ba9730a713b0be704a0670f7016b8bcb59a390",
+  "fixed_commit": "189b0c403610951eba75b6ed9393e650ee0871bb",
+  "advisory_url": "https://github.com/indico/indico/security/advisories/GHSA-q28v-664f-q6wj",
+  "fix_url": "https://github.com/indico/indico/commit/189b0c403610951eba75b6ed9393e650ee0871bb",
+  "affected_routes": [
+   "/user/search/"
+  ],
+  "root_files": [
+   "indico/modules/users/controllers.py",
+   "indico/modules/users/util.py"
+  ],
+  "expected_cwes": [
+   "CWE-639",
+   "CWE-862",
+   "CWE-200"
+  ]
+ },
+ "kind": "fixed",
+ "run": {
+  "run_id": "indico-ghsa-q28v-664f-q6wj-fixed",
+  "arm": "full-single",
+  "repo": "https://github.com/indico/indico",
+  "commit": "189b0c403610951eba75b6ed9393e650ee0871bb",
+  "pack": {
+   "repo": "https://github.com/indico/indico",
+   "commit": "189b0c403610951eba75b6ed9393e650ee0871bb",
+   "tier": 1,
+   "files": 1664,
+   "total_tokens": 1939010,
+   "dropped": {
+    "ext": 1541,
+    "test": 138,
+    "docs": 3,
+    "migration": 163,
+    "vendored": 21,
+    "fixture": 22
+   },
+   "over_budget": false,
+   "unmatched_files": [],
+   "unmatched_done": false
+  },
+  "auth_model": null,
+  "routes": [],
+  "verdicts": [],
+  "findings": [
+   {
+    "id": "F001",
+    "route_ids": [
+     "GET, PATCH, DELETE /event-series/<int:series_id>"
+    ],
+    "title": "GET, PATCH, DELETE /event-series/<int:series_id>: Any visitor, including an anonymous one, can read, update or delete an arbitrary event se\u2026",
+    "cwe": "CWE-862",
+    "claim": "Any visitor, including an anonymous one, can read, update or delete an arbitrary event series by ID: RHEventSeries only looks the series up and never checks can_manage/can_access on the series or on its events. The only event-permission validation is inside EventSeriesUpdateSchema._check_event_ids, which runs only when the events field is submitted - and PATCH parses the schema with partial=True, so show_links, show_sequence_in_title or event_title_pattern can be changed without it, while DELETE never touches the schema at all. GET also dumps every event of the series (title, category chain, dates), including protected events.",
+    "request_shape": "GET, PATCH ({\"show_links\": false}) or DELETE /event-series/<series_id> without authentication",
+    "evidence": [
+     {
+      "file": "indico/modules/events/series/controllers.py",
+      "quote": "class RHEventSeries(RH):\n    def _process_args(self):\n        self.series = None\n        if 'series_id' in request.view_args:\n            self.series = EventSeries.get(request.view_args['series_id'])\n            if self.series is None:\n                raise NotFound(_('A series with this ID does not exist.'))\n\n    def _process_GET(self):\n        return EventSeriesSchema().dump(self.series)\n\n    @use_rh_args(EventSeriesUpdateSchema, partial=True)\n    def _process_PATCH(self, changes):\n        self.series.populate_from_dict(changes)\n        return '', 204\n\n    @use_rh_args(EventSeriesUpdateSchema)\n    def _process_POST(self, data):\n        series = EventSeries()\n        series.populate_from_dict(data)\n        return '', 204\n\n    def _process_DELETE(self):\n        db.session.delete(self.series)\n        return '', 204",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 1
+   },
+   {
+    "id": "F002",
+    "route_ids": [
+     "GET /export/user/<user_id>.json"
+    ],
+    "title": "GET /export/user/<user_id>.json: export_user rebinds user to the account requested in the URL and then calls user.can_be_m\u2026",
+    "cwe": "CWE-639",
+    "claim": "export_user rebinds user to the account requested in the URL and then calls user.can_be_modified(user); User.can_be_modified returns self == user or user.is_admin, so the check is always true and the authenticated principal is never compared. Any logged-in user (session + CSRF token with ?ca=yes, or their own API key) can enumerate /export/user/<id>.json and read other users' email, phone, address, title and affiliation.",
+    "request_shape": "GET /export/user/<user_id>.json?ca=yes with session cookie and X-CSRF-Token, or with one's own API key",
+    "evidence": [
+     {
+      "file": "indico/modules/users/api.py",
+      "quote": "class UserInfoHook(HTTPAPIHook):\n    TYPES = ('user',)\n    RE = r'(?P<user_id>[\\d]+)'\n    VALID_FORMATS = ('json', 'jsonp', 'xml')\n\n    def _getParams(self):\n        super()._getParams()\n        self._user_id = self._pathParams['user_id']\n\n    def export_user(self, user):\n        from indico.modules.users.schemas import UserSchema\n\n        if not user:\n            raise HTTPAPIError('You need to be logged in', 403)\n        user = User.get(self._user_id, is_deleted=False)\n        if not user:\n            raise HTTPAPIError('Requested user not found', 404)\n        if not user.can_be_modified(user):\n            raise HTTPAPIError('You do not have access to that info', 403)\n        return [UserSchema().dump(user)]",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 2
+   },
+   {
+    "id": "F003",
+    "route_ids": [
+     "GET /category/<int:category_id>/manage/designer/<int:template_id>/data"
+    ],
+    "title": "GET /category/<int:category_id>/manage/designer/<int:template_id>/data: BacksideTemplateProtectionMixin._check_access only requires a login and only runs Specifi\u2026",
+    "cwe": "CWE-862",
+    "claim": "BacksideTemplateProtectionMixin._check_access only requires a login and only runs SpecificTemplateMixin's can_manage check when the template owner is an Event. For category-owned templates (target = template.owner = Category) no access check is performed at all - not even read access on the category - and the template is loaded by its ID alone. Any authenticated user can fetch the title/data/image references of any category template via RHGetTemplateData and the image binaries via RHDownloadTemplateImage.",
+    "request_shape": "GET /category/<category_id>/manage/designer/<template_id>/data and GET /category/<category_id>/manage/designer/<template_id>/images/<image_id>/<filename> as any logged-in user",
+    "evidence": [
+     {
+      "file": "indico/modules/designer/controllers.py",
+      "quote": "class BacksideTemplateProtectionMixin:\n    def _check_access(self):\n        self._require_user()\n        # Category templates can be used as backsides - we can't require management\n        # or even read access to the category for this as someone may be managing an\n        # event inside a category they can't access/manage.\n        if isinstance(self.target, Event):\n            SpecificTemplateMixin._check_access(self)",
+      "line_start": 155,
+      "line_end": 162,
+      "verified": true
+     },
+     {
+      "file": "indico/modules/designer/controllers.py",
+      "quote": "class RHGetTemplateData(BacksideTemplateProtectionMixin, RHModifyDesignerTemplateBase):\n    def _process(self):\n        template_data = {\n            'title': self.template.title,\n            'data': self.template.data,\n            'background_url': self.template.background_image.download_url if self.template.background_image else None,\n            'images': {img.id: img.download_url for img in self.template.images} if self.template.images else None\n        }\n        return jsonify(template=template_data, backside_template_id=self.template.id)",
+      "line_start": 529,
+      "line_end": 537,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 3
+   },
+   {
+    "id": "F004",
+    "route_ids": [
+     "DELETE /event/<int:event_id>/manage/abstracts/questions/<int:question_id>"
+    ],
+    "title": "DELETE /event/<int:event_id>/manage/abstracts/questions/<int:question_id>: RHReviewingQuestionBase fetches the question by primary key without restricting it to the\u2026",
+    "cwe": "CWE-639",
+    "claim": "RHReviewingQuestionBase fetches the question by primary key without restricting it to the event in the URL, and there is no normalize_url_spec in this RH chain to rebind the object to its event. A user who can manage abstracts in event A can edit (GET/POST on .../edit) or delete (DELETE) review questions belonging to event B by changing question_id, altering B's reviewing configuration.",
+    "request_shape": "DELETE /event/<event_id>/manage/abstracts/questions/<question_id> (or GET/POST .../questions/<question_id>/edit) as an abstracts manager of another event",
+    "evidence": [
+     {
+      "file": "indico/modules/events/abstracts/controllers/management.py",
+      "quote": "class RHReviewingQuestionBase(RHManageAbstractsBase):\n    locator_args = {\n        lambda self: self.question\n    }\n\n    def _process_args(self):\n        RHManageAbstractsBase._process_args(self)\n        self.question = AbstractReviewQuestion.get_or_404(request.view_args['question_id'])",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 4
+   },
+   {
+    "id": "F005",
+    "route_ids": [
+     "POST /event/<int:event_id>/manage/designer/<int:template_id>/clone"
+    ],
+    "title": "POST /event/<int:event_id>/manage/designer/<int:template_id>/clone: CloneTemplateMixin._check_access only verifies management rights on the target event/cate\u2026",
+    "cwe": "CWE-639",
+    "claim": "CloneTemplateMixin._check_access only verifies management rights on the target event/category taken from the URL, while _process_args loads the source template by ID from anywhere. clone_template copies the source template's data and image files into a template owned by the target, so a manager of event A can exfiltrate the design of a template belonging to event B by cloning it into their own event and then opening it.",
+    "request_shape": "POST /event/<event_id>/manage/designer/<template_id>/clone (also /category/<category_id>/manage/designer/<template_id>/clone) with a template_id from another event",
+    "evidence": [
+     {
+      "file": "indico/modules/designer/controllers.py",
+      "quote": "class CloneTemplateMixin(TargetFromURLMixin):\n    clonable_elsewhere = False\n\n    def _check_access(self):\n        if not self.target.can_manage(session.user):\n            raise Forbidden\n\n    def _process_args(self):\n        self.template = DesignerTemplate.get_or_404(request.view_args['template_id'])",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 5
+   },
+   {
+    "id": "F006",
+    "route_ids": [
+     "POST /event/<int:event_id>/abstracts/<int:abstract_id>/review/track/<int:track_id>"
+    ],
+    "title": "POST /event/<int:event_id>/abstracts/<int:abstract_id>/review/track/<int:track_id>: RHSubmitAbstractReview only calls Abstract.can_review(user), which succeeds when the user\u2026",
+    "cwe": "CWE-863",
+    "claim": "RHSubmitAbstractReview only calls Abstract.can_review(user), which succeeds when the user has the review permission in any of the abstract's reviewed_for_tracks; the track taken from the URL is never checked against the user's reviewer role for that track. A reviewer of track X can therefore submit a review attributed to track Y (even a track the abstract was not reviewed for) via create_abstract_review(..., self.track, ...), altering Y's reviewing state, candidate tracks and score.",
+    "request_shape": "POST /event/<event_id>/abstracts/<abstract_id>/review/track/<track_id> as a reviewer of a different track of the same abstract",
+    "evidence": [
+     {
+      "file": "indico/modules/events/abstracts/controllers/reviewing.py",
+      "quote": "class RHSubmitAbstractReview(RHAbstractBase):\n    \"\"\"Review an abstract in a specific track.\"\"\"\n\n    normalize_url_spec = {\n        'locators': {\n            lambda self: self.abstract,\n            lambda self: self.track\n        }\n    }\n\n    def _check_abstract_protection(self):\n        if self.abstract.get_reviews(user=session.user, group=self.track):\n            return False\n        return self.abstract.can_review(session.user, check_state=True)\n\n    def _process_args(self):\n        RHAbstractBase._process_args(self)\n        self.track = Track.get_or_404(request.view_args['track_id'])\n\n    def _process(self):\n        form = build_review_form(self.abstract, self.track)\n        if form.validate_on_submit():\n            create_abstract_review(self.abstract, self.track, session.user, **form.split_data)",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 6
+   },
+   {
+    "id": "F007",
+    "route_ids": [
+     "POST /rooms/api/bookings/export"
+    ],
+    "title": "POST /rooms/api/bookings/export: RHBookingExport only inherits the generic room-booking access check, then accepts arbitra\u2026",
+    "cwe": "CWE-862",
+    "claim": "RHBookingExport only inherits the generic room-booking access check, then accepts arbitrary room_ids and a date range and serializes the matching occurrences. It never calls can_see_details and generate_spreadsheet_from_occurrences writes 'Booked for' (reservation.booked_for_name) and 'Reason' (reservation.booking_reason) for every occurrence, so any logged-in room-booking user can export the personal data that hide_booking_details and the per-object schemas hide elsewhere.",
+    "request_shape": "POST /rooms/api/bookings/export with {room_ids: [...], start_date, end_date, format: 'csv'} as any room-booking user, then GET the returned /rooms/bookings/export/bookings.csv?token=...",
+    "evidence": [
+     {
+      "file": "indico/modules/rb/controllers/backend/bookings.py",
+      "quote": "class RHBookingExport(RHRoomBookingBase):\n    @use_kwargs({\n        'room_ids': fields.List(fields.Int(), required=True),\n        'start_date': fields.Date(required=True),\n        'end_date': fields.Date(required=True),\n        'format': fields.Str(validate=validate.OneOf({'csv', 'xlsx'}), required=True),\n    })\n    def _process(self, room_ids, start_date, end_date, format):\n        occurrences = (ReservationOccurrence.query\n                       .join(ReservationOccurrence.reservation)\n                       .filter(Reservation.room_id.in_(room_ids),\n                               ReservationOccurrence.is_valid,\n                               db_dates_overlap(ReservationOccurrence,\n                                                'start_dt', datetime.combine(start_date, time()),\n                                                'end_dt', datetime.combine(end_date, time.max)))).all()\n\n        token = str(uuid.uuid4())\n        headers, rows = generate_spreadsheet_from_occurrences(occurrences)\n        _export_cache.set(token, {'headers': headers, 'rows': rows}, timeout=1800)\n        download_url = url_for('rb.export_bookings_file', format=format, token=token)\n        return jsonify(url=download_url)",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 7
+   },
+   {
+    "id": "F008",
+    "route_ids": [
+     "GET /event/<int:event_id>/attachments/package/status/<task_id>"
+    ],
+    "title": "GET /event/<int:event_id>/attachments/package/status/<task_id>: RHPackageEventAttachmentsStatus resolves the Celery task from the URL and returns its res\u2026",
+    "cwe": "CWE-639",
+    "claim": "RHPackageEventAttachmentsStatus resolves the Celery task from the URL and returns its result (a signed download URL) without checking that the task was created by the current user; only the generic event display access check applies. A user who learns a task id gets the download URL of an archive that was built with the requesting manager's attachment access, and res.forget() lets them destroy the legitimate requester's result too.",
+    "request_shape": "GET /event/<event_id>/attachments/package/status/<task_id> as any user with access to the event",
+    "evidence": [
+     {
+      "file": "indico/modules/attachments/controllers/event_package.py",
+      "quote": "class RHPackageEventAttachmentsStatus(RHDisplayEventBase):\n    def _process(self):\n        res = AsyncResult(request.view_args['task_id'])\n        try:\n            download_url = res.get(5, propagate=False)\n        except TimeoutError:\n            return jsonify(download_url=None)\n        try:\n            if res.successful():\n                return jsonify(download_url=download_url)\n            else:\n                raise IndicoError(_('Material package generation failed'))\n        finally:\n            res.forget()",
+      "line_start": 242,
+      "line_end": 255,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 8
+   },
+   {
+    "id": "F009",
+    "route_ids": [
+     "GET /system-info"
+    ],
+    "title": "GET /system-info: RHSystemInfo extends the plain RH without any _check_access, so anyone can GET /system-in\u2026",
+    "cwe": "CWE-862",
+    "claim": "RHSystemInfo extends the plain RH without any _check_access, so anyone can GET /system-info and learn the exact Indico and Python versions, the operating system, the PostgreSQL version, the default locale and whether debug mode is enabled - useful fingerprinting for targeting known vulnerabilities.",
+    "request_shape": "GET /system-info (anonymous)",
+    "evidence": [
+     {
+      "file": "indico/modules/cephalopod/controllers.py",
+      "quote": "class RHSystemInfo(RH):\n    def _process(self):\n        stats = {'python_version': platform.python_version(),\n                 'indico_version': indico.__version__,\n                 'operating_system': get_os(),\n                 'postgres_version': get_postgres_version(),\n                 'language': config.DEFAULT_LOCALE,\n                 'debug': config.DEBUG}\n        return jsonify(stats)",
+      "line_start": 98,
+      "line_end": 106,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 9
+   },
+   {
+    "id": "F010",
+    "route_ids": [
+     "DELETE /files/<uuid:uuid>"
+    ],
+    "title": "DELETE /files/<uuid:uuid>: RHDeleteFile only verifies that the file is not claimed; it never checks that the file wa\u2026",
+    "cwe": "CWE-862",
+    "claim": "RHDeleteFile only verifies that the file is not claimed; it never checks that the file was uploaded by (or is otherwise associated with) the current user, and RHFileBase resolves the file from the URL UUID alone. Any logged-in user who knows a file UUID can permanently delete another user's unclaimed upload (RHFileInfo likewise discloses its metadata to any logged-in user).",
+    "request_shape": "DELETE /files/<uuid> as any logged-in user",
+    "evidence": [
+     {
+      "file": "indico/modules/files/controllers.py",
+      "quote": "class RHDeleteFile(RHFileBase):\n    def _check_access(self):\n        if self.file.claimed:\n            raise Forbidden('Cannot delete claimed file')\n\n    def _process(self):\n        file_repr = repr(self.file)\n        self.file.delete(delete_from_db=True)\n        logger.info('File %s deleted', file_repr)\n        return '', 204",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 10
+   }
+  ],
+  "ledger": {
+   "total": 0,
+   "cleared": 0,
+   "flagged": 0,
+   "unsure": 0,
+   "missing": 0
+  },
+  "calls": [
+   {
+    "label": "single",
+    "model": "subq-savant-latest",
+    "response_id": "resp_01a28ad3a24c7e5e9232a19b8dea85d9",
+    "input_tokens": 2066962,
+    "cached_tokens": 0,
+    "output_tokens": 76986,
+    "reasoning_tokens": 73049,
+    "latency_s": 900.219000000041,
+    "cost_usd": 0.24518920000000002,
+    "ok": true,
+    "error": null
+   }
+  ],
+  "cost_usd": 0.245189,
+  "wall_s": 902.92,
+  "status": "ok",
+  "error": null
+ }
+}

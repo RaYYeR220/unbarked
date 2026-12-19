@@ -1,0 +1,303 @@
+{
+ "case": {
+  "id": "actualbudget-actual-qmjj-p7m9-wjrv",
+  "repo": "https://github.com/actualbudget/actual",
+  "language": "typescript",
+  "framework": "express",
+  "vulnerable_commit": "ea937d100956ca56689ff852d99c28589e2a7d88",
+  "fixed_commit": "9966c024cb75f57943193cac8e42f401efed9d08",
+  "advisory_url": "https://github.com/actualbudget/actual/security/advisories/GHSA-qmjj-p7m9-wjrv",
+  "fix_url": "https://github.com/actualbudget/actual/commit/9966c024cb75f57943193cac8e42f401efed9d08",
+  "affected_routes": [
+   "POST /sync/sync",
+   "POST /sync/user-get-key",
+   "POST /sync/user-create-key",
+   "POST /sync/reset-user-file",
+   "POST /sync/upload-user-file",
+   "GET /sync/download-user-file",
+   "POST /sync/update-user-filename",
+   "GET /sync/get-user-file-info"
+  ],
+  "root_files": [
+   "packages/sync-server/src/app-sync.ts"
+  ],
+  "expected_cwes": [
+   "CWE-862",
+   "CWE-639"
+  ]
+ },
+ "kind": "fixed",
+ "run": {
+  "run_id": "actualbudget-actual-qmjj-p7m9-wjrv-fixed",
+  "arm": "full-single",
+  "repo": "https://github.com/actualbudget/actual",
+  "commit": "9966c024cb75f57943193cac8e42f401efed9d08",
+  "pack": {
+   "repo": "https://github.com/actualbudget/actual",
+   "commit": "9966c024cb75f57943193cac8e42f401efed9d08",
+   "tier": 1,
+   "files": 1390,
+   "total_tokens": 1328407,
+   "dropped": {
+    "ext": 1720,
+    "generated": 7,
+    "too_large": 1,
+    "test": 168,
+    "vendored": 2,
+    "docs": 16,
+    "migration": 13
+   },
+   "over_budget": false,
+   "unmatched_files": [],
+   "unmatched_done": false,
+   "reverified": true
+  },
+  "auth_model": null,
+  "routes": [],
+  "verdicts": [],
+  "findings": [
+   {
+    "id": "F001",
+    "route_ids": [
+     "GET /admin/users/"
+    ],
+    "title": "GET /admin/users/: Any authenticated user (BASIC role, or any user holding a valid session token) receives t\u2026",
+    "cwe": "CWE-862",
+    "claim": "Any authenticated user (BASIC role, or any user holding a valid session token) receives the full user directory - user names, display names, enabled flags, owner flags and roles - because the route only runs validateSessionMiddleware. isAdmin is enforced on the sibling POST/PATCH/DELETE /admin/users routes and the UI hides the page behind ProtectedRoute(ADMIN), but the read endpoint itself has no role check.",
+    "request_shape": "GET /admin/users/ with header X-ACTUAL-TOKEN: <session token of a non-admin user>",
+    "evidence": [
+     {
+      "file": "packages/sync-server/src/app-admin.js",
+      "quote": "",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 1
+   },
+   {
+    "id": "F002",
+    "route_ids": [
+     "POST /account/change-password"
+    ],
+    "title": "POST /account/change-password: validateSession proves only that a session exists, and changePassword then overwrites the\u2026",
+    "cwe": "CWE-862",
+    "claim": "validateSession proves only that a session exists, and changePassword then overwrites the server-wide password hash without asking for the old password or checking isAdmin. A BASIC user can set the fallback password to a value they know and afterwards sign in through the password method, which resolves to the owner account (user_name '' with role ADMIN) - privilege escalation and lockout of the owner. The client only hides the menu entry for OpenID users; the server enforces nothing.",
+    "request_shape": "POST /account/change-password body {\"password\":\"attacker-chosen\"} with X-ACTUAL-TOKEN: <basic user session>",
+    "evidence": [
+     {
+      "file": "packages/sync-server/src/app-account.js",
+      "quote": "",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 2
+   },
+   {
+    "id": "F003",
+    "route_ids": [
+     "POST /simplefin/accounts"
+    ],
+    "title": "POST /simplefin/accounts: The SimpleFIN token/access key is a server-wide, admin-configured secret, but this route \u2026",
+    "cwe": "CWE-863",
+    "claim": "The SimpleFIN token/access key is a server-wide, admin-configured secret, but this route requires only a session. It calls getAccounts(accessKey, null, null, null, true) with the administrator's credential and returns every linked bank account (institution, owner, names, balances) to any basic user. Setting the secret is admin-gated elsewhere, yet reading the owner's bank data through it is not.",
+    "request_shape": "POST /simplefin/accounts body {} with X-ACTUAL-TOKEN: <basic user session>",
+    "evidence": [
+     {
+      "file": "packages/sync-server/src/app-simplefin/app-simplefin.js",
+      "quote": "",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 3
+   },
+   {
+    "id": "F004",
+    "route_ids": [
+     "POST /pluggyai/accounts"
+    ],
+    "title": "POST /pluggyai/accounts: Only a session is required, then the handler reads the server-level Pluggy.ai item ids/cl\u2026",
+    "cwe": "CWE-863",
+    "claim": "Only a session is required, then the handler reads the server-level Pluggy.ai item ids/client credentials from the secrets store and fetches accounts for every item id, returning the administrator's Brazilian bank accounts (names, balances, institutions) to a non-admin user. No ownership or admin check binds the server credential to the caller.",
+    "request_shape": "POST /pluggyai/accounts body {} with X-ACTUAL-TOKEN: <basic user session>",
+    "evidence": [
+     {
+      "file": "packages/sync-server/src/app-pluggyai/app-pluggyai.js",
+      "quote": "",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 4
+   },
+   {
+    "id": "F005",
+    "route_ids": [
+     "POST /gocardless/create-web-token"
+    ],
+    "title": "POST /gocardless/create-web-token: The route sits behind validateSessionMiddleware only and uses the server-wide GoCardless \u2026",
+    "cwe": "CWE-863",
+    "claim": "The route sits behind validateSessionMiddleware only and uses the server-wide GoCardless secretId/secretKey to start a requisition. A basic user can therefore create requisitions with credentials they do not own and feed the returned requisitionId into /get-accounts, /transactions and /remove-account (all session-only as well), consuming or tearing down the administrator's bank linkage. The client gates bank-sync setup behind ADMIN permission (canSetSecrets), so the server is the weak point.",
+    "request_shape": "POST /gocardless/create-web-token body {\"institutionId\":\"<bank id>\"} with X-ACTUAL-TOKEN: <basic user session>",
+    "evidence": [
+     {
+      "file": "packages/sync-server/src/app-gocardless/app-gocardless.js",
+      "quote": "",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 5
+   },
+   {
+    "id": "F006",
+    "route_ids": [
+     "POST /sync/delete-user-file"
+    ],
+    "title": "POST /sync/delete-user-file: requireFileAccess accepts the file owner OR any user granted access, and the handler then\u2026",
+    "cwe": "CWE-863",
+    "claim": "requireFileAccess accepts the file owner OR any user granted access, and the handler then marks the file deleted for everybody. The client deliberately restricts server-side deletion to the owner/admin (canDeleteFromServer = isOwner || isAdmin) and tells shared users 'Only the file owner can delete it from the server', so a collaborator with mere edit access can destroy the owner's hosted file.",
+    "request_shape": "POST /sync/delete-user-file body {\"fileId\":\"<file id shared with the caller>\"} with X-ACTUAL-TOKEN: <session of a user that has been granted access>",
+    "evidence": [
+     {
+      "file": "packages/sync-server/src/app-sync.ts",
+      "quote": "",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 6
+   },
+   {
+    "id": "F007",
+    "route_ids": [
+     "GET /admin/owner-created/"
+    ],
+    "title": "GET /admin/owner-created/: This route has no session or role middleware at all, so an anonymous visitor can query wh\u2026",
+    "cwe": "CWE-862",
+    "claim": "This route has no session or role middleware at all, so an anonymous visitor can query whether the server already has an owner. It is used by the OpenID bootstrap flow, but nothing authenticates the caller before revealing server bootstrap state.",
+    "request_shape": "GET /admin/owner-created/ (no token)",
+    "evidence": [
+     {
+      "file": "packages/sync-server/src/app-admin.js",
+      "quote": "",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 7
+   },
+   {
+    "id": "F008",
+    "route_ids": [
+     "GET /cors-proxy"
+    ],
+    "title": "GET /cors-proxy: The proxy validates only a session, never the ADMIN role, and then attaches the server's \u2026",
+    "cwe": "CWE-862",
+    "claim": "The proxy validates only a session, never the ADMIN role, and then attaches the server's configured GitHub token to requests for allowlisted repositories. Any basic user can spend the server's GitHub credentials and use the server as a network proxy; the admin check that exists for server secrets and admin endpoints is absent here.",
+    "request_shape": "GET /cors-proxy?url=https://raw.githubusercontent.com/actualbudget/plugin-store/refs/heads/main/plugins.json with X-ACTUAL-TOKEN: <basic user session> (server must have corsProxy.enabled)",
+    "evidence": [
+     {
+      "file": "packages/sync-server/src/app-cors-proxy.js",
+      "quote": "",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 8
+   },
+   {
+    "id": "F009",
+    "route_ids": [
+     "GET /secret/:name"
+    ],
+    "title": "GET /secret/:name: The existence endpoint requires only a session; secret names are a known fixed enum (goca\u2026",
+    "cwe": "CWE-862",
+    "claim": "The existence endpoint requires only a session; secret names are a known fixed enum (gocardless_secretId, simplefin_token, pluggyai_itemIds, ...), so a basic user can fingerprint which bank-sync integrations and credentials are configured on the server. Storing secrets is admin-gated under OpenID, but probing them is not.",
+    "request_shape": "GET /secret/gocardless_secretId with X-ACTUAL-TOKEN: <basic user session>",
+    "evidence": [
+     {
+      "file": "packages/sync-server/src/app-secrets.js",
+      "quote": "",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 9
+   }
+  ],
+  "ledger": {
+   "total": 0,
+   "cleared": 0,
+   "flagged": 0,
+   "unsure": 0,
+   "missing": 0
+  },
+  "calls": [
+   {
+    "label": "single",
+    "model": "subq-savant-latest",
+    "response_id": "resp_01a2864e192a7d0a83d4b4cbc9d6b774",
+    "input_tokens": 1358467,
+    "cached_tokens": 0,
+    "output_tokens": 16348,
+    "reasoning_tokens": 14980,
+    "latency_s": 180.78200000000652,
+    "cost_usd": 0.1440207,
+    "ok": true,
+    "error": null
+   }
+  ],
+  "cost_usd": 0.144021,
+  "wall_s": 180.78,
+  "status": "ok",
+  "error": null
+ }
+}

@@ -1,0 +1,103 @@
+{
+ "case": {
+  "id": "outline-ghsa-23jj-rp48-w7q7",
+  "repo": "https://github.com/outline/outline",
+  "language": "typescript",
+  "framework": "koa",
+  "vulnerable_commit": "d54a86189416c7e4544283972381ccde7db10c3e",
+  "fixed_commit": "e8bafaa9f3c487e942b7c42c333f97569a9724d1",
+  "advisory_url": "https://github.com/outline/outline/security/advisories/GHSA-23jj-rp48-w7q7",
+  "fix_url": "https://github.com/outline/outline/commit/e8bafaa9f3c487e942b7c42c333f97569a9724d1",
+  "affected_routes": [
+   "POST /api/shares.create",
+   "POST /api/documents.info"
+  ],
+  "root_files": [
+   "server/routes/api/shares/shares.ts"
+  ],
+  "expected_cwes": [
+   "CWE-639"
+  ]
+ },
+ "kind": "vuln",
+ "run": {
+  "run_id": "outline-ghsa-23jj-rp48-w7q7-vuln",
+  "arm": "full-single",
+  "repo": "https://github.com/outline/outline",
+  "commit": "d54a86189416c7e4544283972381ccde7db10c3e",
+  "pack": {
+   "repo": "https://github.com/outline/outline",
+   "commit": "d54a86189416c7e4544283972381ccde7db10c3e",
+   "tier": 1,
+   "files": 1681,
+   "total_tokens": 1411211,
+   "dropped": {
+    "symlink": 1,
+    "ext": 215,
+    "test": 214,
+    "migration": 281,
+    "locale": 1,
+    "vendored": 1
+   },
+   "over_budget": false,
+   "unmatched_files": [],
+   "unmatched_done": false,
+   "reverified": true
+  },
+  "auth_model": null,
+  "routes": [],
+  "verdicts": [],
+  "findings": [
+   {
+    "id": "F001",
+    "route_ids": [
+     "POST /api/documents.duplicate"
+    ],
+    "title": "POST /api/documents.duplicate: The duplicate endpoint only requires the caller to be able to read the source document, e\u2026",
+    "cwe": "CWE-862",
+    "claim": "The duplicate endpoint only requires the caller to be able to read the source document, even though the application defines and the client enforces a stricter `duplicate` ability (`authorize` is never called with it here). A user who can merely read a document can therefore duplicate it into any collection they can write to (the destination is checked with `updateDocument`), and with `recursive: true` the server-side duplicator walks `original.findChildDocuments()` without any per-child access check and republishes the copied content into the caller's collection, exposing nested documents the caller may not be able to read.",
+    "request_shape": "POST /api/documents.duplicate body: {id, collectionId?, parentDocumentId?, recursive?, publish?, title?}",
+    "evidence": [
+     {
+      "file": "server/routes/api/documents/documents.ts",
+      "quote": "",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 1
+   }
+  ],
+  "ledger": {
+   "total": 0,
+   "cleared": 0,
+   "flagged": 0,
+   "unsure": 0,
+   "missing": 0
+  },
+  "calls": [
+   {
+    "label": "single",
+    "model": "subq-savant-latest",
+    "response_id": "resp_01a28651603f7d4ea535d814eec64d02",
+    "input_tokens": 1455721,
+    "cached_tokens": 1455616,
+    "output_tokens": 50432,
+    "reasoning_tokens": 50228,
+    "latency_s": 632.7660000000615,
+    "cost_usd": 0.039782660000000004,
+    "ok": true,
+    "error": null
+   }
+  ],
+  "cost_usd": 0.039783,
+  "wall_s": 1506.45,
+  "status": "ok",
+  "error": null
+ }
+}

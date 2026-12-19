@@ -1,0 +1,105 @@
+{
+ "case": {
+  "id": "indico-ghsa-q28v-664f-q6wj",
+  "repo": "https://github.com/indico/indico",
+  "language": "python",
+  "framework": "flask",
+  "vulnerable_commit": "17ba9730a713b0be704a0670f7016b8bcb59a390",
+  "fixed_commit": "189b0c403610951eba75b6ed9393e650ee0871bb",
+  "advisory_url": "https://github.com/indico/indico/security/advisories/GHSA-q28v-664f-q6wj",
+  "fix_url": "https://github.com/indico/indico/commit/189b0c403610951eba75b6ed9393e650ee0871bb",
+  "affected_routes": [
+   "/user/search/"
+  ],
+  "root_files": [
+   "indico/modules/users/controllers.py",
+   "indico/modules/users/util.py"
+  ],
+  "expected_cwes": [
+   "CWE-639",
+   "CWE-862",
+   "CWE-200"
+  ]
+ },
+ "kind": "vuln",
+ "run": {
+  "run_id": "indico-ghsa-q28v-664f-q6wj-vuln",
+  "arm": "rag-single",
+  "repo": "https://github.com/indico/indico",
+  "commit": "17ba9730a713b0be704a0670f7016b8bcb59a390",
+  "pack": {
+   "repo": "https://github.com/indico/indico",
+   "commit": "17ba9730a713b0be704a0670f7016b8bcb59a390",
+   "tier": 1,
+   "files": 1664,
+   "total_tokens": 1935500,
+   "dropped": {
+    "ext": 1541,
+    "test": 138,
+    "docs": 3,
+    "migration": 163,
+    "vendored": 21,
+    "fixture": 22
+   },
+   "over_budget": false,
+   "unmatched_files": [],
+   "unmatched_done": false,
+   "reverified": true
+  },
+  "auth_model": null,
+  "routes": [],
+  "verdicts": [],
+  "findings": [
+   {
+    "id": "F001",
+    "route_ids": [
+     "DELETE /files/<int:file_id>"
+    ],
+    "title": "DELETE /files/<int:file_id>: RHDeleteFile overrides _check_access and only rejects files that are already claimed.",
+    "cwe": "CWE-639",
+    "claim": "RHDeleteFile overrides _check_access and only rejects files that are already claimed. It never calls RHFileBase._check_access and never verifies that the file belongs to session.user or that the user can manage the object the file is linked to. Any authenticated user who knows or guesses an unclaimed file ID can therefore delete another user's file.",
+    "request_shape": "Authenticated DELETE request to the file endpoint with a valid CSRF token and a target file_id; no request body or ownership proof is required.",
+    "evidence": [
+     {
+      "file": "indico/modules/files/controllers.py",
+      "quote": "",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 1
+   }
+  ],
+  "ledger": {
+   "total": 0,
+   "cleared": 0,
+   "flagged": 0,
+   "unsure": 0,
+   "missing": 0
+  },
+  "calls": [
+   {
+    "label": "single",
+    "model": "subq-savant-latest",
+    "response_id": "resp_01a2860c65317f17ad636449fc88f34f",
+    "input_tokens": 127242,
+    "cached_tokens": 0,
+    "output_tokens": 14171,
+    "reasoning_tokens": 14021,
+    "latency_s": 141.59299999999348,
+    "cost_usd": 0.0198097,
+    "ok": true,
+    "error": null
+   }
+  ],
+  "cost_usd": 0.01981,
+  "wall_s": 758.48,
+  "status": "ok",
+  "error": null
+ }
+}

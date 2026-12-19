@@ -1,0 +1,76 @@
+{
+ "case": {
+  "id": "khoj-ghsa-6whj-7qmg-86qj",
+  "repo": "https://github.com/khoj-ai/khoj",
+  "language": "python",
+  "framework": "fastapi",
+  "vulnerable_commit": "b8eeefa0b1e8795e21ded99f2ffb7b34c6ab063c",
+  "fixed_commit": "1b7ccd141d47f365edeccc57d7316cb0913d748b",
+  "advisory_url": "https://github.com/khoj-ai/khoj/security/advisories/GHSA-6whj-7qmg-86qj",
+  "fix_url": "https://github.com/khoj-ai/khoj/commit/1b7ccd141d47f365edeccc57d7316cb0913d748b",
+  "affected_routes": [
+   "GET /api/notion/auth/callback"
+  ],
+  "root_files": [
+   "src/khoj/routers/notion.py"
+  ],
+  "expected_cwes": [
+   "CWE-639",
+   "CWE-862"
+  ]
+ },
+ "kind": "fixed",
+ "run": {
+  "run_id": "khoj-ghsa-6whj-7qmg-86qj-fixed",
+  "arm": "rag-single",
+  "repo": "https://github.com/khoj-ai/khoj",
+  "commit": "1b7ccd141d47f365edeccc57d7316cb0913d748b",
+  "pack": {
+   "repo": "https://github.com/khoj-ai/khoj",
+   "commit": "1b7ccd141d47f365edeccc57d7316cb0913d748b",
+   "tier": 1,
+   "files": 225,
+   "total_tokens": 517999,
+   "dropped": {
+    "ext": 318,
+    "vendored": 8,
+    "generated": 1,
+    "migration": 113,
+    "test": 28
+   },
+   "over_budget": false,
+   "unmatched_files": [],
+   "unmatched_done": false
+  },
+  "auth_model": null,
+  "routes": [],
+  "verdicts": [],
+  "findings": [],
+  "ledger": {
+   "total": 0,
+   "cleared": 0,
+   "flagged": 0,
+   "unsure": 0,
+   "missing": 0
+  },
+  "calls": [
+   {
+    "label": "single",
+    "model": "subq-savant-latest",
+    "response_id": "resp_01a286034a90704c8a77e1df2a3111b9",
+    "input_tokens": 126553,
+    "cached_tokens": 0,
+    "output_tokens": 23269,
+    "reasoning_tokens": 23261,
+    "latency_s": 311.73399999993853,
+    "cost_usd": 0.024289800000000004,
+    "ok": true,
+    "error": null
+   }
+  ],
+  "cost_usd": 0.02429,
+  "wall_s": 324.34,
+  "status": "ok",
+  "error": null
+ }
+}

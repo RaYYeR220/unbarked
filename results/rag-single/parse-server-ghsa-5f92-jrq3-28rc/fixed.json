@@ -1,0 +1,104 @@
+{
+ "case": {
+  "id": "parse-server-ghsa-5f92-jrq3-28rc",
+  "repo": "https://github.com/parse-community/parse-server",
+  "language": "javascript",
+  "framework": "express",
+  "vulnerable_commit": "efb6cfefc388db1fa908cf6c7589e1b29b3cfbc3",
+  "fixed_commit": "1c58ef787894dcb67623c0fb889820ee1d2ddf1b",
+  "advisory_url": "https://github.com/advisories/GHSA-5f92-jrq3-28rc",
+  "fix_url": "https://github.com/parse-community/parse-server/commit/1c58ef787894dcb67623c0fb889820ee1d2ddf1b",
+  "affected_routes": [
+   "POST /parse/classes/:className",
+   "GET /parse/classes/:className",
+   "GET /parse/classes/:className/:objectId",
+   "PUT /parse/classes/:className/:objectId",
+   "DELETE /parse/classes/:className/:objectId"
+  ],
+  "root_files": [
+   "src/SharedRest.js"
+  ],
+  "expected_cwes": [
+   "CWE-862",
+   "CWE-284"
+  ]
+ },
+ "kind": "fixed",
+ "run": {
+  "run_id": "parse-server-ghsa-5f92-jrq3-28rc-fixed",
+  "arm": "rag-single",
+  "repo": "https://github.com/parse-community/parse-server",
+  "commit": "1c58ef787894dcb67623c0fb889820ee1d2ddf1b",
+  "pack": {
+   "repo": "https://github.com/parse-community/parse-server",
+   "commit": "1c58ef787894dcb67623c0fb889820ee1d2ddf1b",
+   "tier": 1,
+   "files": 216,
+   "total_tokens": 372819,
+   "dropped": {
+    "ext": 105,
+    "vendored": 2,
+    "test": 161
+   },
+   "over_budget": false,
+   "unmatched_files": [],
+   "unmatched_done": false,
+   "reverified": true
+  },
+  "auth_model": null,
+  "routes": [],
+  "verdicts": [],
+  "findings": [
+   {
+    "id": "F001",
+    "route_ids": [
+     "POST /validate_purchase"
+    ],
+    "title": "POST /validate_purchase: Any caller can send a valid App Store receipt for one product together with a different p\u2026",
+    "cwe": "CWE-639",
+    "claim": "Any caller can send a valid App Store receipt for one product together with a different product's identifier. The handler validates only the receipt, then calls getFileForProductIdentifier(productIdentifier, req), so the returned file is selected by the caller-controlled productIdentifier rather than by the validated purchase. In TESTING mode the same call is made with no App Store validation at all.",
+    "request_shape": "POST /validate_purchase with body {\"receipt\":\"<valid receipt for a cheap product>\",\"productIdentifier\":\"<expensive product>\"}",
+    "evidence": [
+     {
+      "file": "src/Routers/IAPValidationRouter.js",
+      "quote": "  handleRequest(req) {\n    let receipt = req.body?.receipt;\n    const productIdentifier = req.body?.productIdentifier;\n\n    if (!receipt || !productIdentifier) {\n      // TODO: Error, malformed request\n      throw new Parse.Error(Parse.Error.INVALID_JSON, 'missing receipt or productIdentifier');\n    }\n\n    // Transform the object if there\n    // otherwise assume it's in Base64 already\n    if (typeof receipt == 'object') {\n      if (receipt['__type'] == 'Bytes') {\n        receipt = receipt.base64;\n      }\n    }\n\n    if (process.env.TESTING == '1' && req.body?.bypassAppStoreValidation) {\n      return getFileForProductIdentifier(productIdentifier, req);\n    }\n\n    function successCallback() {\n      return getFileForProductIdentifier(productIdentifier, req);\n    }\n\n    function errorCallback(error) {\n      return Promise.resolve({ response: appStoreError(error.status) });\n    }\n\n    return validateWithAppStore(IAP_PRODUCTION_URL, receipt).then(\n      () => {\n        return successCallback();\n      },",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 1
+   }
+  ],
+  "ledger": {
+   "total": 0,
+   "cleared": 0,
+   "flagged": 0,
+   "unsure": 0,
+   "missing": 0
+  },
+  "calls": [
+   {
+    "label": "single",
+    "model": "subq-savant-latest",
+    "response_id": "resp_01a28635068d7cef8a8aa1537021b8f2",
+    "input_tokens": 123375,
+    "cached_tokens": 0,
+    "output_tokens": 48412,
+    "reasoning_tokens": 47915,
+    "latency_s": 661.6720000000205,
+    "cost_usd": 0.0365435,
+    "ok": true,
+    "error": null
+   }
+  ],
+  "cost_usd": 0.036543,
+  "wall_s": 669.61,
+  "status": "ok",
+  "error": null
+ }
+}

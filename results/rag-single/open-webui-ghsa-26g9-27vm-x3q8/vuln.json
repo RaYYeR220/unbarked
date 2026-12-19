@@ -1,0 +1,335 @@
+{
+ "case": {
+  "id": "open-webui-ghsa-26g9-27vm-x3q8",
+  "repo": "https://github.com/open-webui/open-webui",
+  "language": "python",
+  "framework": "fastapi",
+  "vulnerable_commit": "4d2f18981051205016bd24d39521e25a33581225",
+  "fixed_commit": "2e52ad8ff2f8d9ed9f38f76e9bc19c8f92d91fc3",
+  "advisory_url": "https://github.com/open-webui/open-webui/security/advisories/GHSA-26g9-27vm-x3q8",
+  "fix_url": "https://github.com/open-webui/open-webui/commit/2e52ad8ff2f8d9ed9f38f76e9bc19c8f92d91fc3",
+  "affected_routes": [
+   "DELETE /api/v1/files/{id}",
+   "GET /api/v1/files/{id}",
+   "GET /api/v1/files/{id}/content",
+   "POST /api/v1/files/{id}/data/content/update",
+   "GET /api/v1/files/{id}/process/status",
+   "GET /api/v1/files/{id}/data/content",
+   "GET /api/v1/files/{id}/content/html",
+   "GET /api/v1/files/{id}/content/{file_name}"
+  ],
+  "root_files": [
+   "backend/open_webui/utils/access_control/files.py"
+  ],
+  "expected_cwes": [
+   "CWE-639"
+  ]
+ },
+ "kind": "vuln",
+ "run": {
+  "run_id": "open-webui-ghsa-26g9-27vm-x3q8-vuln",
+  "arm": "rag-single",
+  "repo": "https://github.com/open-webui/open-webui",
+  "commit": "4d2f18981051205016bd24d39521e25a33581225",
+  "pack": {
+   "repo": "https://github.com/open-webui/open-webui",
+   "commit": "4d2f18981051205016bd24d39521e25a33581225",
+   "tier": 1,
+   "files": 251,
+   "total_tokens": 761310,
+   "dropped": {
+    "ext": 4624,
+    "migration": 58,
+    "vendored": 5,
+    "test": 10,
+    "locale": 1
+   },
+   "over_budget": false,
+   "unmatched_files": [],
+   "unmatched_done": false,
+   "reverified": true
+  },
+  "auth_model": null,
+  "routes": [],
+  "verdicts": [],
+  "findings": [
+   {
+    "id": "F001",
+    "route_ids": [
+     "POST /process/files/batch"
+    ],
+    "title": "POST /process/files/batch: Any verified user can name an arbitrary vector collection (e.g.",
+    "cwe": "CWE-862",
+    "claim": "Any verified user can name an arbitrary vector collection (e.g. another user's knowledge-base id, or file-<id>) and have their own file content embedded into it. The handler only checks that the caller owns the file records; it never checks access to form_data.collection_name before writing. The same module even defines _validate_collection_access for this purpose, but this handler never calls it, so a user can poison or extend another tenant's knowledge base.",
+    "request_shape": "POST /api/v1/retrieval/process/files/batch with Authorization: Bearer <any verified user> and JSON {\"collection_name\": \"<victim knowledge id>\", \"files\": [{\"id\": \"<attacker-owned file id>\", \"filename\": \"x.txt\", \"meta\": {}, \"data\": {\"content\": \"injected text\"}}]}",
+    "evidence": [
+     {
+      "file": "backend/open_webui/routers/retrieval.py",
+      "quote": "@router.post('/process/files/batch')\nasync def process_files_batch(\n    request: Request,\n    form_data: BatchProcessFilesForm,\n    user=Depends(get_verified_user),\n    db=None,\n) -> BatchProcessFilesResponse:\n    \"\"\"\n    Process a batch of files and save them to the vector database.\n\n    NOTE: We intentionally do NOT use Depends(get_async_session) here.\n    The save_docs_to_vector_db() call makes external embedding API calls which\n    can take 5-60+ seconds for batch operations. Database operations after\n    embedding (Files.update_file_by_id) manage their own short-lived sessions.\n    \"\"\"\n\n    collection_name = form_data.collection_name",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     },
+     {
+      "file": "backend/open_webui/routers/retrieval.py",
+      "quote": "            await run_in_threadpool(\n                save_docs_to_vector_db,\n                request,\n                all_docs,\n                collection_name,\n                add=True,\n                user=user,\n            )",
+      "line_start": 2701,
+      "line_end": 2708,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 1
+   },
+   {
+    "id": "F002",
+    "route_ids": [
+     "POST /import"
+    ],
+    "title": "POST /import: A user holding only workspace.models_import can pass the id of a model owned by someone e\u2026",
+    "cwe": "CWE-639",
+    "claim": "A user holding only workspace.models_import can pass the id of a model owned by someone else: the handler looks it up, merges the attacker-supplied fields over it and calls Models.update_model_by_id, which rewrites the row and replaces its access grants via AccessGrants.set_access_grants. There is no ownership check and access grants are not passed through filter_allowed_access_grants here, so the importer can grant themselves write access to (or make public) another user's model.",
+    "request_shape": "POST /api/v1/models/import as a user with workspace.models_import, body {\"models\": [{\"id\": \"<victim model id>\", \"name\": \"...\", \"meta\": {}, \"params\": {}, \"access_grants\": [{\"principal_type\": \"user\", \"principal_id\": \"<attacker id>\", \"permission\": \"write\"}]}]}",
+    "evidence": [
+     {
+      "file": "backend/open_webui/routers/models.py",
+      "quote": "@router.post('/import', response_model=bool)\nasync def import_models(\n    request: Request,\n    user=Depends(get_verified_user),\n    form_data: ModelsImportForm = (...),\n    db: AsyncSession = Depends(get_async_session),\n):\n    if user.role != 'admin' and not await has_permission(\n        user.id,\n        'workspace.models_import',\n        request.app.state.config.USER_PERMISSIONS,\n        db=db,\n    ):\n        raise HTTPException(\n            status_code=status.HTTP_401_UNAUTHORIZED,\n            detail=ERROR_MESSAGES.UNAUTHORIZED,\n        )\n    try:\n        data = form_data.models",
+      "line_start": 254,
+      "line_end": 272,
+      "verified": true
+     },
+     {
+      "file": "backend/open_webui/routers/models.py",
+      "quote": "                    existing_model = existing_models.get(model_id)\n                    if existing_model:\n                        # Update existing model\n                        model_data['meta'] = model_data.get('meta', {})\n                        model_data['params'] = model_data.get('params', {})\n\n                        updated_model = ModelForm(**{**existing_model.model_dump(), **model_data})\n                        await Models.update_model_by_id(model_id, updated_model, db=db)",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 2
+   },
+   {
+    "id": "F003",
+    "route_ids": [
+     "DELETE /{id}/messages/{message_id}/delete"
+    ],
+    "title": "DELETE /{id}/messages/{message_id}/delete: For group and dm channels the handler only checks that the caller is an active member.",
+    "cwe": "CWE-863",
+    "claim": "For group and dm channels the handler only checks that the caller is an active member. It never checks that the caller authored the message (or is a channel manager/admin), unlike the standard-channel branch which checks message.user_id. Any participant of a DM or group channel can therefore delete messages written by other participants.",
+    "request_shape": "DELETE /api/v1/channels/{channel_id}/messages/{message_id}/delete as a member of the group/dm channel who did not write the message",
+    "evidence": [
+     {
+      "file": "backend/open_webui/routers/channels.py",
+      "quote": "@router.delete('/{id}/messages/{message_id}/delete', response_model=bool)\nasync def delete_message_by_id(\n    request: Request,\n    id: str,\n    message_id: str,\n    user=Depends(get_verified_user),\n    db: AsyncSession = Depends(get_async_session),\n):\n    await check_channels_access(request, user)\n    channel = await Channels.get_channel_by_id(id, db=db)\n    if not channel:\n        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=ERROR_MESSAGES.NOT_FOUND)\n\n    message = await Messages.get_message_by_id(message_id, db=db)\n    if not message:\n        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=ERROR_MESSAGES.NOT_FOUND)\n\n    if message.channel_id != id:\n        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=ERROR_MESSAGES.DEFAULT())\n\n    if channel.type in ['group', 'dm']:\n        if not await Channels.is_user_channel_member(channel.id, user.id, db=db):\n            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=ERROR_MESSAGES.DEFAULT())",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 3
+   },
+   {
+    "id": "F004",
+    "route_ids": [
+     "POST /{id}/messages/{message_id}/update"
+    ],
+    "title": "POST /{id}/messages/{message_id}/update: For group and dm channels the only check is active membership, so any participant can rew\u2026",
+    "cwe": "CWE-863",
+    "claim": "For group and dm channels the only check is active membership, so any participant can rewrite the content of another participant's message. The standard-channel branch explicitly checks message.user_id != user.id, showing the missing ownership check in the group/dm branch.",
+    "request_shape": "POST /api/v1/channels/{channel_id}/messages/{message_id}/update with {\"content\": \"tampered\"} as a group/dm member who is not the author",
+    "evidence": [
+     {
+      "file": "backend/open_webui/routers/channels.py",
+      "quote": "@router.post('/{id}/messages/{message_id}/update', response_model=Optional[MessageModel])\nasync def update_message_by_id(\n    request: Request,\n    id: str,\n    message_id: str,\n    form_data: MessageForm,\n    user=Depends(get_verified_user),\n    db: AsyncSession = Depends(get_async_session),\n):\n    await check_channels_access(request, user)\n    channel = await Channels.get_channel_by_id(id, db=db)\n    if not channel:\n        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=ERROR_MESSAGES.NOT_FOUND)\n\n    message = await Messages.get_message_by_id(message_id, db=db)\n    if not message:\n        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=ERROR_MESSAGES.NOT_FOUND)\n\n    if message.channel_id != id:\n        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=ERROR_MESSAGES.DEFAULT())\n\n    if channel.type in ['group', 'dm']:\n        if not await Channels.is_user_channel_member(channel.id, user.id, db=db):\n            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=ERROR_MESSAGES.DEFAULT())",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 4
+   },
+   {
+    "id": "F005",
+    "route_ids": [
+     "POST /{id}/messages/{message_id}/pin"
+    ],
+    "title": "POST /{id}/messages/{message_id}/pin: Pinning is a write to shared channel state, but the handler authorizes it with permission\u2026",
+    "cwe": "CWE-862",
+    "claim": "Pinning is a write to shared channel state, but the handler authorizes it with permission='read' for standard channels (and mere membership for group/dm). A user with read-only channel access can pin or unpin any message, changing what every reader sees in the pinned list.",
+    "request_shape": "POST /api/v1/channels/{channel_id}/messages/{message_id}/pin with {\"is_pinned\": true} as a read-only channel user",
+    "evidence": [
+     {
+      "file": "backend/open_webui/routers/channels.py",
+      "quote": "    if channel.type in ['group', 'dm']:\n        if not await Channels.is_user_channel_member(channel.id, user.id, db=db):\n            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=ERROR_MESSAGES.DEFAULT())\n    else:\n        if user.role != 'admin' and not await channel_has_access(user.id, channel, permission='read', db=db):\n            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=ERROR_MESSAGES.DEFAULT())\n\n    message = await Messages.get_message_by_id(message_id, db=db)\n    if not message:\n        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=ERROR_MESSAGES.NOT_FOUND)\n\n    if message.channel_id != id:\n        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=ERROR_MESSAGES.DEFAULT())\n\n    try:\n        await Messages.update_is_pinned_by_id(message_id, form_data.is_pinned, user.id, db=db)",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 5
+   },
+   {
+    "id": "F006",
+    "route_ids": [
+     "POST /{id}/pin"
+    ],
+    "title": "POST /{id}/pin: The handler checks only read access to the note, then toggles Note.is_pinned, a write on \u2026",
+    "cwe": "CWE-862",
+    "claim": "The handler checks only read access to the note, then toggles Note.is_pinned, a write on the owner's note. Anyone holding a read-only grant can pin or unpin someone else's note.",
+    "request_shape": "POST /api/v1/notes/{note_id}/pin as a user with only a read grant on the note",
+    "evidence": [
+     {
+      "file": "backend/open_webui/routers/notes.py",
+      "quote": "    note = await Notes.get_note_by_id(id, db=db)\n    if not note:\n        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=ERROR_MESSAGES.NOT_FOUND)\n\n    if user.role != 'admin' and (\n        user.id != note.user_id\n        and not await AccessGrants.has_access(\n            user_id=user.id,\n            resource_type='note',\n            resource_id=note.id,\n            permission='read',\n            db=db,\n        )\n    ):\n        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=ERROR_MESSAGES.DEFAULT())\n\n    note = await Notes.toggle_note_pinned_by_id(id, db=db)\n    return note",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 6
+   },
+   {
+    "id": "F007",
+    "route_ids": [
+     "POST /{id}/file/remove"
+    ],
+    "title": "POST /{id}/file/remove: A user with write access to a knowledge base can remove a file from it, but with delete_f\u2026",
+    "cwe": "CWE-639",
+    "claim": "A user with write access to a knowledge base can remove a file from it, but with delete_file defaulting to True the handler also deletes the global file record and its file-<id> vector collection. The file may be owned by another user and referenced by other knowledge bases or chats; only the KB write grant is checked, never file ownership or file-level access.",
+    "request_shape": "POST /api/v1/knowledge/{kb_id}/file/remove with {\"file_id\": \"<file owned by another user, present in the KB>\"} as a KB writer (delete_file omitted, defaults to true)",
+    "evidence": [
+     {
+      "file": "backend/open_webui/routers/knowledge.py",
+      "quote": "@router.post('/{id}/file/remove', response_model=Optional[KnowledgeFilesResponse])\nasync def remove_file_from_knowledge_by_id(\n    id: str,\n    form_data: KnowledgeFileIdForm,\n    delete_file: bool = Query(True),\n    user=Depends(get_verified_user),\n    db: AsyncSession = Depends(get_async_session),\n):",
+      "line_start": 768,
+      "line_end": 775,
+      "verified": true
+     },
+     {
+      "file": "backend/open_webui/routers/knowledge.py",
+      "quote": "    if delete_file:\n        try:\n            # Remove the file's collection from vector database\n            file_collection = f'file-{form_data.file_id}'\n            if await ASYNC_VECTOR_DB_CLIENT.has_collection(collection_name=file_collection):\n                await ASYNC_VECTOR_DB_CLIENT.delete_collection(collection_name=file_collection)\n        except Exception as e:\n            log.debug('This was most likely caused by bypassing embedding processing')\n            log.debug(e)\n            pass\n\n        # Delete file from database\n        await Files.delete_file_by_id(form_data.file_id, db=db)",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 7
+   },
+   {
+    "id": "F008",
+    "route_ids": [
+     "DELETE /{id}"
+    ],
+    "title": "DELETE /{id}: has_access_to_file(id, 'write', ...) is satisfied by a write grant on any knowledge base \u2026",
+    "cwe": "CWE-639",
+    "claim": "has_access_to_file(id, 'write', ...) is satisfied by a write grant on any knowledge base containing the file (or a shared model/channel attaching it), and the handler then deletes the file record and its vector collection outright - not just the association. A user who was only meant to manage one KB can destroy another user's file everywhere it is referenced.",
+    "request_shape": "DELETE /api/v1/files/{file_id} as a user who is not the file owner but has write access to a KB containing the file",
+    "evidence": [
+     {
+      "file": "backend/open_webui/routers/files.py",
+      "quote": "@router.delete('/{id}')\nasync def delete_file_by_id(id: str, user=Depends(get_verified_user), db: AsyncSession = Depends(get_async_session)):\n    file = await Files.get_file_by_id(id, db=db)\n\n    if not file:\n        raise HTTPException(\n            status_code=status.HTTP_404_NOT_FOUND,\n            detail=ERROR_MESSAGES.NOT_FOUND,\n        )\n\n    if file.user_id == user.id or user.role == 'admin' or await has_access_to_file(id, 'write', user, db=db):",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     },
+     {
+      "file": "backend/open_webui/routers/files.py",
+      "quote": "        result = await Files.delete_file_by_id(id, db=db)\n        if result:\n            try:\n                await asyncio.to_thread(Storage.delete_file, file.path)\n                await ASYNC_VECTOR_DB_CLIENT.delete(collection_name=f'file-{id}')",
+      "line_start": 799,
+      "line_end": 803,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 8
+   },
+   {
+    "id": "F009",
+    "route_ids": [
+     "EVENT ydoc:document:join"
+    ],
+    "title": "EVENT ydoc:document:join: The handler authorizes only document ids that start with 'note:'.",
+    "cwe": "CWE-862",
+    "claim": "The handler authorizes only document ids that start with 'note:'. For any other document_id it performs no check at all: the authenticated socket user is added as a Yjs user, receives the full document state and joins the doc_<id> room, so a normal user can read and collaborate on another user's non-note document by guessing its id.",
+    "request_shape": "Socket.IO emit('ydoc:document:join', {'document_id': '<another user document id not prefixed with note:>'}) with a valid session",
+    "evidence": [
+     {
+      "file": "backend/open_webui/socket/main.py",
+      "quote": "@sio.on('ydoc:document:join')\nasync def ydoc_document_join(sid, data):\n    \"\"\"Handle user joining a document\"\"\"\n    user = SESSION_POOL.get(sid)\n    if not user:\n        return\n\n    try:\n        document_id = normalize_document_id(data['document_id'])\n\n        if document_id.startswith('note:'):\n            note_id = document_id.split(':')[1]\n            note = await Notes.get_note_by_id(note_id)\n            if not note:\n                log.error(f'Note {note_id} not found')\n                return\n\n            if (\n                user.get('role') != 'admin'\n                and user.get('id') != note.user_id\n                and not await AccessGrants.has_access(\n                    user_id=user.get('id'),\n                    resource_type='note',\n                    resource_id=note.id,\n                    permission='read',\n                )\n            ):\n                log.error(f'User {user.get(\"id\")} does not have access to note {note_id}')\n                return",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     },
+     {
+      "file": "backend/open_webui/socket/main.py",
+      "quote": "        log.info(f'User {user_id} joining document {document_id}')\n        await YDOC_MANAGER.add_user(document_id=document_id, user_id=sid)",
+      "line_start": 572,
+      "line_end": 573,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 9
+   }
+  ],
+  "ledger": {
+   "total": 0,
+   "cleared": 0,
+   "flagged": 0,
+   "unsure": 0,
+   "missing": 0
+  },
+  "calls": [
+   {
+    "label": "single",
+    "model": "subq-savant-latest",
+    "response_id": "resp_01a285f814bc7aad828c824999d0df0b",
+    "input_tokens": 129996,
+    "cached_tokens": 0,
+    "output_tokens": 23645,
+    "reasoning_tokens": 19037,
+    "latency_s": 279.3429999999935,
+    "cost_usd": 0.0248221,
+    "ok": true,
+    "error": null
+   }
+  ],
+  "cost_usd": 0.024822,
+  "wall_s": 294.34,
+  "status": "ok",
+  "error": null
+ }
+}

@@ -6,8 +6,19 @@ In Open WebUI, sharing a chat quietly shared every file attached to it, with rea
 
 Missing checks don't leave a line to grep for. To say "this route is unprotected", you have to know every middleware, dependency, base class and policy helper in the application, and how the route's siblings are guarded. Unbarked reads the whole codebase in one long-context request to **SubQ Savant**, maps every route and the guard in front of it, and reports the routes whose authorization is missing or weaker than their siblings', each with verified code citations, a calibrated probability and a proposed patch.
 
+**On BAC-Bench (30 real broken-access-control advisories from 2025–26, each with a vulnerable and a fixed commit), Unbarked found 21 of 30 and stayed silent on the fix for 17, reading each whole backend (median 861K tokens, up to 3.26M) for a median $0.46 per audit at list price. The same harness given a 128K retrieved slice instead of the whole repository found 18 and stayed silent on 12. CodeQL and Semgrep found none; the paper's route-by-route agent scaffold found 19 at a median $44 per repository.** Forks read 99% of their input from the prefix cache.
+
 <!-- results:start -->
-_Benchmark results are rendered here from `results/summary.json` by `scripts/render_results.py`._
+| | Recall (vulnerable commit) | Paired (silent on fix) | Held-out recall | Findings / case | True bug in top 3 | List-price cost |
+|---|---|---|---|---|---|---|
+| **Unbarked** (whole repo in context, forks + refute + Snap) | 21/30 | 17/30 (27 checkable) | 19/27 | 28.9 | 7 | $24.59 |
+| Same harness, 128K retrieved context (BM25) | 18/30 | 12/30 (22 checkable) | 16/27 | 24.5 | 8 | $20.16 |
+| Savant, whole repo, one request | 14/30 | 14/30 (28 checkable) | 13/27 | 8.3 | 10 | $6.04 |
+| Savant, 128K retrieved context, one request | 12/30 | 10/30 (28 checkable) | 11/27 | 4.5 | 12 | $1.34 |
+| CodeQL (paper) | 0/30 | 0/30 | | | | |
+| Semgrep (paper) | 0/30 | 0/30 | | | | |
+| Plain LLM agent, 200 turns (paper) | 3/30 | 3/30 | | | | |
+| Absentia (paper) | 19/30 | 17/30 | | | | |
 <!-- results:end -->
 
 ## How Savant is used

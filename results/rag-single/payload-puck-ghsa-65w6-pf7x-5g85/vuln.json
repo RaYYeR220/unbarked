@@ -1,0 +1,106 @@
+{
+ "case": {
+  "id": "payload-puck-ghsa-65w6-pf7x-5g85",
+  "repo": "https://github.com/delmaredigital/payload-puck",
+  "language": "typescript",
+  "framework": "payload",
+  "vulnerable_commit": "7abe44499cf11c4d007e686a4c8cc7ed35cbf0e4",
+  "fixed_commit": "9148201c6bbfa140d44546438027a2f8a70f79a4",
+  "advisory_url": "https://github.com/advisories/GHSA-65w6-pf7x-5g85",
+  "fix_url": "https://github.com/delmaredigital/payload-puck/commit/9148201c6bbfa140d44546438027a2f8a70f79a4",
+  "affected_routes": [
+   "GET /api/puck/{collection}",
+   "POST /api/puck/{collection}",
+   "GET /api/puck/{collection}/{id}",
+   "PATCH /api/puck/{collection}/{id}",
+   "DELETE /api/puck/{collection}/{id}",
+   "GET /api/puck/{collection}/{id}/versions",
+   "POST /api/puck/{collection}/{id}/restore"
+  ],
+  "root_files": [
+   "src/endpoints/index.ts"
+  ],
+  "expected_cwes": [
+   "CWE-862",
+   "CWE-863"
+  ]
+ },
+ "kind": "vuln",
+ "run": {
+  "run_id": "payload-puck-ghsa-65w6-pf7x-5g85-vuln",
+  "arm": "rag-single",
+  "repo": "https://github.com/delmaredigital/payload-puck",
+  "commit": "7abe44499cf11c4d007e686a4c8cc7ed35cbf0e4",
+  "pack": {
+   "repo": "https://github.com/delmaredigital/payload-puck",
+   "commit": "7abe44499cf11c4d007e686a4c8cc7ed35cbf0e4",
+   "tier": 1,
+   "files": 220,
+   "total_tokens": 315019,
+   "dropped": {
+    "ext": 16,
+    "docs": 12,
+    "vendored": 1
+   },
+   "over_budget": false,
+   "unmatched_files": [],
+   "unmatched_done": false,
+   "reverified": true
+  },
+  "auth_model": null,
+  "routes": [],
+  "verdicts": [],
+  "findings": [
+   {
+    "id": "F001",
+    "route_ids": [
+     "PATCH /api/puck/:collection/:id"
+    ],
+    "title": "PATCH /api/puck/:collection/:id: The handler never checks req.user and calls req.payload.update with the local API, which \u2026",
+    "cwe": "CWE-862",
+    "claim": "The handler never checks req.user and calls req.payload.update with the local API, which defaults to overrideAccess: true. Any anonymous visitor can PATCH any document of any Puck-enabled collection by id, change its content, publish/unpublish it, and even unset the isHomepage flag on another page via swapHomepage. No role, ownership or collection-access check is applied.",
+    "request_shape": "PATCH /api/puck/pages/<any-id> with body {\"_status\":\"published\",\"title\":\"pwned\"} and no credentials",
+    "evidence": [
+     {
+      "file": "src/endpoints/index.ts",
+      "quote": "export function createUpdateHandler(options: PuckEndpointOptions): PayloadHandler {\n  const { collections } = options\n\n  return async (req) => {\n    try {\n      const collection = req.routeParams?.collection as string\n      const id = req.routeParams?.id as string\n\n      if (!collections.includes(collection)) {\n        return Response.json(\n          { error: `Collection '${collection}' is not configured for Puck` },\n          { status: 400 }\n        )\n      }\n\n      const body = await req.json?.()\n      const { _status, _locale, swapHomepage, ...data } = body || {}\n      let locale = resolveLocale(req, _locale);\n      const referrer = req.headers.get('referer');\n      if(referrer && !locale){\n          const { searchParams } = new URL(referrer);\n          locale = searchParams.get('locale') || undefined;\n      }\n\n      // Determine if this is a publish or draft save\n      const shouldPublish = _status === 'published'",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 1
+   }
+  ],
+  "ledger": {
+   "total": 0,
+   "cleared": 0,
+   "flagged": 0,
+   "unsure": 0,
+   "missing": 0
+  },
+  "calls": [
+   {
+    "label": "single",
+    "model": "subq-savant-latest",
+    "response_id": "resp_01a286167e8f71e68b3bdb6b24eeaa85",
+    "input_tokens": 120831,
+    "cached_tokens": 0,
+    "output_tokens": 12554,
+    "reasoning_tokens": 12081,
+    "latency_s": 118.65600000007544,
+    "cost_usd": 0.018360099999999997,
+    "ok": true,
+    "error": null
+   }
+  ],
+  "cost_usd": 0.01836,
+  "wall_s": 126.69,
+  "status": "ok",
+  "error": null
+ }
+}

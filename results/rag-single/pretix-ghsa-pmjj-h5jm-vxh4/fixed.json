@@ -1,0 +1,167 @@
+{
+ "case": {
+  "id": "pretix-ghsa-pmjj-h5jm-vxh4",
+  "repo": "https://github.com/pretix/pretix",
+  "language": "python",
+  "framework": "django",
+  "vulnerable_commit": "703be2ebb82c0d1cacb41fc76e55ba30561414d6",
+  "fixed_commit": "4b5651862c57c6e384822d1d23292342126c479a",
+  "advisory_url": "https://github.com/advisories/GHSA-pmjj-h5jm-vxh4",
+  "fix_url": "https://github.com/pretix/pretix/commit/4b5651862c57c6e384822d1d23292342126c479a",
+  "affected_routes": [
+   "GET /api/v1/organizers/{organizer}/events/{event}/exporters/{pk}/download/{asyncid}/{cfid}/",
+   "GET /api/v1/organizers/{organizer}/exporters/{pk}/download/{asyncid}/{cfid}/",
+   "GET /download/{id}/",
+   "GET /control/event/{organizer}/{event}/orders/import/{file}/",
+   "GET /control/event/{organizer}/{event}/vouchers/import/{file}/",
+   "GET /control/event/{organizer}/{event}/shredder/download/{file}/"
+  ],
+  "root_files": [
+   "src/pretix/api/views/exporters.py",
+   "src/pretix/base/views/cachedfiles.py",
+   "src/pretix/control/views/modelimport.py",
+   "src/pretix/control/views/shredder.py",
+   "src/pretix/control/views/pdf.py",
+   "src/pretix/base/models/base.py"
+  ],
+  "expected_cwes": [
+   "CWE-639"
+  ]
+ },
+ "kind": "fixed",
+ "run": {
+  "run_id": "pretix-ghsa-pmjj-h5jm-vxh4-fixed",
+  "arm": "rag-single",
+  "repo": "https://github.com/pretix/pretix",
+  "commit": "4b5651862c57c6e384822d1d23292342126c479a",
+  "pack": {
+   "repo": "https://github.com/pretix/pretix",
+   "commit": "4b5651862c57c6e384822d1d23292342126c479a",
+   "tier": 1,
+   "files": 541,
+   "total_tokens": 1397575,
+   "dropped": {
+    "ext": 1277,
+    "docs": 3,
+    "vendored": 104,
+    "migration": 425,
+    "locale": 61,
+    "test": 217
+   },
+   "over_budget": false,
+   "unmatched_files": [],
+   "unmatched_done": false,
+   "reverified": true
+  },
+  "auth_model": null,
+  "routes": [],
+  "verdicts": [],
+  "findings": [
+   {
+    "id": "F001",
+    "route_ids": [
+     "ANY /api/v1/organizers/{organizer}/{resource}/ (all organizer-scoped API routes routed through EventPermission via ^organizers/(?P<organizer>[^/]+)/)"
+    ],
+    "title": "ANY /api/v1/organizers/{organizer}/{resource}/ (all organizer-scoped API routes routed through EventPermission via ^organizers/(?P<organizer>[^/]+)/): EventPermission computes request.orgapermset for organizer-scoped routes but, when the re\u2026",
+    "cwe": "CWE-863",
+    "claim": "EventPermission computes request.orgapermset for organizer-scoped routes but, when the required permission is a list/tuple, tests membership against request.eventpermset instead. eventpermset is only ever assigned in the event branch of this same method, so on a pure organizer route the attribute does not exist (AttributeError -> 500), and whenever an event-scoped permission set is present the decision is made against event-scoped permissions rather than the organizer-scoped set that was just computed. The organizer-level permission requirement is therefore not enforced as declared.",
+    "request_shape": "Any organizer-scoped API request, e.g. GET /api/v1/organizers/acme/invoices/ (or any orga_router resource whose viewset declares a list/tuple permission), authenticated with a session or a team API token.",
+    "evidence": [
+     {
+      "file": "src/pretix/api/auth/permission.py",
+      "quote": "        elif 'organizer' in request.resolver_match.kwargs:\n            if not request.organizer or not perm_holder.has_organizer_permission(request.organizer, request=request):\n                return False\n            if isinstance(perm_holder, User) and perm_holder.has_active_staff_session(request.session.session_key):\n                request.orgapermset = SuperuserPermissionSet()\n            else:\n                request.orgapermset = perm_holder.get_organizer_permission_set(request.organizer)\n\n            if isinstance(required_permission, (list, tuple)):\n                if not any(p in request.eventpermset for p in required_permission):\n                    return False\n            else:\n                if required_permission and required_permission not in request.orgapermset:\n                    return False",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     },
+     {
+      "file": "src/pretix/api/views/event.py",
+      "quote": "    def get_queryset(self):\n        if getattr(self.request, 'event', None):\n            qs = self.request.event.subevents\n        elif isinstance(self.request.auth, (TeamAPIToken, Device)):\n            qs = SubEvent.objects.filter(\n                event__organizer=self.request.organizer,\n                event__in=self.request.auth.get_events_with_any_permission()\n            )\n        elif self.request.user.is_authenticated:\n            qs = SubEvent.objects.filter(\n                event__organizer=self.request.organizer,\n                event__in=self.request.user.get_events_with_any_permission(request=self.request)\n            )",
+      "line_start": 440,
+      "line_end": 452,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 1
+   },
+   {
+    "id": "F002",
+    "route_ids": [
+     "PUT /api/v1/organizers/{organizer}/subevents/{pk}/"
+    ],
+    "title": "PUT /api/v1/organizers/{organizer}/subevents/{pk}/: SubEventViewSet is mounted both under the event router and under the organizer router.",
+    "cwe": "CWE-639",
+    "claim": "SubEventViewSet is mounted both under the event router and under the organizer router. On the organizer-level route the write permission (write_permission = 'can_change_event_settings') is checked against the union organizer permission set, but get_queryset() scopes objects with get_events_with_any_permission(). A user whose team grants can_change_event_settings only for event A (and e.g. only can_view_orders for event B) therefore passes the organizer-level permission check and can PUT/PATCH/DELETE subevents belonging to event B, because the object queryset accepts any permission on the event rather than the write permission actually required.",
+    "request_shape": "PUT/PATCH/DELETE /api/v1/organizers/{organizer}/subevents/{pk}/ with a session or team API token, where pk is a subevent of an event the caller can only view (a team with any permission on that event) while another of the caller's teams holds can_change_event_settings on a different event of the same organizer.",
+    "evidence": [
+     {
+      "file": "src/pretix/api/views/event.py",
+      "quote": "    def get_queryset(self):\n        if getattr(self.request, 'event', None):\n            qs = self.request.event.subevents\n        elif isinstance(self.request.auth, (TeamAPIToken, Device)):\n            qs = SubEvent.objects.filter(\n                event__organizer=self.request.organizer,\n                event__in=self.request.auth.get_events_with_any_permission()\n            )\n        elif self.request.user.is_authenticated:\n            qs = SubEvent.objects.filter(\n                event__organizer=self.request.organizer,\n                event__in=self.request.user.get_events_with_any_permission(request=self.request)\n            )",
+      "line_start": 440,
+      "line_end": 452,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 2
+   },
+   {
+    "id": "F003",
+    "route_ids": [
+     "POST /api/v1/organizers/{organizer}/scheduled_exports/"
+    ],
+    "title": "POST /api/v1/organizers/{organizer}/scheduled_exports/: ScheduledOrganizerExportViewSet declares no required permission (permission = None), so t\u2026",
+    "cwe": "CWE-862",
+    "claim": "ScheduledOrganizerExportViewSet declares no required permission (permission = None), so the organizer-scoped EventPermission check passes for any team member. Creation additionally has no organizer-permission check: perform_create only rejects unauthenticated callers and saves the schedule with the caller as owner. A user whose team on the organizer only grants e.g. can_view_orders can therefore create scheduled exports for any exporter identifier (including organizer-level exporters that normally require can_change_organizer_settings), configure their mail recipients/templates and store them; only an asynchronous re-check at run time may later deny the export.",
+    "request_shape": "POST /api/v1/organizers/{organizer}/scheduled_exports/ with a team API token or session whose team has only a low-privilege permission (e.g. can_view_orders) on the organizer.",
+    "evidence": [
+     {
+      "file": "src/pretix/api/views/exporters.py",
+      "quote": "class ScheduledOrganizerExportViewSet(ScheduledExportersViewSet):\n    serializer_class = ScheduledOrganizerExportSerializer\n    queryset = ScheduledOrganizerExport.objects.none()\n    permission = None",
+      "line_start": 287,
+      "line_end": 290,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 3
+   }
+  ],
+  "ledger": {
+   "total": 0,
+   "cleared": 0,
+   "flagged": 0,
+   "unsure": 0,
+   "missing": 0
+  },
+  "calls": [
+   {
+    "label": "single",
+    "model": "subq-savant-latest",
+    "response_id": "resp_01a28622d961715da6a1b59a8371dfba",
+    "input_tokens": 128503,
+    "cached_tokens": 0,
+    "output_tokens": 50383,
+    "reasoning_tokens": 48864,
+    "latency_s": 629.375,
+    "cost_usd": 0.0380418,
+    "ok": true,
+    "error": null
+   }
+  ],
+  "cost_usd": 0.038042,
+  "wall_s": 636.78,
+  "status": "ok",
+  "error": null
+ }
+}

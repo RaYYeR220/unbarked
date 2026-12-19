@@ -1,0 +1,107 @@
+{
+ "case": {
+  "id": "flowise-ghsa-3prp-9gf7-4rxx",
+  "repo": "https://github.com/FlowiseAI/Flowise",
+  "language": "typescript",
+  "framework": "express",
+  "vulnerable_commit": "9d6a41677759699e886750683ce7753f026b8418",
+  "fixed_commit": "840d2ae14d25230579a58aa4305f8506672a0a45",
+  "advisory_url": "https://github.com/advisories/GHSA-3prp-9gf7-4rxx",
+  "fix_url": "https://github.com/FlowiseAI/Flowise/commit/840d2ae14d25230579a58aa4305f8506672a0a45",
+  "affected_routes": [
+   "POST /api/v1/document-store/store",
+   "POST /api/v1/document-store/upsert/:id",
+   "PUT /api/v1/document-store/store/:id"
+  ],
+  "root_files": [
+   "packages/server/src/Interface.DocumentStore.ts",
+   "packages/server/src/controllers/documentstore/index.ts",
+   "packages/server/src/services/documentstore/index.ts"
+  ],
+  "expected_cwes": [
+   "CWE-284",
+   "CWE-639",
+   "CWE-915"
+  ]
+ },
+ "kind": "vuln",
+ "run": {
+  "run_id": "flowise-ghsa-3prp-9gf7-4rxx-vuln",
+  "arm": "rag-single",
+  "repo": "https://github.com/FlowiseAI/Flowise",
+  "commit": "9d6a41677759699e886750683ce7753f026b8418",
+  "pack": {
+   "repo": "https://github.com/FlowiseAI/Flowise",
+   "commit": "9d6a41677759699e886750683ce7753f026b8418",
+   "tier": 1,
+   "files": 1265,
+   "total_tokens": 1790314,
+   "dropped": {
+    "ext": 568,
+    "vendored": 2,
+    "docs": 16,
+    "test": 50,
+    "migration": 224
+   },
+   "over_budget": false,
+   "unmatched_files": [],
+   "unmatched_done": false,
+   "reverified": true
+  },
+  "auth_model": null,
+  "routes": [],
+  "verdicts": [],
+  "findings": [
+   {
+    "id": "F001",
+    "route_ids": [
+     "GET /api/v1/organizationuser"
+    ],
+    "title": "GET /api/v1/organizationuser: ",
+    "cwe": "CWE-862",
+    "claim": "",
+    "request_shape": "GET /api/v1/organizationuser?organizationId=<victim-org-id> (any logged-in session, no permission needed)",
+    "evidence": [
+     {
+      "file": "packages/server/src/enterprise/controllers/organization-user.controller.ts",
+      "quote": "",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 1
+   }
+  ],
+  "ledger": {
+   "total": 0,
+   "cleared": 0,
+   "flagged": 0,
+   "unsure": 0,
+   "missing": 0
+  },
+  "calls": [
+   {
+    "label": "single",
+    "model": "subq-savant-latest",
+    "response_id": "resp_01a28619732279d8912edc1a4a409d4e",
+    "input_tokens": 128166,
+    "cached_tokens": 0,
+    "output_tokens": 15593,
+    "reasoning_tokens": 13354,
+    "latency_s": 170.93700000003446,
+    "cost_usd": 0.0206131,
+    "ok": true,
+    "error": null
+   }
+  ],
+  "cost_usd": 0.020613,
+  "wall_s": 188.88,
+  "status": "ok",
+  "error": null
+ }
+}

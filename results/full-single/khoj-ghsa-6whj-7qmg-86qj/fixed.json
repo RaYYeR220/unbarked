@@ -1,0 +1,150 @@
+{
+ "case": {
+  "id": "khoj-ghsa-6whj-7qmg-86qj",
+  "repo": "https://github.com/khoj-ai/khoj",
+  "language": "python",
+  "framework": "fastapi",
+  "vulnerable_commit": "b8eeefa0b1e8795e21ded99f2ffb7b34c6ab063c",
+  "fixed_commit": "1b7ccd141d47f365edeccc57d7316cb0913d748b",
+  "advisory_url": "https://github.com/khoj-ai/khoj/security/advisories/GHSA-6whj-7qmg-86qj",
+  "fix_url": "https://github.com/khoj-ai/khoj/commit/1b7ccd141d47f365edeccc57d7316cb0913d748b",
+  "affected_routes": [
+   "GET /api/notion/auth/callback"
+  ],
+  "root_files": [
+   "src/khoj/routers/notion.py"
+  ],
+  "expected_cwes": [
+   "CWE-639",
+   "CWE-862"
+  ]
+ },
+ "kind": "fixed",
+ "run": {
+  "run_id": "khoj-ghsa-6whj-7qmg-86qj-fixed",
+  "arm": "full-single",
+  "repo": "https://github.com/khoj-ai/khoj",
+  "commit": "1b7ccd141d47f365edeccc57d7316cb0913d748b",
+  "pack": {
+   "repo": "https://github.com/khoj-ai/khoj",
+   "commit": "1b7ccd141d47f365edeccc57d7316cb0913d748b",
+   "tier": 1,
+   "files": 225,
+   "total_tokens": 517999,
+   "dropped": {
+    "ext": 318,
+    "vendored": 8,
+    "generated": 1,
+    "migration": 113,
+    "test": 28
+   },
+   "over_budget": false,
+   "unmatched_files": [],
+   "unmatched_done": false,
+   "reverified": true
+  },
+  "auth_model": null,
+  "routes": [],
+  "verdicts": [],
+  "findings": [
+   {
+    "id": "F001",
+    "route_ids": [
+     "GET /api/agents/{agent_slug}  "
+    ],
+    "title": "GET /api/agents/{agent_slug}  : The agent-detail endpoint is the only per-account agent route with no `@requires([\"authen\u2026",
+    "cwe": "CWE-862",
+    "claim": "The agent-detail endpoint is the only per-account agent route with no `@requires([\"authenticated\"])`, so an anonymous visitor can read agent records. `AgentAdapters.aget_readonly_agent_by_slug` matches any agent whose `privacy_level` is PUBLIC or PROTECTED (only PRIVATE ones are restricted to their creator), and the handler then returns the agent's persona, chat model and the names of every file in its knowledge base for PROTECTED agents that were never listed publicly and are only supposed to be reachable via a shared link. Nothing binds the request to a principal: `request.user.object if request.user.is_authenticated else None` simply yields `None` and the query still succeeds for PROTECTED agents, so the slug alone is the only secret.",
+    "request_shape": "GET /api/agents/<agent_slug> with no session cookie or bearer token; agent_slug is the agent's slug (e.g. 'my-agent-123456').",
+    "evidence": [
+     {
+      "file": "src/khoj/routers/api_agents.py",
+      "quote": "@api_agents.get(\"/{agent_slug}\", response_class=Response)\nasync def get_agent(\n    request: Request,\n    common: CommonQueryParams,\n    agent_slug: str,\n) -> Response:\n    user: KhojUser = request.user.object if request.user.is_authenticated else None\n    agent = await AgentAdapters.aget_readonly_agent_by_slug(agent_slug, user)",
+      "line_start": 193,
+      "line_end": 200,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 1
+   },
+   {
+    "id": "F002",
+    "route_ids": [
+     "GET /api/model/chat/options"
+    ],
+    "title": "GET /api/model/chat/options: The chat-model catalogue endpoint is unauthenticated.",
+    "cwe": "CWE-862",
+    "claim": "The chat-model catalogue endpoint is unauthenticated. Any anonymous visitor can enumerate every chat model configured on the server (friendly names, descriptions, strengths, and whether it is a paid tier) by calling `GET /api/model/chat/options`, because the handler never checks `request.user` and has no `@requires` decorator, unlike the sibling endpoints in the same router (`/chat`, `/voice`, `/paint`) which all require an authenticated session. `ConversationAdapters.get_conversation_processor_options().all()` is a global queryset, not scoped to the caller.",
+    "request_shape": "GET /api/model/chat/options with no authentication (optional ?client=).",
+    "evidence": [
+     {
+      "file": "src/khoj/routers/api_model.py",
+      "quote": "@api_model.get(\"/chat/options\", response_model=Dict[str, Union[str, int]])\ndef get_chat_model_options(\n    request: Request,\n    client: Optional[str] = None,\n):\n    chat_models = ConversationAdapters.get_conversation_processor_options().all()",
+      "line_start": 22,
+      "line_end": 27,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 2
+   },
+   {
+    "id": "F003",
+    "route_ids": [
+     "POST /api/chat/share/fork"
+    ],
+    "title": "POST /api/chat/share/fork: Any authenticated user can fork any shared conversation by slug.",
+    "cwe": "CWE-639",
+    "claim": "Any authenticated user can fork any shared conversation by slug. The public copy stores the original conversation's `agent` reference, and the fork copies it into the forker's private conversation. `AgentAdapters.aget_conversation_agent_by_id` then loads that agent by id with no privacy check, so if the shared chat was created with another user's PRIVATE (even hidden) agent, the forker's subsequent chat runs with that agent's personality and chat model. The share read path (`get_shared_chat`) deliberately scrubs PRIVATE agent metadata, but the fork path does not, so the private agent leaks through the fork instead.",
+    "request_shape": "POST /api/chat/share/fork?public_conversation_slug=<slug> as any logged-in user.",
+    "evidence": [
+     {
+      "file": "src/khoj/routers/api_chat.py",
+      "quote": "@api_chat.post(\"/share/fork\")\n@requires([\"authenticated\"])\ndef fork_public_conversation(\n    request: Request,\n    common: CommonQueryParams,\n    public_conversation_slug: str,\n):\n    user = request.user.object\n\n    # Load Conversation History\n    public_conversation = PublicConversationAdapters.get_public_conversation_by_slug(public_conversation_slug)\n\n    # Duplicate Public Conversation to User's Private Conversation\n    new_conversation = ConversationAdapters.create_conversation_from_public_conversation(\n        user, public_conversation, request.user.client_app\n    )",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 3
+   }
+  ],
+  "ledger": {
+   "total": 0,
+   "cleared": 0,
+   "flagged": 0,
+   "unsure": 0,
+   "missing": 0
+  },
+  "calls": [
+   {
+    "label": "single",
+    "model": "subq-savant-latest",
+    "response_id": "resp_01a28625552d74d188691c96349bc411",
+    "input_tokens": 534793,
+    "cached_tokens": 534784,
+    "output_tokens": 48710,
+    "reasoning_tokens": 47541,
+    "latency_s": 584.045999999973,
+    "cost_usd": 0.02970374,
+    "ok": true,
+    "error": null
+   }
+  ],
+  "cost_usd": 0.029704,
+  "wall_s": 1336.11,
+  "status": "ok",
+  "error": null
+ }
+}

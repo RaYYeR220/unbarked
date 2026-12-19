@@ -1,0 +1,4728 @@
+{
+ "case": {
+  "id": "parse-server-ghsa-5f92-jrq3-28rc",
+  "repo": "https://github.com/parse-community/parse-server",
+  "language": "javascript",
+  "framework": "express",
+  "vulnerable_commit": "efb6cfefc388db1fa908cf6c7589e1b29b3cfbc3",
+  "fixed_commit": "1c58ef787894dcb67623c0fb889820ee1d2ddf1b",
+  "advisory_url": "https://github.com/advisories/GHSA-5f92-jrq3-28rc",
+  "fix_url": "https://github.com/parse-community/parse-server/commit/1c58ef787894dcb67623c0fb889820ee1d2ddf1b",
+  "affected_routes": [
+   "POST /parse/classes/:className",
+   "GET /parse/classes/:className",
+   "GET /parse/classes/:className/:objectId",
+   "PUT /parse/classes/:className/:objectId",
+   "DELETE /parse/classes/:className/:objectId"
+  ],
+  "root_files": [
+   "src/SharedRest.js"
+  ],
+  "expected_cwes": [
+   "CWE-862",
+   "CWE-284"
+  ]
+ },
+ "kind": "vuln",
+ "run": {
+  "run_id": "parse-server-ghsa-5f92-jrq3-28rc-vuln",
+  "arm": "full-fork",
+  "repo": "https://github.com/parse-community/parse-server",
+  "commit": "efb6cfefc388db1fa908cf6c7589e1b29b3cfbc3",
+  "pack": {
+   "repo": "https://github.com/parse-community/parse-server",
+   "commit": "efb6cfefc388db1fa908cf6c7589e1b29b3cfbc3",
+   "tier": 1,
+   "files": 216,
+   "total_tokens": 372739,
+   "dropped": {
+    "ext": 105,
+    "vendored": 2,
+    "test": 161
+   },
+   "over_budget": false,
+   "unmatched_files": [
+    "src/Routers/GraphQLRouter.js",
+    "src/GraphQL/loaders/defaultGraphQLMutations.js"
+   ],
+   "unmatched_done": true,
+   "reverified": true
+  },
+  "auth_model": {
+   "principals": [
+    "anonymous: visitor with no session token; aclGroup is ['*'] and only public ACL/CLP grants apply",
+    "user: authenticated _User via session token; aclGroup becomes ['*', userId, ...roleNames]",
+    "role member: user whose _Role graph yields role:<name> entries that ACLs and CLPs can grant to",
+    "master: caller presenting the master key; bypasses ACL/CLP but is restricted to masterKeyIps",
+    "maintenance: caller presenting the maintenance key; may modify internal/read-only fields, restricted to maintenanceKeyIps",
+    "read-only master: caller presenting readOnlyMasterKey; master-level reads but write routes reject it",
+    "app client: caller proving application identity with clientKey/javascriptKey/restAPIKey/dotNetKey; not a user principal",
+    "livequery client: websocket client identified by keyPairs plus optional sessionToken or masterKey",
+    "graphql viewer: GraphQL caller; same user/master/anonymous model as REST, mounted at graphQLPath",
+    "internal/cloud caller: server-side Auth.master principal (installationId 'cloud') used by Cloud Code, push, jobs and status handlers",
+    "webhook/service: outgoing hook calls authenticated with the configured webhookKey"
+   ],
+   "roles": [
+    "*",
+    "role:<name>",
+    "requiresAuthentication",
+    "authenticated",
+    "currentUser",
+    "pointerFields",
+    "readUserFields",
+    "writeUserFields",
+    "userField:<field>",
+    "master",
+    "maintenance",
+    "readOnlyMasterKey",
+    "default",
+    "additional",
+    "solo",
+    "_rperm",
+    "_wperm",
+    "masterKeyOnly",
+    "anonymous"
+   ],
+   "ownership": "Parse Server has no owner column or workspace/tenant hierarchy; every object carries an optional ACL (the REST `ACL` object, stored as `_rperm`/`_wperm` arrays) whose keys are the public marker `*`, individual `_User` objectIds, or `role:<name>` strings, each with read/write bits. An operation is allowed only when that object ACL and the class-level permissions (CLP) for the class and operation both allow it; CLPs can additionally require authentication, a specific user or role, or pointer-based ownership (`pointerFields`, `readUserFields`, `writeUserFields`) that rewrites queries to rows whose user-pointer field (or array) contains the caller. Role membership lives in the `_Role` class as `users` and `roles` relations and is resolved recursively per request; `_Session` rows are implicitly scoped to their owning user for non-master callers, and `_User` rows get a private ACL by default when `enforcePrivateUsers` is on. Sharing is therefore ACL/role-based rather than organizational, and separate applications are isolated only by `appId` because one process can host many apps through AppCache. Protected fields and pointer permissions add field- and row-level scoping on top of ACL/CLP.",
+   "guards": [
+    {
+     "name": "promiseEnforceMasterKeyAccess",
+     "kind": "middleware",
+     "enforces": "Rejects any request whose Auth object is not master-key authenticated; applied per-route in PromiseRouter declarations for hooks, schemas, jobs, push, config, logs, audiences, security, aggregate and cloud-code endpoints.",
+     "evidence": [
+      {
+       "file": "src/middlewares.js",
+       "quote": "export function promiseEnforceMasterKeyAccess(request) {\n  if (!request.auth.isMaster) {\n    throw createSanitizedHttpError(403, 'unauthorized: master key is required', request.config);\n  }\n  return Promise.resolve();\n}",
+       "line_start": 1,
+       "line_end": 1,
+       "verified": true
+      }
+     ]
+    },
+    {
+     "name": "enforceMasterKeyAccess",
+     "kind": "middleware",
+     "enforces": "Express-middleware version of the master-key requirement, used on raw Express routes such as DELETE /files/:filename.",
+     "evidence": [
+      {
+       "file": "src/middlewares.js",
+       "quote": "export function enforceMasterKeyAccess(req, res, next) {\n  if (!req.auth.isMaster) {\n    const error = createSanitizedHttpError(403, 'unauthorized: master key is required', req.config);\n    res.status(error.status);\n    res.end(`{\"error\":\"${error.message}\"}`);\n    return;\n  }\n  next();\n}",
+       "line_start": 1,
+       "line_end": 1,
+       "verified": true
+      }
+     ]
+    },
+    {
+     "name": "handleParseHeaders (maintenance principal)",
+     "kind": "middleware",
+     "enforces": "Grants the maintenance principal only when the maintenance key matches and the caller IP is allowed; otherwise the request falls through to master/user/anonymous handling.",
+     "evidence": [
+      {
+       "file": "src/middlewares.js",
+       "quote": "    if (checkIp(clientIp, req.config.maintenanceKeyIps || [], req.config.maintenanceKeyIpsStore)) {\n      req.auth = new auth.Auth({\n        config: req.config,\n        installationId: info.installationId,\n        isMaintenance: true,\n      });\n      next();\n      return;\n    }",
+       "line_start": 1,
+       "line_end": 1,
+       "verified": true
+      }
+     ]
+    },
+    {
+     "name": "masterKeyIps check",
+     "kind": "middleware",
+     "enforces": "Demotes a master-key request to unauthenticated (HTTP 403) when the client IP is not in the configured masterKeyIps list.",
+     "evidence": [
+      {
+       "file": "src/middlewares.js",
+       "quote": "  if (isMaster && !checkIp(clientIp, req.config.masterKeyIps || [], req.config.masterKeyIpsStore)) {\n    const log = req.config?.loggerController || defaultLogger;\n    log.error(\n      `Request using master key rejected as the request IP address '${clientIp}' is not set in Parse Server option 'masterKeyIps'.`\n    );\n    isMaster = false;\n    const error = new Error();\n    error.status = 403;\n    error.message = `unauthorized`;\n    throw error;\n  }",
+       "line_start": 1,
+       "line_end": 1,
+       "verified": true
+      }
+     ]
+    },
+    {
+     "name": "checkIp",
+     "kind": "helper",
+     "enforces": "Matches a client IP against configured IPv4/IPv6 addresses, subnets and allow-all ranges with a cached net.BlockList; backs the master and maintenance key IP restrictions.",
+     "evidence": [
+      {
+       "file": "src/middlewares.js",
+       "quote": "  if (store.get(ip)) { return true; }\n  if (store.get('allowAllIpv4') && incomingIpIsV4) { return true; }\n  if (store.get('allowAllIpv6') && !incomingIpIsV4) { return true; }\n  const result = blockList.check(ip, incomingIpIsV4 ? 'ipv4' : 'ipv6');",
+       "line_start": 1,
+       "line_end": 1,
+       "verified": true
+      }
+     ]
+    },
+    {
+     "name": "Auth.prototype.isUnauthenticated",
+     "kind": "helper",
+     "enforces": "Treats a request as unauthenticated only when it has no master, maintenance or user principal; rest.js uses this to require a session for _User deletes and updates.",
+     "evidence": [
+      {
+       "file": "src/Auth.js",
+       "quote": "Auth.prototype.isUnauthenticated = function () {\n  if (this.isMaster) {\n    return false;\n  }\n  if (this.isMaintenance) {\n    return false;\n  }\n  if (this.user) {\n    return false;\n  }\n  return true;\n};",
+       "line_start": 1,
+       "line_end": 1,
+       "verified": true
+      }
+     ]
+    },
+    {
+     "name": "Auth.prototype.getUserRoles",
+     "kind": "helper",
+     "enforces": "Returns no roles for master, maintenance or anonymous callers; otherwise lazily resolves and caches the caller's full role closure, which is appended to ACL groups.",
+     "evidence": [
+      {
+       "file": "src/Auth.js",
+       "quote": "Auth.prototype.getUserRoles = function () {\n  if (this.isMaster || this.isMaintenance || !this.user) {\n    return Promise.resolve([]);\n  }\n  if (this.fetchedRoles) {\n    return Promise.resolve(this.userRoles);\n  }\n  if (this.rolePromise) {\n    return this.rolePromise;\n  }\n  this.rolePromise = this._loadRoles();\n  return this.rolePromise;\n};",
+       "line_start": 1,
+       "line_end": 1,
+       "verified": true
+      }
+     ]
+    },
+    {
+     "name": "enforceRoleSecurity",
+     "kind": "helper",
+     "enforces": "Blocks non-master/non-maintenance clients from find/delete on _Installation and from all operations on volatile master-only classes (_JobStatus, _PushStatus, _Hooks, _GlobalConfig, _JobSchedule, _Idempotency); also blocks read-only master key from create/update/delete.",
+     "evidence": [
+      {
+       "file": "src/SharedRest.js",
+       "quote": "  if (className === '_Installation' && !auth.isMaster && !auth.isMaintenance) {\n    if (method === 'delete' || method === 'find') {\n      throw createSanitizedError(\n        Parse.Error.OPERATION_FORBIDDEN,\n        `Clients aren't allowed to perform the ${method} operation on the installation collection.`,\n        config\n      );\n    }\n  }",
+       "line_start": 1,
+       "line_end": 1,
+       "verified": true
+      }
+     ]
+    },
+    {
+     "name": "SchemaController.testPermissions",
+     "kind": "policy",
+     "enforces": "Returns true when the operation has no CLP entry (legacy default), when '*' is allowed, or when any aclGroup member (user id or role:name) is explicitly allowed; otherwise false.",
+     "evidence": [
+      {
+       "file": "src/Controllers/SchemaController.js",
+       "quote": "  static testPermissions(classPermissions: ?any, aclGroup: string[], operation: string): boolean {\n    if (!classPermissions || !classPermissions[operation]) {\n      return true;\n    }\n    const perms = classPermissions[operation];\n    if (perms['*']) {\n      return true;\n    }\n    // Check permissions against the aclGroup provided (array of userId/roles)\n    if (\n      aclGroup.some(acl => {\n        return perms[acl] === true;\n      })\n    ) {\n      return true;\n    }\n    return false;\n  }",
+       "line_start": 1,
+       "line_end": 1,
+       "verified": true
+      }
+     ]
+    },
+    {
+     "name": "SchemaController.validatePermission",
+     "kind": "policy",
+     "enforces": "Throws OPERATION_FORBIDDEN when the CLP does not allow the operation, with special handling for requiresAuthentication, pointer-field read/write permissions, and create lockdown.",
+     "evidence": [
+      {
+       "file": "src/Controllers/SchemaController.js",
+       "quote": "    throw createSanitizedError(\n      Parse.Error.OPERATION_FORBIDDEN,\n      `Permission denied for action ${operation} on class ${className}.`,\n      config\n    );",
+       "line_start": 1,
+       "line_end": 1,
+       "verified": true
+      }
+     ]
+    },
+    {
+     "name": "addReadACL / addWriteACL",
+     "kind": "helper",
+     "enforces": "Intersects every non-master query with the object ACL arrays: reads require _rperm to contain '*', the caller's user id or one of their roles (or be null); writes require _wperm to contain the caller (or be null).",
+     "evidence": [
+      {
+       "file": "src/Controllers/DatabaseController.js",
+       "quote": "function addReadACL(query, acl) {\n  const newQuery = _.cloneDeep(query);\n  //Can't be any existing '_rperm' query, we don't allow client queries on that, no need to $and\n  newQuery._rperm = { $in: [null, '*', ...acl] };\n  return newQuery;\n}",
+       "line_start": 1,
+       "line_end": 1,
+       "verified": true
+      }
+     ]
+    },
+    {
+     "name": "DatabaseController.addPointerPermissions",
+     "kind": "helper",
+     "enforces": "When CLP pointerFields/readUserFields/writeUserFields are configured, rewrites the query so a pointer field equals the caller's _User pointer, or an array field contains it.",
+     "evidence": [
+      {
+       "file": "src/Controllers/DatabaseController.js",
+       "quote": "    if (schema.testPermissionsForClassName(className, aclGroup, operation)) {\n      return query;\n    }",
+       "line_start": 1,
+       "line_end": 1,
+       "verified": true
+      }
+     ]
+    },
+    {
+     "name": "DatabaseController.addProtectedFields",
+     "kind": "helper",
+     "enforces": "Computes the protected-field names for the caller by intersecting '*' / authenticated / role / user-id / userField-pointer rule sets; returns null when the caller is fetching their own object.",
+     "evidence": [
+      {
+       "file": "src/Controllers/DatabaseController.js",
+       "quote": "    const protectedFields = perms.protectedFields;\n    if (!protectedFields) { return null; }\n\n    if (aclGroup.indexOf(query.objectId) > -1) { return null; }",
+       "line_start": 1,
+       "line_end": 1,
+       "verified": true
+      }
+     ]
+    },
+    {
+     "name": "filterSensitiveData",
+     "kind": "helper",
+     "enforces": "Deletes protected fields and all underscore-prefixed internal fields, hides authData from non-master non-owner _User reads, and strips sessionToken/password internals.",
+     "evidence": [
+      {
+       "file": "src/Controllers/DatabaseController.js",
+       "quote": "  if (!isUserClass || isMaster) {\n    return object;\n  }\n\n  if (aclGroup.indexOf(object.objectId) > -1) {\n    return object;\n  }\n  delete object.authData;\n  return object;",
+       "line_start": 1,
+       "line_end": 1,
+       "verified": true
+      }
+     ]
+    },
+    {
+     "name": "RestQuery _Session ownership scoping",
+     "kind": "helper",
+     "enforces": "For non-master queries on _Session, requires a user and ANDs the query with user = current user pointer, so a user can only read their own sessions.",
+     "evidence": [
+      {
+       "file": "src/RestQuery.js",
+       "quote": "  if (!this.auth.isMaster) {\n    if (this.className == '_Session') {\n      if (!this.auth.user) {\n        throw createSanitizedError(Parse.Error.INVALID_SESSION_TOKEN, 'Invalid session token', config);\n      }\n      this.restWhere = {\n        $and: [\n          this.restWhere,\n          {\n            user: {\n              __type: 'Pointer',\n              className: '_User',\n              objectId: this.auth.user.id,\n            },\n          },\n        ],\n      };\n    }\n  }",
+       "line_start": 1,
+       "line_end": 1,
+       "verified": true
+      }
+     ]
+    },
+    {
+     "name": "getUserAndRoleACL",
+     "kind": "helper",
+     "enforces": "Builds the aclGroup used for ACL/CLP checks as ['*'] plus the caller's userId and all role names; master bypasses.",
+     "evidence": [
+      {
+       "file": "src/RestQuery.js",
+       "quote": "_UnsafeRestQuery.prototype.getUserAndRoleACL = function () {\n  if (this.auth.isMaster) {\n    return Promise.resolve();\n  }\n\n  this.findOptions.acl = ['*'];\n\n  if (this.auth.user) {\n    return this.auth.getUserRoles().then(roles => {\n      this.findOptions.acl = this.findOptions.acl.concat(roles, [this.auth.user.id]);\n      return;\n    });\n  } else {\n    return Promise.resolve();\n  }\n};",
+       "line_start": 1,
+       "line_end": 1,
+       "verified": true
+      }
+     ]
+    },
+    {
+     "name": "denyProtectedFields",
+     "kind": "helper",
+     "enforces": "Rejects a query with OPERATION_FORBIDDEN if its where clause (including $or/$and/$nor subqueries) constrains on a field protected from the caller.",
+     "evidence": [
+      {
+       "file": "src/RestQuery.js",
+       "quote": "    for (const key of protectedFields) {\n      if (key in where) {\n        throw createSanitizedError(\n          Parse.Error.OPERATION_FORBIDDEN,\n          `This user is not allowed to query ${key} on class ${this.className}`,\n          this.config\n        );\n      }\n    }",
+       "line_start": 1,
+       "line_end": 1,
+       "verified": true
+      }
+     ]
+    },
+    {
+     "name": "RestWrite.handleSession (session required)",
+     "kind": "helper",
+     "enforces": "Requires a user, master or maintenance principal to create/update _Session objects.",
+     "evidence": [
+      {
+       "file": "src/RestWrite.js",
+       "quote": "  if (!this.auth.user && !this.auth.isMaster && !this.auth.isMaintenance) {\n    throw new Parse.Error(Parse.Error.INVALID_SESSION_TOKEN, 'Session token required.');\n  }",
+       "line_start": 1,
+       "line_end": 1,
+       "verified": true
+      }
+     ]
+    },
+    {
+     "name": "RestWrite.handleSession (ownership)",
+     "kind": "helper",
+     "enforces": "For non-master _Session updates, ANDs the update query with user = current user and rejects changes to user, installationId or sessionToken.",
+     "evidence": [
+      {
+       "file": "src/RestWrite.js",
+       "quote": "    if (!this.auth.isMaster) {\n      this.query = {\n        $and: [\n          this.query,\n          {\n            user: {\n              __type: 'Pointer',\n              className: '_User',\n              objectId: this.auth.user.id,\n            },\n          },\n        ],\n      };\n    }",
+       "line_start": 1,
+       "line_end": 1,
+       "verified": true
+      }
+     ]
+    },
+    {
+     "name": "RestWrite.handleAuthData (account-linking guard)",
+     "kind": "helper",
+     "enforces": "Rejects linking authData that already belongs to another user (ACCOUNT_ALREADY_LINKED), after running provider validation to avoid account enumeration.",
+     "evidence": [
+      {
+       "file": "src/RestWrite.js",
+       "quote": "  if (results.length > 1 || foundUserIsNotCurrentUser) {\n    // To avoid https://github.com/parse-community/parse-server/security/advisories/GHSA-8w3j-g983-8jh5\n    // Let's run some validation before throwing\n    await Auth.handleAuthDataValidation(authData, this, userResult);\n    throw new Parse.Error(Parse.Error.ACCOUNT_ALREADY_LINKED, 'this auth is already used');\n  }",
+       "line_start": 1,
+       "line_end": 1,
+       "verified": true
+      }
+     ]
+    },
+    {
+     "name": "RestWrite.filteredObjectsByACL",
+     "kind": "helper",
+     "enforces": "For non-master/non-maintenance callers, filters matched user records to those without an ACL (legacy) or with a non-empty ACL, so locked-out users (empty ACL) cannot be matched by authData login/linking.",
+     "evidence": [
+      {
+       "file": "src/RestWrite.js",
+       "quote": "RestWrite.prototype.filteredObjectsByACL = function (objects) {\n  if (this.auth.isMaster || this.auth.isMaintenance) {\n    return objects;\n  }\n  return objects.filter(object => {\n    if (!object.ACL) {\n      return true; // legacy users that have no ACL field on them\n    }\n    // Regular users that have been locked out.\n    return object.ACL && Object.keys(object.ACL).length > 0;\n  });\n};",
+       "line_start": 1,
+       "line_end": 1,
+       "verified": true
+      }
+     ]
+    },
+    {
+     "name": "ClassesRouter.handleGet (_User session token)",
+     "kind": "helper",
+     "enforces": "Removes sessionToken from any _User read, except it returns the caller's own session token when they fetch their own record.",
+     "evidence": [
+      {
+       "file": "src/Routers/ClassesRouter.js",
+       "quote": "        if (this.className(req) === '_User') {\n          delete response.results[0].sessionToken;\n\n          const user = response.results[0];\n\n          if (req.auth.user && user.objectId == req.auth.user.id) {\n            // Force the session token\n            response.results[0].sessionToken = req.info.sessionToken;\n          }\n        }",
+       "line_start": 1,
+       "line_end": 1,
+       "verified": true
+      }
+     ]
+    },
+    {
+     "name": "UsersRouter.handleLogInAs",
+     "kind": "middleware",
+     "enforces": "Only master-key callers can mint a session for another user; read-only master is rejected separately.",
+     "evidence": [
+      {
+       "file": "src/Routers/UsersRouter.js",
+       "quote": "    if (!req.auth.isMaster) {\n      throw createSanitizedError(\n        Parse.Error.OPERATION_FORBIDDEN,\n        'master key is required',\n        req.config\n      );\n    }",
+       "line_start": 1,
+       "line_end": 1,
+       "verified": true
+      }
+     ]
+    },
+    {
+     "name": "checkIfUserHasProvidedConfiguredProvidersForLogin",
+     "kind": "helper",
+     "enforces": "After a user is found, requires the caller to supply every configured 'additional' auth provider unless a 'solo' provider was provided, implementing MFA-style stacking.",
+     "evidence": [
+      {
+       "file": "src/Auth.js",
+       "quote": "  throw new Parse.Error(\n    Parse.Error.OTHER_CAUSE,\n    `Missing additional authData ${additionProvidersNotFound.join(',')}`\n  );",
+       "line_start": 1,
+       "line_end": 1,
+       "verified": true
+      }
+     ]
+    },
+    {
+     "name": "builtInTriggerValidator",
+     "kind": "policy",
+     "enforces": "Validator objects attached to cloud functions/triggers can require a logged-in user, master key, roles, user keys and field types before the handler runs.",
+     "evidence": [
+      {
+       "file": "src/triggers.js",
+       "quote": "  if (options.requireMaster && !request.master) {\n    throw 'Validation failed. Master key is required to complete this request.';\n  }",
+       "line_start": 1,
+       "line_end": 1,
+       "verified": true
+      }
+     ]
+    },
+    {
+     "name": "enforceMasterKeyAccess (GraphQL)",
+     "kind": "helper",
+     "enforces": "Throws OPERATION_FORBIDDEN unless the GraphQL context auth is master; used by schema and cloud-config queries/mutations.",
+     "evidence": [
+      {
+       "file": "src/GraphQL/parseGraphQLUtils.js",
+       "quote": "export function enforceMasterKeyAccess(auth, config) {\n  if (!auth.isMaster) {\n    throw createSanitizedError(\n      Parse.Error.OPERATION_FORBIDDEN,\n      'unauthorized: master key is required',\n      config\n    );\n  }\n}",
+       "line_start": 1,
+       "line_end": 1,
+       "verified": true
+      }
+     ]
+    },
+    {
+     "name": "IntrospectionControlPlugin",
+     "kind": "policy",
+     "enforces": "Blocks introspection queries for non-master/non-maintenance GraphQL callers unless graphQLPublicIntrospection is enabled.",
+     "evidence": [
+      {
+       "file": "src/GraphQL/ParseGraphQLServer.js",
+       "quote": "      if (isIntrospectionQuery) {\n        throw new GraphQLError('Introspection is not allowed', {\n          extensions: {\n            http: {\n              status: 403,\n            },\n          }\n        });\n      }",
+       "line_start": 1,
+       "line_end": 1,
+       "verified": true
+      }
+     ]
+    },
+    {
+     "name": "ParseLiveQueryServer._handleSubscribe (CLP)",
+     "kind": "policy",
+     "enforces": "On subscribe, builds aclGroup from '*' plus the caller's user id and calls validatePermission with the class CLP and the get/find operation; _Session queries are additionally scoped to the user.",
+     "evidence": [
+      {
+       "file": "src/LiveQuery/ParseLiveQueryServer.ts",
+       "quote": "      await SchemaController.validatePermission(\n        classLevelPermissions,\n        className,\n        aclGroup,\n        op\n      );",
+       "line_start": 1,
+       "line_end": 1,
+       "verified": true
+      }
+     ]
+    },
+    {
+     "name": "ParseLiveQueryServer._matchesACL",
+     "kind": "helper",
+     "enforces": "Allows an event when the object has no ACL, public read, or the client holds the master key; otherwise verifies the subscription or client session token against the ACL (user or role).",
+     "evidence": [
+      {
+       "file": "src/LiveQuery/ParseLiveQueryServer.ts",
+       "quote": "    if (!acl || acl.getPublicReadAccess() || client.hasMasterKey) {\n      return true;\n    }",
+       "line_start": 1,
+       "line_end": 1,
+       "verified": true
+      }
+     ]
+    },
+    {
+     "name": "FilesRouter.createHandler (upload authorization)",
+     "kind": "middleware",
+     "enforces": "Allows uploads for master, or according to fileUpload.enableForAnonymousUser/enableForAuthenticatedUser/enableForPublic; also applies file extension restrictions for non-master.",
+     "evidence": [
+      {
+       "file": "src/Routers/FilesRouter.js",
+       "quote": "    const isLinked = user && Parse.AnonymousUtils.isLinked(user);\n    if (!isMaster && !config.fileUpload.enableForAnonymousUser && isLinked) {\n      next(\n        new Parse.Error(Parse.Error.FILE_SAVE_ERROR, 'File upload by anonymous user is disabled.')\n      );\n      return;\n    }",
+       "line_start": 1,
+       "line_end": 1,
+       "verified": true
+      }
+     ]
+    },
+    {
+     "name": "GlobalConfigRouter.getGlobalConfig (masterKeyOnly)",
+     "kind": "helper",
+     "enforces": "For non-master callers, removes any GlobalConfig parameter flagged masterKeyOnly from the response.",
+     "evidence": [
+      {
+       "file": "src/Routers/GlobalConfigRouter.js",
+       "quote": "        if (!req.auth.isMaster && globalConfig.masterKeyOnly !== undefined) {\n          for (const param in globalConfig.params) {\n            if (globalConfig.masterKeyOnly[param]) {\n              delete globalConfig.params[param];\n              delete globalConfig.masterKeyOnly[param];\n            }\n          }\n        }",
+       "line_start": 1,
+       "line_end": 1,
+       "verified": true
+      }
+     ]
+    },
+    {
+     "name": "PagesRouter.readFile",
+     "kind": "middleware",
+     "enforces": "Refuses to read any file outside the configured pagesPath after path normalization.",
+     "evidence": [
+      {
+       "file": "src/Routers/PagesRouter.js",
+       "quote": "    // Abort if the path is outside of the path directory scope\n    if (!normalizedPath.startsWith(this.pagesPath + path.sep)) {\n      throw errors.fileOutsideAllowedScope;\n    }",
+       "line_start": 1,
+       "line_end": 1,
+       "verified": true
+      }
+     ]
+    }
+   ],
+   "route_patterns": [
+    {
+     "regex": "this\\.route\\(\\s*'(POST|GET|PUT|DELETE)'\\s*,\\s*'([^']+)'",
+     "globs": [
+      "src/Routers/*.js"
+     ],
+     "method_group": 1,
+     "path_group": 2,
+     "note": "PromiseRouter.route(method, path, ...handlers) registrations with a literal method and single-quoted path; spans multi-line calls."
+    },
+    {
+     "regex": "this\\.route\\(\\s*'(POST|GET|PUT|DELETE)'\\s*,\\s*`([^`]+)`",
+     "globs": [
+      "src/Routers/PagesRouter.js"
+     ],
+     "method_group": 1,
+     "path_group": 2,
+     "note": "PromiseRouter.route registrations with a template-literal path (pages router endpoints)."
+    },
+    {
+     "regex": "this\\.route\\(\\s*route\\.method\\s*,\\s*`([^`]+)`",
+     "globs": [
+      "src/Routers/PagesRouter.js"
+     ],
+     "method_group": null,
+     "path_group": 1,
+     "note": "Dynamically configured pages custom routes; method comes from config, path is the template literal."
+    },
+    {
+     "regex": "router\\.(get|post|put|delete)\\(\\s*'([^']+)'",
+     "globs": [
+      "src/Routers/FilesRouter.js"
+     ],
+     "method_group": 1,
+     "path_group": 2,
+     "note": "Express router method registrations for file upload/download/metadata/delete routes."
+    },
+    {
+     "regex": "router\\.route\\(\\s*'(POST|GET|PUT|DELETE)'\\s*,\\s*batchPath",
+     "globs": [
+      "src/batch.js"
+     ],
+     "method_group": 1,
+     "path_group": null,
+     "note": "Batch endpoint registration; the path is the batchPath constant ('/batch')."
+    },
+    {
+     "regex": "api\\.use\\(\\s*'(/health)'",
+     "globs": [
+      "src/ParseServer.ts"
+     ],
+     "method_group": null,
+     "path_group": 1,
+     "note": "Health endpoint registered directly on the Parse Express app (all methods)."
+    },
+    {
+     "regex": "parseGraphQLSchema\\.addGraphQL(Query|Mutation)\\(\\s*([^,]+),",
+     "globs": [
+      "src/GraphQL/loaders/*.js"
+     ],
+     "method_group": 1,
+     "path_group": 2,
+     "note": "GraphQL query/mutation operation registration; group 2 is the operation name (literal or variable)."
+    },
+    {
+     "regex": "case '(connect|subscribe|update|unsubscribe)':",
+     "globs": [
+      "src/LiveQuery/ParseLiveQueryServer.ts"
+     ],
+     "method_group": null,
+     "path_group": 1,
+     "note": "LiveQuery websocket protocol operations dispatched in the message handler switch."
+    },
+    {
+     "regex": "app\\.(get)\\(\\s*this\\.config\\.playgroundPath",
+     "globs": [
+      "src/GraphQL/ParseGraphQLServer.js"
+     ],
+     "method_group": 1,
+     "path_group": null,
+     "note": "GraphQL Playground UI route; path is the configured playgroundPath."
+    }
+   ],
+   "route_files": [
+    "src/ParseServer.ts",
+    "src/batch.js",
+    "src/Routers/AggregateRouter.js",
+    "src/Routers/AnalyticsRouter.js",
+    "src/Routers/AudiencesRouter.js",
+    "src/Routers/ClassesRouter.js",
+    "src/Routers/CloudCodeRouter.js",
+    "src/Routers/FeaturesRouter.js",
+    "src/Routers/FilesRouter.js",
+    "src/Routers/FunctionsRouter.js",
+    "src/Routers/GlobalConfigRouter.js",
+    "src/Routers/GraphQLRouter.js",
+    "src/Routers/HooksRouter.js",
+    "src/Routers/IAPValidationRouter.js",
+    "src/Routers/InstallationsRouter.js",
+    "src/Routers/LogsRouter.js",
+    "src/Routers/PagesRouter.js",
+    "src/Routers/PublicAPIRouter.js",
+    "src/Routers/PurgeRouter.js",
+    "src/Routers/PushRouter.js",
+    "src/Routers/RolesRouter.js",
+    "src/Routers/SchemasRouter.js",
+    "src/Routers/SecurityRouter.js",
+    "src/Routers/SessionsRouter.js",
+    "src/Routers/UsersRouter.js",
+    "src/GraphQL/loaders/configMutations.js",
+    "src/GraphQL/loaders/configQueries.js",
+    "src/GraphQL/loaders/defaultGraphQLMutations.js",
+    "src/GraphQL/loaders/defaultGraphQLQueries.js",
+    "src/GraphQL/loaders/defaultRelaySchema.js",
+    "src/GraphQL/loaders/filesMutations.js",
+    "src/GraphQL/loaders/functionsMutations.js",
+    "src/GraphQL/loaders/parseClassMutations.js",
+    "src/GraphQL/loaders/parseClassQueries.js",
+    "src/GraphQL/loaders/schemaMutations.js",
+    "src/GraphQL/loaders/schemaQueries.js",
+    "src/GraphQL/loaders/usersMutations.js",
+    "src/GraphQL/loaders/usersQueries.js",
+    "src/GraphQL/ParseGraphQLServer.js",
+    "src/LiveQuery/ParseLiveQueryServer.ts"
+   ],
+   "notes": "The Express app is assembled in ParseServer.app: the files router is mounted at '/' before body parsing, then the pages (or legacy public API) router, then JSON parsing, handleParseHeaders, handleParseSession, all PromiseRouter routes, and finally handleParseErrors. App identity is resolved per request from X-Parse-Application-Id (or basic auth/body), and Config.get(appId) returns that app's configuration, so one process can host multiple isolated apps. handleParseHeaders establishes the principal (maintenance, master, read-only master, JWT user, session user, or anonymous), while handleParseSession resolves a session token into a user Auth later. Master and maintenance keys are IP-restricted (masterKeyIps/maintenanceKeyIps default to localhost), and readOnlyMasterKey shares master reads but writes are rejected in enforceRoleSecurity and individual handlers. The GraphQL endpoint is mounted separately at graphQLPath with its own handleParseHeaders/handleParseSession; Apollo context carries auth, and introspection is blocked for non-master callers unless graphQLPublicIntrospection is enabled. LiveQuery is a websocket protocol rather than Express routing: clients connect with keyPairs plus optional sessionToken/masterKey, each subscription is checked against CLP on subscribe, and ACL/CLP are re-checked per delivered event. The batch endpoint (/batch) reuses the outer request's auth and dispatches each sub-request through the same PromiseRouter, optionally in a database transaction. File GET routes (/files/:appId/:filename and metadata) have no auth middleware and serve files publicly by design, while DELETE /files/:filename requires the master key. Cloud Code functions, jobs and triggers are registered dynamically at runtime via Parse.Cloud APIs (triggers.addFunction/addJob/addTrigger) and reached through /functions/:functionName and /jobs/:jobName; validator objects can require a user, master key, roles or fields. PagesRouter serves configured custom routes and a static /apps directory when pages.enableRouter is set, with readFile confining access to pagesPath. Express static/mount registrations such as router.use('/apps', express.static(public_html)), app.use(mountPath, this.app) and the repeated app.use(graphQLPath, ...) middleware chain are mounts rather than terminal routes and are not captured by the route patterns above."
+  },
+  "routes": [
+   {
+    "id": "R0001",
+    "method": "GET",
+    "path": null,
+    "file": "src/GraphQL/ParseGraphQLServer.js",
+    "line": 190,
+    "decl": "app.get("
+   },
+   {
+    "id": "R0002",
+    "method": "MUTATION",
+    "path": "'updateCloudConfig'",
+    "file": "src/GraphQL/loaders/configMutations.js",
+    "line": 72,
+    "decl": "parseGraphQLSchema.addGraphQLMutation('updateCloudConfig', updateCloudConfigMutation, true, true);"
+   },
+   {
+    "id": "R0003",
+    "method": "QUERY",
+    "path": "'cloudConfig'",
+    "file": "src/GraphQL/loaders/configQueries.js",
+    "line": 45,
+    "decl": "parseGraphQLSchema.addGraphQLQuery('cloudConfig', {"
+   },
+   {
+    "id": "R0004",
+    "method": "QUERY",
+    "path": "'health'",
+    "file": "src/GraphQL/loaders/defaultGraphQLQueries.js",
+    "line": 7,
+    "decl": "parseGraphQLSchema.addGraphQLQuery("
+   },
+   {
+    "id": "R0005",
+    "method": "QUERY",
+    "path": "'node'",
+    "file": "src/GraphQL/loaders/defaultRelaySchema.js",
+    "line": 48,
+    "decl": "parseGraphQLSchema.addGraphQLQuery('node', nodeField, true);"
+   },
+   {
+    "id": "R0006",
+    "method": "MUTATION",
+    "path": "'createFile'",
+    "file": "src/GraphQL/loaders/filesMutations.js",
+    "line": 91,
+    "decl": "parseGraphQLSchema.addGraphQLMutation('createFile', createMutation, true, true);"
+   },
+   {
+    "id": "R0007",
+    "method": "MUTATION",
+    "path": "'callCloudCode'",
+    "file": "src/GraphQL/loaders/functionsMutations.js",
+    "line": 71,
+    "decl": "parseGraphQLSchema.addGraphQLMutation('callCloudCode', callCloudCodeMutation, true, true);"
+   },
+   {
+    "id": "R0008",
+    "method": "MUTATION",
+    "path": "createGraphQLMutationName",
+    "file": "src/GraphQL/loaders/parseClassMutations.js",
+    "line": 157,
+    "decl": "parseGraphQLSchema.addGraphQLMutation(createGraphQLMutationName, createGraphQLMutation);"
+   },
+   {
+    "id": "R0009",
+    "method": "MUTATION",
+    "path": "updateGraphQLMutationName",
+    "file": "src/GraphQL/loaders/parseClassMutations.js",
+    "line": 267,
+    "decl": "parseGraphQLSchema.addGraphQLMutation(updateGraphQLMutationName, updateGraphQLMutation);"
+   },
+   {
+    "id": "R0010",
+    "method": "MUTATION",
+    "path": "deleteGraphQLMutationName",
+    "file": "src/GraphQL/loaders/parseClassMutations.js",
+    "line": 332,
+    "decl": "parseGraphQLSchema.addGraphQLMutation(deleteGraphQLMutationName, deleteGraphQLMutation);"
+   },
+   {
+    "id": "R0011",
+    "method": "QUERY",
+    "path": "getGraphQLQueryName",
+    "file": "src/GraphQL/loaders/parseClassQueries.js",
+    "line": 66,
+    "decl": "parseGraphQLSchema.addGraphQLQuery(getGraphQLQueryName, {"
+   },
+   {
+    "id": "R0012",
+    "method": "QUERY",
+    "path": "findGraphQLQueryName",
+    "file": "src/GraphQL/loaders/parseClassQueries.js",
+    "line": 95,
+    "decl": "parseGraphQLSchema.addGraphQLQuery(findGraphQLQueryName, {"
+   },
+   {
+    "id": "R0013",
+    "method": "MUTATION",
+    "path": "'createClass'",
+    "file": "src/GraphQL/loaders/schemaMutations.js",
+    "line": 60,
+    "decl": "parseGraphQLSchema.addGraphQLMutation('createClass', createClassMutation, true, true);"
+   },
+   {
+    "id": "R0014",
+    "method": "MUTATION",
+    "path": "'updateClass'",
+    "file": "src/GraphQL/loaders/schemaMutations.js",
+    "line": 117,
+    "decl": "parseGraphQLSchema.addGraphQLMutation('updateClass', updateClassMutation, true, true);"
+   },
+   {
+    "id": "R0015",
+    "method": "MUTATION",
+    "path": "'deleteClass'",
+    "file": "src/GraphQL/loaders/schemaMutations.js",
+    "line": 163,
+    "decl": "parseGraphQLSchema.addGraphQLMutation('deleteClass', deleteClassMutation, true, true);"
+   },
+   {
+    "id": "R0016",
+    "method": "QUERY",
+    "path": "'class'",
+    "file": "src/GraphQL/loaders/schemaQueries.js",
+    "line": 21,
+    "decl": "parseGraphQLSchema.addGraphQLQuery("
+   },
+   {
+    "id": "R0017",
+    "method": "QUERY",
+    "path": "'classes'",
+    "file": "src/GraphQL/loaders/schemaQueries.js",
+    "line": 51,
+    "decl": "parseGraphQLSchema.addGraphQLQuery("
+   },
+   {
+    "id": "R0018",
+    "method": "MUTATION",
+    "path": "'signUp'",
+    "file": "src/GraphQL/loaders/usersMutations.js",
+    "line": 72,
+    "decl": "parseGraphQLSchema.addGraphQLMutation('signUp', signUpMutation, true, true);"
+   },
+   {
+    "id": "R0019",
+    "method": "MUTATION",
+    "path": "'logInWith'",
+    "file": "src/GraphQL/loaders/usersMutations.js",
+    "line": 149,
+    "decl": "parseGraphQLSchema.addGraphQLMutation('logInWith', logInWithMutation, true, true);"
+   },
+   {
+    "id": "R0020",
+    "method": "MUTATION",
+    "path": "'logIn'",
+    "file": "src/GraphQL/loaders/usersMutations.js",
+    "line": 213,
+    "decl": "parseGraphQLSchema.addGraphQLMutation('logIn', logInMutation, true, true);"
+   },
+   {
+    "id": "R0021",
+    "method": "MUTATION",
+    "path": "'logOut'",
+    "file": "src/GraphQL/loaders/usersMutations.js",
+    "line": 243,
+    "decl": "parseGraphQLSchema.addGraphQLMutation('logOut', logOutMutation, true, true);"
+   },
+   {
+    "id": "R0022",
+    "method": "MUTATION",
+    "path": "'resetPassword'",
+    "file": "src/GraphQL/loaders/usersMutations.js",
+    "line": 279,
+    "decl": "parseGraphQLSchema.addGraphQLMutation('resetPassword', resetPasswordMutation, true, true);"
+   },
+   {
+    "id": "R0023",
+    "method": "MUTATION",
+    "path": "'confirmResetPassword'",
+    "file": "src/GraphQL/loaders/usersMutations.js",
+    "line": 326,
+    "decl": "parseGraphQLSchema.addGraphQLMutation("
+   },
+   {
+    "id": "R0024",
+    "method": "MUTATION",
+    "path": "'sendVerificationEmail'",
+    "file": "src/GraphQL/loaders/usersMutations.js",
+    "line": 375,
+    "decl": "parseGraphQLSchema.addGraphQLMutation("
+   },
+   {
+    "id": "R0025",
+    "method": "MUTATION",
+    "path": "'challenge'",
+    "file": "src/GraphQL/loaders/usersMutations.js",
+    "line": 431,
+    "decl": "parseGraphQLSchema.addGraphQLMutation('challenge', challengeMutation, true, true);"
+   },
+   {
+    "id": "R0026",
+    "method": "QUERY",
+    "path": "'viewer'",
+    "file": "src/GraphQL/loaders/usersQueries.js",
+    "line": 81,
+    "decl": "parseGraphQLSchema.addGraphQLQuery("
+   },
+   {
+    "id": "R0027",
+    "method": null,
+    "path": "connect",
+    "file": "src/LiveQuery/ParseLiveQueryServer.ts",
+    "line": 452,
+    "decl": "case 'connect':"
+   },
+   {
+    "id": "R0028",
+    "method": null,
+    "path": "subscribe",
+    "file": "src/LiveQuery/ParseLiveQueryServer.ts",
+    "line": 455,
+    "decl": "case 'subscribe':"
+   },
+   {
+    "id": "R0029",
+    "method": null,
+    "path": "update",
+    "file": "src/LiveQuery/ParseLiveQueryServer.ts",
+    "line": 458,
+    "decl": "case 'update':"
+   },
+   {
+    "id": "R0030",
+    "method": null,
+    "path": "unsubscribe",
+    "file": "src/LiveQuery/ParseLiveQueryServer.ts",
+    "line": 461,
+    "decl": "case 'unsubscribe':"
+   },
+   {
+    "id": "R0031",
+    "method": null,
+    "path": "/health",
+    "file": "src/ParseServer.ts",
+    "line": 322,
+    "decl": "api.use('/health', function (req, res) {"
+   },
+   {
+    "id": "R0032",
+    "method": "GET",
+    "path": "/aggregate/:className",
+    "file": "src/Routers/AggregateRouter.js",
+    "line": 128,
+    "decl": "this.route('GET', '/aggregate/:className', middleware.promiseEnforceMasterKeyAccess, req => {"
+   },
+   {
+    "id": "R0033",
+    "method": "POST",
+    "path": "/events/AppOpened",
+    "file": "src/Routers/AnalyticsRouter.js",
+    "line": 16,
+    "decl": "this.route('POST', '/events/AppOpened', appOpened);"
+   },
+   {
+    "id": "R0034",
+    "method": "POST",
+    "path": "/events/:eventName",
+    "file": "src/Routers/AnalyticsRouter.js",
+    "line": 17,
+    "decl": "this.route('POST', '/events/:eventName', trackEvent);"
+   },
+   {
+    "id": "R0035",
+    "method": "GET",
+    "path": "/push_audiences",
+    "file": "src/Routers/AudiencesRouter.js",
+    "line": 42,
+    "decl": "this.route('GET', '/push_audiences', middleware.promiseEnforceMasterKeyAccess, req => {"
+   },
+   {
+    "id": "R0036",
+    "method": "GET",
+    "path": "/push_audiences/:objectId",
+    "file": "src/Routers/AudiencesRouter.js",
+    "line": 45,
+    "decl": "this.route("
+   },
+   {
+    "id": "R0037",
+    "method": "POST",
+    "path": "/push_audiences",
+    "file": "src/Routers/AudiencesRouter.js",
+    "line": 53,
+    "decl": "this.route('POST', '/push_audiences', middleware.promiseEnforceMasterKeyAccess, req => {"
+   },
+   {
+    "id": "R0038",
+    "method": "PUT",
+    "path": "/push_audiences/:objectId",
+    "file": "src/Routers/AudiencesRouter.js",
+    "line": 56,
+    "decl": "this.route("
+   },
+   {
+    "id": "R0039",
+    "method": "DELETE",
+    "path": "/push_audiences/:objectId",
+    "file": "src/Routers/AudiencesRouter.js",
+    "line": 64,
+    "decl": "this.route("
+   },
+   {
+    "id": "R0040",
+    "method": "GET",
+    "path": "/classes/:className",
+    "file": "src/Routers/ClassesRouter.js",
+    "line": 234,
+    "decl": "this.route('GET', '/classes/:className', req => {"
+   },
+   {
+    "id": "R0041",
+    "method": "GET",
+    "path": "/classes/:className/:objectId",
+    "file": "src/Routers/ClassesRouter.js",
+    "line": 237,
+    "decl": "this.route('GET', '/classes/:className/:objectId', req => {"
+   },
+   {
+    "id": "R0042",
+    "method": "POST",
+    "path": "/classes/:className",
+    "file": "src/Routers/ClassesRouter.js",
+    "line": 240,
+    "decl": "this.route('POST', '/classes/:className', promiseEnsureIdempotency, req => {"
+   },
+   {
+    "id": "R0043",
+    "method": "PUT",
+    "path": "/classes/:className/:objectId",
+    "file": "src/Routers/ClassesRouter.js",
+    "line": 243,
+    "decl": "this.route('PUT', '/classes/:className/:objectId', promiseEnsureIdempotency, req => {"
+   },
+   {
+    "id": "R0044",
+    "method": "DELETE",
+    "path": "/classes/:className/:objectId",
+    "file": "src/Routers/ClassesRouter.js",
+    "line": 246,
+    "decl": "this.route('DELETE', '/classes/:className/:objectId', req => {"
+   },
+   {
+    "id": "R0045",
+    "method": "GET",
+    "path": "/cloud_code/jobs",
+    "file": "src/Routers/CloudCodeRouter.js",
+    "line": 26,
+    "decl": "this.route("
+   },
+   {
+    "id": "R0046",
+    "method": "GET",
+    "path": "/cloud_code/jobs/data",
+    "file": "src/Routers/CloudCodeRouter.js",
+    "line": 32,
+    "decl": "this.route("
+   },
+   {
+    "id": "R0047",
+    "method": "POST",
+    "path": "/cloud_code/jobs",
+    "file": "src/Routers/CloudCodeRouter.js",
+    "line": 38,
+    "decl": "this.route("
+   },
+   {
+    "id": "R0048",
+    "method": "PUT",
+    "path": "/cloud_code/jobs/:objectId",
+    "file": "src/Routers/CloudCodeRouter.js",
+    "line": 44,
+    "decl": "this.route("
+   },
+   {
+    "id": "R0049",
+    "method": "DELETE",
+    "path": "/cloud_code/jobs/:objectId",
+    "file": "src/Routers/CloudCodeRouter.js",
+    "line": 50,
+    "decl": "this.route("
+   },
+   {
+    "id": "R0050",
+    "method": "GET",
+    "path": "/serverInfo",
+    "file": "src/Routers/FeaturesRouter.js",
+    "line": 7,
+    "decl": "this.route('GET', '/serverInfo', middleware.promiseEnforceMasterKeyAccess, req => {"
+   },
+   {
+    "id": "R0051",
+    "method": "GET",
+    "path": "/files/:appId/:filename",
+    "file": "src/Routers/FilesRouter.js",
+    "line": 13,
+    "decl": "router.get('/files/:appId/:filename', this.getHandler);"
+   },
+   {
+    "id": "R0052",
+    "method": "GET",
+    "path": "/files/:appId/metadata/:filename",
+    "file": "src/Routers/FilesRouter.js",
+    "line": 14,
+    "decl": "router.get('/files/:appId/metadata/:filename', this.metadataHandler);"
+   },
+   {
+    "id": "R0053",
+    "method": "POST",
+    "path": "/files",
+    "file": "src/Routers/FilesRouter.js",
+    "line": 16,
+    "decl": "router.post('/files', function (req, res, next) {"
+   },
+   {
+    "id": "R0054",
+    "method": "POST",
+    "path": "/files/:filename",
+    "file": "src/Routers/FilesRouter.js",
+    "line": 20,
+    "decl": "router.post("
+   },
+   {
+    "id": "R0055",
+    "method": "DELETE",
+    "path": "/files/:filename",
+    "file": "src/Routers/FilesRouter.js",
+    "line": 33,
+    "decl": "router.delete("
+   },
+   {
+    "id": "R0056",
+    "method": "POST",
+    "path": "/functions/:functionName",
+    "file": "src/Routers/FunctionsRouter.js",
+    "line": 41,
+    "decl": "this.route("
+   },
+   {
+    "id": "R0057",
+    "method": "POST",
+    "path": "/jobs/:jobName",
+    "file": "src/Routers/FunctionsRouter.js",
+    "line": 47,
+    "decl": "this.route("
+   },
+   {
+    "id": "R0058",
+    "method": "POST",
+    "path": "/jobs",
+    "file": "src/Routers/FunctionsRouter.js",
+    "line": 56,
+    "decl": "this.route('POST', '/jobs', promiseEnforceMasterKeyAccess, function (req) {"
+   },
+   {
+    "id": "R0059",
+    "method": "GET",
+    "path": "/config",
+    "file": "src/Routers/GlobalConfigRouter.js",
+    "line": 93,
+    "decl": "this.route('GET', '/config', req => {"
+   },
+   {
+    "id": "R0060",
+    "method": "PUT",
+    "path": "/config",
+    "file": "src/Routers/GlobalConfigRouter.js",
+    "line": 96,
+    "decl": "this.route('PUT', '/config', middleware.promiseEnforceMasterKeyAccess, req => {"
+   },
+   {
+    "id": "R0061",
+    "method": "GET",
+    "path": "/hooks/functions",
+    "file": "src/Routers/HooksRouter.js",
+    "line": 109,
+    "decl": "this.route("
+   },
+   {
+    "id": "R0062",
+    "method": "GET",
+    "path": "/hooks/triggers",
+    "file": "src/Routers/HooksRouter.js",
+    "line": 115,
+    "decl": "this.route("
+   },
+   {
+    "id": "R0063",
+    "method": "GET",
+    "path": "/hooks/functions/:functionName",
+    "file": "src/Routers/HooksRouter.js",
+    "line": 121,
+    "decl": "this.route("
+   },
+   {
+    "id": "R0064",
+    "method": "GET",
+    "path": "/hooks/triggers/:className/:triggerName",
+    "file": "src/Routers/HooksRouter.js",
+    "line": 127,
+    "decl": "this.route("
+   },
+   {
+    "id": "R0065",
+    "method": "POST",
+    "path": "/hooks/functions",
+    "file": "src/Routers/HooksRouter.js",
+    "line": 133,
+    "decl": "this.route("
+   },
+   {
+    "id": "R0066",
+    "method": "POST",
+    "path": "/hooks/triggers",
+    "file": "src/Routers/HooksRouter.js",
+    "line": 139,
+    "decl": "this.route("
+   },
+   {
+    "id": "R0067",
+    "method": "PUT",
+    "path": "/hooks/functions/:functionName",
+    "file": "src/Routers/HooksRouter.js",
+    "line": 145,
+    "decl": "this.route("
+   },
+   {
+    "id": "R0068",
+    "method": "PUT",
+    "path": "/hooks/triggers/:className/:triggerName",
+    "file": "src/Routers/HooksRouter.js",
+    "line": 151,
+    "decl": "this.route("
+   },
+   {
+    "id": "R0069",
+    "method": "POST",
+    "path": "/validate_purchase",
+    "file": "src/Routers/IAPValidationRouter.js",
+    "line": 121,
+    "decl": "this.route('POST', '/validate_purchase', this.handleRequest);"
+   },
+   {
+    "id": "R0070",
+    "method": "GET",
+    "path": "/installations",
+    "file": "src/Routers/InstallationsRouter.js",
+    "line": 31,
+    "decl": "this.route('GET', '/installations', req => {"
+   },
+   {
+    "id": "R0071",
+    "method": "GET",
+    "path": "/installations/:objectId",
+    "file": "src/Routers/InstallationsRouter.js",
+    "line": 34,
+    "decl": "this.route('GET', '/installations/:objectId', req => {"
+   },
+   {
+    "id": "R0072",
+    "method": "POST",
+    "path": "/installations",
+    "file": "src/Routers/InstallationsRouter.js",
+    "line": 37,
+    "decl": "this.route('POST', '/installations', promiseEnsureIdempotency, req => {"
+   },
+   {
+    "id": "R0073",
+    "method": "PUT",
+    "path": "/installations/:objectId",
+    "file": "src/Routers/InstallationsRouter.js",
+    "line": 40,
+    "decl": "this.route('PUT', '/installations/:objectId', promiseEnsureIdempotency, req => {"
+   },
+   {
+    "id": "R0074",
+    "method": "DELETE",
+    "path": "/installations/:objectId",
+    "file": "src/Routers/InstallationsRouter.js",
+    "line": 43,
+    "decl": "this.route('DELETE', '/installations/:objectId', req => {"
+   },
+   {
+    "id": "R0075",
+    "method": "GET",
+    "path": "/scriptlog",
+    "file": "src/Routers/LogsRouter.js",
+    "line": 7,
+    "decl": "this.route("
+   },
+   {
+    "id": "R0076",
+    "method": "GET",
+    "path": "/${this.pagesEndpoint}/:appId/verify_email",
+    "file": "src/Routers/PagesRouter.js",
+    "line": 637,
+    "decl": "this.route("
+   },
+   {
+    "id": "R0077",
+    "method": "POST",
+    "path": "/${this.pagesEndpoint}/:appId/resend_verification_email",
+    "file": "src/Routers/PagesRouter.js",
+    "line": 648,
+    "decl": "this.route("
+   },
+   {
+    "id": "R0078",
+    "method": "GET",
+    "path": "/${this.pagesEndpoint}/choose_password",
+    "file": "src/Routers/PagesRouter.js",
+    "line": 659,
+    "decl": "this.route("
+   },
+   {
+    "id": "R0079",
+    "method": "POST",
+    "path": "/${this.pagesEndpoint}/:appId/request_password_reset",
+    "file": "src/Routers/PagesRouter.js",
+    "line": 670,
+    "decl": "this.route("
+   },
+   {
+    "id": "R0080",
+    "method": "GET",
+    "path": "/${this.pagesEndpoint}/:appId/request_password_reset",
+    "file": "src/Routers/PagesRouter.js",
+    "line": 681,
+    "decl": "this.route("
+   },
+   {
+    "id": "R0081",
+    "method": null,
+    "path": "/${this.pagesEndpoint}/:appId/${route.path}",
+    "file": "src/Routers/PagesRouter.js",
+    "line": 695,
+    "decl": "this.route("
+   },
+   {
+    "id": "R0082",
+    "method": "GET",
+    "path": "/${this.pagesEndpoint}/*resource",
+    "file": "src/Routers/PagesRouter.js",
+    "line": 718,
+    "decl": "this.route("
+   },
+   {
+    "id": "R0083",
+    "method": "GET",
+    "path": "/apps/:appId/verify_email",
+    "file": "src/Routers/PublicAPIRouter.js",
+    "line": 275,
+    "decl": "this.route("
+   },
+   {
+    "id": "R0084",
+    "method": "POST",
+    "path": "/apps/:appId/resend_verification_email",
+    "file": "src/Routers/PublicAPIRouter.js",
+    "line": 286,
+    "decl": "this.route("
+   },
+   {
+    "id": "R0085",
+    "method": "GET",
+    "path": "/apps/choose_password",
+    "file": "src/Routers/PublicAPIRouter.js",
+    "line": 297,
+    "decl": "this.route('GET', '/apps/choose_password', req => {"
+   },
+   {
+    "id": "R0086",
+    "method": "POST",
+    "path": "/apps/:appId/request_password_reset",
+    "file": "src/Routers/PublicAPIRouter.js",
+    "line": 301,
+    "decl": "this.route("
+   },
+   {
+    "id": "R0087",
+    "method": "GET",
+    "path": "/apps/:appId/request_password_reset",
+    "file": "src/Routers/PublicAPIRouter.js",
+    "line": 312,
+    "decl": "this.route("
+   },
+   {
+    "id": "R0088",
+    "method": "DELETE",
+    "path": "/purge/:className",
+    "file": "src/Routers/PurgeRouter.js",
+    "line": 35,
+    "decl": "this.route('DELETE', '/purge/:className', middleware.promiseEnforceMasterKeyAccess, req => {"
+   },
+   {
+    "id": "R0089",
+    "method": "POST",
+    "path": "/push",
+    "file": "src/Routers/PushRouter.js",
+    "line": 8,
+    "decl": "this.route('POST', '/push', middleware.promiseEnforceMasterKeyAccess, PushRouter.handlePOST);"
+   },
+   {
+    "id": "R0090",
+    "method": "GET",
+    "path": "/roles",
+    "file": "src/Routers/RolesRouter.js",
+    "line": 9,
+    "decl": "this.route('GET', '/roles', req => {"
+   },
+   {
+    "id": "R0091",
+    "method": "GET",
+    "path": "/roles/:objectId",
+    "file": "src/Routers/RolesRouter.js",
+    "line": 12,
+    "decl": "this.route('GET', '/roles/:objectId', req => {"
+   },
+   {
+    "id": "R0092",
+    "method": "POST",
+    "path": "/roles",
+    "file": "src/Routers/RolesRouter.js",
+    "line": 15,
+    "decl": "this.route('POST', '/roles', req => {"
+   },
+   {
+    "id": "R0093",
+    "method": "PUT",
+    "path": "/roles/:objectId",
+    "file": "src/Routers/RolesRouter.js",
+    "line": 18,
+    "decl": "this.route('PUT', '/roles/:objectId', req => {"
+   },
+   {
+    "id": "R0094",
+    "method": "DELETE",
+    "path": "/roles/:objectId",
+    "file": "src/Routers/RolesRouter.js",
+    "line": 21,
+    "decl": "this.route('DELETE', '/roles/:objectId', req => {"
+   },
+   {
+    "id": "R0095",
+    "method": "GET",
+    "path": "/schemas",
+    "file": "src/Routers/SchemasRouter.js",
+    "line": 132,
+    "decl": "this.route('GET', '/schemas', middleware.promiseEnforceMasterKeyAccess, getAllSchemas);"
+   },
+   {
+    "id": "R0096",
+    "method": "GET",
+    "path": "/schemas/:className",
+    "file": "src/Routers/SchemasRouter.js",
+    "line": 133,
+    "decl": "this.route("
+   },
+   {
+    "id": "R0097",
+    "method": "POST",
+    "path": "/schemas",
+    "file": "src/Routers/SchemasRouter.js",
+    "line": 139,
+    "decl": "this.route('POST', '/schemas', middleware.promiseEnforceMasterKeyAccess, createSchema);"
+   },
+   {
+    "id": "R0098",
+    "method": "POST",
+    "path": "/schemas/:className",
+    "file": "src/Routers/SchemasRouter.js",
+    "line": 140,
+    "decl": "this.route("
+   },
+   {
+    "id": "R0099",
+    "method": "PUT",
+    "path": "/schemas/:className",
+    "file": "src/Routers/SchemasRouter.js",
+    "line": 146,
+    "decl": "this.route("
+   },
+   {
+    "id": "R0100",
+    "method": "DELETE",
+    "path": "/schemas/:className",
+    "file": "src/Routers/SchemasRouter.js",
+    "line": 152,
+    "decl": "this.route("
+   },
+   {
+    "id": "R0101",
+    "method": "GET",
+    "path": "/security",
+    "file": "src/Routers/SecurityRouter.js",
+    "line": 7,
+    "decl": "this.route("
+   },
+   {
+    "id": "R0102",
+    "method": "GET",
+    "path": "/sessions/me",
+    "file": "src/Routers/SessionsRouter.js",
+    "line": 72,
+    "decl": "this.route('GET', '/sessions/me', req => {"
+   },
+   {
+    "id": "R0103",
+    "method": "GET",
+    "path": "/sessions",
+    "file": "src/Routers/SessionsRouter.js",
+    "line": 75,
+    "decl": "this.route('GET', '/sessions', req => {"
+   },
+   {
+    "id": "R0104",
+    "method": "GET",
+    "path": "/sessions/:objectId",
+    "file": "src/Routers/SessionsRouter.js",
+    "line": 78,
+    "decl": "this.route('GET', '/sessions/:objectId', req => {"
+   },
+   {
+    "id": "R0105",
+    "method": "POST",
+    "path": "/sessions",
+    "file": "src/Routers/SessionsRouter.js",
+    "line": 81,
+    "decl": "this.route('POST', '/sessions', req => {"
+   },
+   {
+    "id": "R0106",
+    "method": "PUT",
+    "path": "/sessions/:objectId",
+    "file": "src/Routers/SessionsRouter.js",
+    "line": 84,
+    "decl": "this.route('PUT', '/sessions/:objectId', req => {"
+   },
+   {
+    "id": "R0107",
+    "method": "DELETE",
+    "path": "/sessions/:objectId",
+    "file": "src/Routers/SessionsRouter.js",
+    "line": 87,
+    "decl": "this.route('DELETE', '/sessions/:objectId', req => {"
+   },
+   {
+    "id": "R0108",
+    "method": "POST",
+    "path": "/upgradeToRevocableSession",
+    "file": "src/Routers/SessionsRouter.js",
+    "line": 90,
+    "decl": "this.route('POST', '/upgradeToRevocableSession', req => {"
+   },
+   {
+    "id": "R0109",
+    "method": "GET",
+    "path": "/users",
+    "file": "src/Routers/UsersRouter.js",
+    "line": 693,
+    "decl": "this.route('GET', '/users', req => {"
+   },
+   {
+    "id": "R0110",
+    "method": "POST",
+    "path": "/users",
+    "file": "src/Routers/UsersRouter.js",
+    "line": 696,
+    "decl": "this.route('POST', '/users', promiseEnsureIdempotency, req => {"
+   },
+   {
+    "id": "R0111",
+    "method": "GET",
+    "path": "/users/me",
+    "file": "src/Routers/UsersRouter.js",
+    "line": 699,
+    "decl": "this.route('GET', '/users/me', req => {"
+   },
+   {
+    "id": "R0112",
+    "method": "GET",
+    "path": "/users/:objectId",
+    "file": "src/Routers/UsersRouter.js",
+    "line": 702,
+    "decl": "this.route('GET', '/users/:objectId', req => {"
+   },
+   {
+    "id": "R0113",
+    "method": "PUT",
+    "path": "/users/:objectId",
+    "file": "src/Routers/UsersRouter.js",
+    "line": 705,
+    "decl": "this.route('PUT', '/users/:objectId', promiseEnsureIdempotency, req => {"
+   },
+   {
+    "id": "R0114",
+    "method": "DELETE",
+    "path": "/users/:objectId",
+    "file": "src/Routers/UsersRouter.js",
+    "line": 708,
+    "decl": "this.route('DELETE', '/users/:objectId', req => {"
+   },
+   {
+    "id": "R0115",
+    "method": "GET",
+    "path": "/login",
+    "file": "src/Routers/UsersRouter.js",
+    "line": 711,
+    "decl": "this.route('GET', '/login', req => {"
+   },
+   {
+    "id": "R0116",
+    "method": "POST",
+    "path": "/login",
+    "file": "src/Routers/UsersRouter.js",
+    "line": 714,
+    "decl": "this.route('POST', '/login', req => {"
+   },
+   {
+    "id": "R0117",
+    "method": "POST",
+    "path": "/loginAs",
+    "file": "src/Routers/UsersRouter.js",
+    "line": 717,
+    "decl": "this.route('POST', '/loginAs', req => {"
+   },
+   {
+    "id": "R0118",
+    "method": "POST",
+    "path": "/logout",
+    "file": "src/Routers/UsersRouter.js",
+    "line": 720,
+    "decl": "this.route('POST', '/logout', req => {"
+   },
+   {
+    "id": "R0119",
+    "method": "POST",
+    "path": "/requestPasswordReset",
+    "file": "src/Routers/UsersRouter.js",
+    "line": 723,
+    "decl": "this.route('POST', '/requestPasswordReset', req => {"
+   },
+   {
+    "id": "R0120",
+    "method": "POST",
+    "path": "/verificationEmailRequest",
+    "file": "src/Routers/UsersRouter.js",
+    "line": 726,
+    "decl": "this.route('POST', '/verificationEmailRequest', req => {"
+   },
+   {
+    "id": "R0121",
+    "method": "GET",
+    "path": "/verifyPassword",
+    "file": "src/Routers/UsersRouter.js",
+    "line": 729,
+    "decl": "this.route('GET', '/verifyPassword', req => {"
+   },
+   {
+    "id": "R0122",
+    "method": "POST",
+    "path": "/verifyPassword",
+    "file": "src/Routers/UsersRouter.js",
+    "line": 732,
+    "decl": "this.route('POST', '/verifyPassword', req => {"
+   },
+   {
+    "id": "R0123",
+    "method": "POST",
+    "path": "/challenge",
+    "file": "src/Routers/UsersRouter.js",
+    "line": 735,
+    "decl": "this.route('POST', '/challenge', req => {"
+   },
+   {
+    "id": "R0124",
+    "method": "POST",
+    "path": null,
+    "file": "src/batch.js",
+    "line": 8,
+    "decl": "router.route('POST', batchPath, req => {"
+   },
+   {
+    "id": "R0125",
+    "method": "GET",
+    "path": "/graphql-config",
+    "file": "src/Routers/GraphQLRouter.js",
+    "line": 31,
+    "decl": "this.route('GET', GraphQLConfigPath, middleware.promiseEnforceMasterKeyAccess, req => {"
+   },
+   {
+    "id": "R0126",
+    "method": "PUT",
+    "path": "/graphql-config",
+    "file": "src/Routers/GraphQLRouter.js",
+    "line": 34,
+    "decl": "this.route('PUT', GraphQLConfigPath, middleware.promiseEnforceMasterKeyAccess, req => {"
+   },
+   {
+    "id": "R0127",
+    "method": "GraphQL mutation",
+    "path": "createFile",
+    "file": "src/GraphQL/loaders/filesMutations.js",
+    "line": 88,
+    "decl": "parseGraphQLSchema.addGraphQLMutation('createFile', createMutation, true, true);"
+   },
+   {
+    "id": "R0128",
+    "method": "GraphQL mutation",
+    "path": "signUp",
+    "file": "src/GraphQL/loaders/usersMutations.js",
+    "line": 73,
+    "decl": "parseGraphQLSchema.addGraphQLMutation('signUp', signUpMutation, true, true);"
+   },
+   {
+    "id": "R0129",
+    "method": "GraphQL mutation",
+    "path": "logInWith",
+    "file": "src/GraphQL/loaders/usersMutations.js",
+    "line": 143,
+    "decl": "parseGraphQLSchema.addGraphQLMutation('logInWith', logInWithMutation, true, true);"
+   },
+   {
+    "id": "R0130",
+    "method": "GraphQL mutation",
+    "path": "logIn",
+    "file": "src/GraphQL/loaders/usersMutations.js",
+    "line": 208,
+    "decl": "parseGraphQLSchema.addGraphQLMutation('logIn', logInMutation, true, true);"
+   },
+   {
+    "id": "R0131",
+    "method": "GraphQL mutation",
+    "path": "logOut",
+    "file": "src/GraphQL/loaders/usersMutations.js",
+    "line": 242,
+    "decl": "parseGraphQLSchema.addGraphQLMutation('logOut', logOutMutation, true, true);"
+   },
+   {
+    "id": "R0132",
+    "method": "GraphQL mutation",
+    "path": "resetPassword",
+    "file": "src/GraphQL/loaders/usersMutations.js",
+    "line": 273,
+    "decl": "parseGraphQLSchema.addGraphQLMutation('resetPassword', resetPasswordMutation, true, true);"
+   },
+   {
+    "id": "R0133",
+    "method": "GraphQL mutation",
+    "path": "confirmResetPassword",
+    "file": "src/GraphQL/loaders/usersMutations.js",
+    "line": 328,
+    "decl": "parseGraphQLSchema.addGraphQLMutation( 'confirmResetPassword', confirmResetPasswordMutation, true, true );"
+   },
+   {
+    "id": "R0134",
+    "method": "GraphQL mutation",
+    "path": "sendVerificationEmail",
+    "file": "src/GraphQL/loaders/usersMutations.js",
+    "line": 372,
+    "decl": "parseGraphQLSchema.addGraphQLMutation( 'sendVerificationEmail', sendVerificationEmailMutation, true, true );"
+   },
+   {
+    "id": "R0135",
+    "method": "GraphQL mutation",
+    "path": "challenge",
+    "file": "src/GraphQL/loaders/usersMutations.js",
+    "line": 429,
+    "decl": "parseGraphQLSchema.addGraphQLMutation('challenge', challengeMutation, true, true);"
+   },
+   {
+    "id": "R0136",
+    "method": "GraphQL mutation",
+    "path": "callCloudCode",
+    "file": "src/GraphQL/loaders/functionsMutations.js",
+    "line": 72,
+    "decl": "parseGraphQLSchema.addGraphQLMutation('callCloudCode', callCloudCodeMutation, true, true);"
+   },
+   {
+    "id": "R0137",
+    "method": "GraphQL mutation",
+    "path": "createClass",
+    "file": "src/GraphQL/loaders/schemaMutations.js",
+    "line": 61,
+    "decl": "parseGraphQLSchema.addGraphQLMutation('createClass', createClassMutation, true, true);"
+   },
+   {
+    "id": "R0138",
+    "method": "GraphQL mutation",
+    "path": "updateClass",
+    "file": "src/GraphQL/loaders/schemaMutations.js",
+    "line": 119,
+    "decl": "parseGraphQLSchema.addGraphQLMutation('updateClass', updateClassMutation, true, true);"
+   },
+   {
+    "id": "R0139",
+    "method": "GraphQL mutation",
+    "path": "deleteClass",
+    "file": "src/GraphQL/loaders/schemaMutations.js",
+    "line": 163,
+    "decl": "parseGraphQLSchema.addGraphQLMutation('deleteClass', deleteClassMutation, true, true);"
+   },
+   {
+    "id": "R0140",
+    "method": "GraphQL mutation",
+    "path": "updateCloudConfig",
+    "file": "src/GraphQL/loaders/configMutations.js",
+    "line": 73,
+    "decl": "parseGraphQLSchema.addGraphQLMutation('updateCloudConfig', updateCloudConfigMutation, true, true);"
+   }
+  ],
+  "verdicts": [
+   {
+    "route_id": "R0001",
+    "status": "flagged",
+    "invariant": "Only trusted developers on a non-production deployment may load the GraphQL Playground, and the page must never hand master-key credentials to an anonymous visitor.",
+    "enforcement": [],
+    "violation": "The playground route is an unauthenticated Express GET handler: it has no principal check and the HTML it writes embeds the server's master key (and application id) in the sandbox request handler. The only gate is the opt-in mountPlayground configuration flag, which is not an authorization check, so anyone who can reach the route obtains full master-key API access.",
+    "request_shape": "GET /playground (or the configured playgroundPath) with no session token; the returned HTML contains 'X-Parse-Master-Key': '<masterKey>'.",
+    "evidence": [
+     {
+      "file": "src/GraphQL/ParseGraphQLServer.js",
+      "quote": "    app.get(\n      this.config.playgroundPath ||\n      requiredParameter('You must provide a config.playgroundPath to applyPlayground!'),\n      (_req, res) => {",
+      "line_start": 1,
+      "line_end": 1,
+      "verified": true
+     },
+     {
+      "file": "src/GraphQL/ParseGraphQLServer.js",
+      "quote": "              return fetch(endpointUrl, {\n                ...options,\n                headers: {\n                    ...options.headers,\n                    'X-Parse-Application-Id': ${JSON.stringify(this.parseServer.config.appId)},\n                    'X-Parse-Master-Key': ${JSON.stringify(this.parseServer.config.masterKey)},\n                },\n              })",
+      "line_start": 1,
+      "line_end": 1,
+      "verified": true
+     }
+    ],
+    "siblings": []
+   },
+   {
+    "route_id": "R0002",
+    "status": "cleared",
+    "invariant": "Only a master-key caller may update GlobalConfig values.",
+    "enforcement": [
+     {
+      "file": "src/GraphQL/loaders/configMutations.js",
+      "quote": "  if (!auth.isMaster) {\n    throw createSanitizedError(\n      Parse.Error.OPERATION_FORBIDDEN,\n      'Master Key is required to update GlobalConfig.'\n    );\n  }",
+      "line_start": 1,
+      "line_end": 1,
+      "verified": true
+     }
+    ],
+    "violation": "",
+    "request_shape": "",
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0003",
+    "status": "cleared",
+    "invariant": "Only a master-key caller may read GlobalConfig values.",
+    "enforcement": [
+     {
+      "file": "src/GraphQL/loaders/configQueries.js",
+      "quote": "  if (!auth.isMaster) {\n    throw createSanitizedError(\n      Parse.Error.OPERATION_FORBIDDEN,\n      'Master Key is required to access GlobalConfig.'\n    );\n  }",
+      "line_start": 1,
+      "line_end": 1,
+      "verified": true
+     }
+    ],
+    "violation": "",
+    "request_shape": "",
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0004",
+    "status": "cleared",
+    "invariant": "Anyone may check liveness, but the response must reveal nothing beyond a boolean.",
+    "enforcement": [
+     {
+      "file": "src/GraphQL/loaders/defaultGraphQLQueries.js",
+      "quote": "  parseGraphQLSchema.addGraphQLQuery(\n    'health',\n    {\n      description: 'The health query can be used to check if the server is up and running.',\n      type: new GraphQLNonNull(GraphQLBoolean),\n      resolve: () => true,\n    },\n    true,\n    true\n  );",
+      "line_start": 1,
+      "line_end": 1,
+      "verified": true
+     }
+    ],
+    "violation": "",
+    "request_shape": "",
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0005",
+    "status": "cleared",
+    "invariant": "A caller may fetch an object by global id only if they have read access (ACL/CLP) to that object.",
+    "enforcement": [
+     {
+      "file": "src/GraphQL/helpers/objectsQueries.js",
+      "quote": "  const response = await rest.get(\n    config,\n    auth,\n    className,\n    objectId,\n    options,\n    info.clientSDK,\n    info.context\n  );",
+      "line_start": 1,
+      "line_end": 1,
+      "verified": true
+     },
+     {
+      "file": "src/Controllers/DatabaseController.js",
+      "quote": "              if (!isMaster) {\n                if (op === 'update' || op === 'delete') {\n                  query = addWriteACL(query, aclGroup);\n                } else {\n                  query = addReadACL(query, aclGroup);\n                }\n              }",
+      "line_start": 1,
+      "line_end": 1,
+      "verified": true
+     }
+    ],
+    "violation": "",
+    "request_shape": "",
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0006",
+    "status": "cleared",
+    "invariant": "File creation must obey the same fileUpload policy and caller identity as the REST file endpoint.",
+    "enforcement": [
+     {
+      "file": "src/Routers/FilesRouter.js",
+      "quote": "    if (!isMaster && !config.fileUpload.enableForPublic && !user) {\n      next(new Parse.Error(Parse.Error.FILE_SAVE_ERROR, 'File upload by public is disabled.'));\n      return;\n    }",
+      "line_start": 1,
+      "line_end": 1,
+      "verified": true
+     }
+    ],
+    "violation": "",
+    "request_shape": "",
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0007",
+    "status": "cleared",
+    "invariant": "Calling a cloud function is allowed only as the deployment policy permits; validator requirements (user/master/roles) must run with the caller's auth.",
+    "enforcement": [
+     {
+      "file": "src/Routers/FunctionsRouter.js",
+      "quote": "      return Promise.resolve()\n        .then(() => {\n          return triggers.maybeRunValidator(request, functionName, req.auth);\n        })\n        .then(() => {\n          return theFunction(request);\n        })\n        .then(success, error);",
+      "line_start": 1,
+      "line_end": 1,
+      "verified": true
+     }
+    ],
+    "violation": "",
+    "request_shape": "",
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0008",
+    "status": "cleared",
+    "invariant": "Creating an object requires create CLP, and the REST layer writes the object under the caller's auth.",
+    "enforcement": [
+     {
+      "file": "src/GraphQL/helpers/objectsMutations.js",
+      "quote": "const createObject = async (className, fields, config, auth, info) => {\n  if (!fields) {\n    fields = {};\n  }\n\n  return (await rest.create(config, auth, className, fields, info.clientSDK, info.context))\n    .response;\n};",
+      "line_start": 1,
+      "line_end": 1,
+      "verified": true
+     }
+    ],
+    "violation": "",
+    "request_shape": "",
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0009",
+    "status": "cleared",
+    "invariant": "Updating an object requires update CLP plus write ACL on that object.",
+    "enforcement": [
+     {
+      "file": "src/GraphQL/helpers/objectsMutations.js",
+      "quote": "const updateObject = async (className, objectId, fields, config, auth, info) => {\n  if (!fields) {\n    fields = {};\n  }\n\n  return (\n    await rest.update(config, auth, className, { objectId }, fields, info.clientSDK, info.context)\n  ).response;\n};",
+      "line_start": 1,
+      "line_end": 1,
+      "verified": true
+     }
+    ],
+    "violation": "",
+    "request_shape": "",
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0010",
+    "status": "cleared",
+    "invariant": "Deleting an object requires delete CLP plus write ACL on that object.",
+    "enforcement": [
+     {
+      "file": "src/GraphQL/helpers/objectsMutations.js",
+      "quote": "const deleteObject = async (className, objectId, config, auth, info) => {\n  await rest.del(config, auth, className, objectId, info.context);\n  return true;\n};",
+      "line_start": 1,
+      "line_end": 1,
+      "verified": true
+     }
+    ],
+    "violation": "",
+    "request_shape": "",
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0011",
+    "status": "cleared",
+    "invariant": "Reading one object by id requires read ACL/CLP for that object.",
+    "enforcement": [
+     {
+      "file": "src/GraphQL/helpers/objectsQueries.js",
+      "quote": "  const response = await rest.get(\n    config,\n    auth,\n    className,\n    objectId,\n    options,\n    info.clientSDK,\n    info.context\n  );",
+      "line_start": 1,
+      "line_end": 1,
+      "verified": true
+     },
+     {
+      "file": "src/Controllers/DatabaseController.js",
+      "quote": "function addReadACL(query, acl) {\n  const newQuery = _.cloneDeep(query);\n  //Can't be any existing '_rperm' query, we don't allow client queries on that, no need to $and\n  newQuery._rperm = { $in: [null, '*', ...acl] };\n  return newQuery;\n}",
+      "line_start": 1,
+      "line_end": 1,
+      "verified": true
+     }
+    ],
+    "violation": "",
+    "request_shape": "",
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0012",
+    "status": "cleared",
+    "invariant": "Listing objects returns only rows the caller may read (ACL/CLP), and count/sort obey the same scope.",
+    "enforcement": [
+     {
+      "file": "src/GraphQL/helpers/objectsQueries.js",
+      "quote": "    const findResult = await rest.find(\n      config,\n      auth,\n      className,\n      where,\n      options,\n      info.clientSDK,\n      info.context\n    );",
+      "line_start": 1,
+      "line_end": 1,
+      "verified": true
+     },
+     {
+      "file": "src/Controllers/DatabaseController.js",
+      "quote": "function addReadACL(query, acl) {\n  const newQuery = _.cloneDeep(query);\n  //Can't be any existing '_rperm' query, we don't allow client queries on that, no need to $and\n  newQuery._rperm = { $in: [null, '*', ...acl] };\n  return newQuery;\n}",
+      "line_start": 1,
+      "line_end": 1,
+      "verified": true
+     }
+    ],
+    "violation": "",
+    "request_shape": "",
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0013",
+    "status": "cleared",
+    "invariant": "Only the master key may create a class schema, and read-only master must be refused.",
+    "enforcement": [
+     {
+      "file": "src/GraphQL/loaders/schemaMutations.js",
+      "quote": "        enforceMasterKeyAccess(auth, config);\n\n        if (auth.isReadOnly) {\n          throw createSanitizedError(\n            Parse.Error.OPERATION_FORBIDDEN,\n            \"read-only masterKey isn't allowed to create a schema.\",\n            config\n          );\n        }",
+      "line_start": 1,
+      "line_end": 1,
+      "verified": true
+     }
+    ],
+    "violation": "",
+    "request_shape": "",
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0014",
+    "status": "cleared",
+    "invariant": "Only the master key may modify a class schema, and read-only master must be refused.",
+    "enforcement": [
+     {
+      "file": "src/GraphQL/loaders/schemaMutations.js",
+      "quote": "        enforceMasterKeyAccess(auth, config);\n\n        if (auth.isReadOnly) {\n          throw createSanitizedError(\n            Parse.Error.OPERATION_FORBIDDEN,\n            \"read-only masterKey isn't allowed to update a schema.\",\n            config\n          );\n        }",
+      "line_start": 1,
+      "line_end": 1,
+      "verified": true
+     }
+    ],
+    "violation": "",
+    "request_shape": "",
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0015",
+    "status": "cleared",
+    "invariant": "Only the master key may delete a class schema, and read-only master must be refused.",
+    "enforcement": [
+     {
+      "file": "src/GraphQL/loaders/schemaMutations.js",
+      "quote": "        enforceMasterKeyAccess(auth, config);\n\n        if (auth.isReadOnly) {\n          throw createSanitizedError(\n            Parse.Error.OPERATION_FORBIDDEN,\n            \"read-only masterKey isn't allowed to delete a schema.\",\n            config\n          );\n        }",
+      "line_start": 1,
+      "line_end": 1,
+      "verified": true
+     }
+    ],
+    "violation": "",
+    "request_shape": "",
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0016",
+    "status": "cleared",
+    "invariant": "Only the master key may inspect one class schema.",
+    "enforcement": [
+     {
+      "file": "src/GraphQL/loaders/schemaQueries.js",
+      "quote": "          enforceMasterKeyAccess(auth, config);",
+      "line_start": 1,
+      "line_end": 1,
+      "verified": true
+     }
+    ],
+    "violation": "",
+    "request_shape": "",
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0017",
+    "status": "cleared",
+    "invariant": "Only the master key may list all class schemas.",
+    "enforcement": [
+     {
+      "file": "src/GraphQL/loaders/schemaQueries.js",
+      "quote": "          enforceMasterKeyAccess(auth, config);",
+      "line_start": 1,
+      "line_end": 1,
+      "verified": true
+     }
+    ],
+    "violation": "",
+    "request_shape": "",
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0018",
+    "status": "cleared",
+    "invariant": "Sign-up creates a user for the caller, who must not be able to set master-restricted fields such as emailVerified or bypass create CLP.",
+    "enforcement": [
+     {
+      "file": "src/RestWrite.js",
+      "quote": "  if (!this.auth.isMaintenance && !this.auth.isMaster && 'emailVerified' in this.data) {\n    throw createSanitizedError(\n      Parse.Error.OPERATION_FORBIDDEN,\n      \"Clients aren't allowed to manually update email verification.\",\n      this.config\n    );\n  }",
+      "line_start": 1,
+      "line_end": 1,
+      "verified": true
+     }
+    ],
+    "violation": "",
+    "request_shape": "",
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0019",
+    "status": "cleared",
+    "invariant": "Auth-data login may only attach to the account that owns that authData, never to another user.",
+    "enforcement": [
+     {
+      "file": "src/RestWrite.js",
+      "quote": "  if (results.length > 1 || foundUserIsNotCurrentUser) {\n    // To avoid https://github.com/parse-community/parse-server/security/advisories/GHSA-8w3j-g983-8jh5\n    // Let's run some validation before throwing\n    await Auth.handleAuthDataValidation(authData, this, userResult);\n    throw new Parse.Error(Parse.Error.ACCOUNT_ALREADY_LINKED, 'this auth is already used');\n  }",
+      "line_start": 1,
+      "line_end": 1,
+      "verified": true
+     }
+    ],
+    "violation": "",
+    "request_shape": "",
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0020",
+    "status": "cleared",
+    "invariant": "A session is issued only after the supplied credentials verify for that user.",
+    "enforcement": [
+     {
+      "file": "src/Routers/UsersRouter.js",
+      "quote": "          if (!isValidPassword) {\n            throw new Parse.Error(Parse.Error.OBJECT_NOT_FOUND, 'Invalid username/password.');\n          }",
+      "line_start": 1,
+      "line_end": 1,
+      "verified": true
+     }
+    ],
+    "violation": "",
+    "request_shape": "",
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0021",
+    "status": "cleared",
+    "invariant": "Logout deletes only the session identified by the caller's own session token.",
+    "enforcement": [
+     {
+      "file": "src/Routers/UsersRouter.js",
+      "quote": "      const records = await rest.find(\n        req.config,\n        Auth.master(req.config),\n        '_Session',\n        { sessionToken: req.info.sessionToken },\n        undefined,\n        req.info.clientSDK,\n        req.info.context\n      );",
+      "line_start": 1,
+      "line_end": 1,
+      "verified": true
+     }
+    ],
+    "violation": "",
+    "request_shape": "",
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0022",
+    "status": "cleared",
+    "invariant": "A password-reset request may be triggered for an email/token, but it must not disclose account data and must only email the owner.",
+    "enforcement": [
+     {
+      "file": "src/Routers/UsersRouter.js",
+      "quote": "      await userController.sendPasswordResetEmail(email);",
+      "line_start": 1,
+      "line_end": 1,
+      "verified": true
+     }
+    ],
+    "violation": "",
+    "request_shape": "",
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0023",
+    "status": "cleared",
+    "invariant": "Password reset succeeds only with a valid reset token and sets the password for the token's user.",
+    "enforcement": [
+     {
+      "file": "src/Controllers/UserController.js",
+      "quote": "    if (results.length !== 1) {\n      throw 'Failed to reset password: username / email / token is invalid';\n    }",
+      "line_start": 1,
+      "line_end": 1,
+      "verified": true
+     }
+    ],
+    "violation": "",
+    "request_shape": "",
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0024",
+    "status": "cleared",
+    "invariant": "Verification-email resend may only act on the user identified by the email and must not expose object data.",
+    "enforcement": [
+     {
+      "file": "src/Routers/UsersRouter.js",
+      "quote": "    if (!results.length || results.length < 1) {\n      throw new Parse.Error(Parse.Error.EMAIL_NOT_FOUND, `No user found with email ${email}`);\n    }",
+      "line_start": 1,
+      "line_end": 1,
+      "verified": true
+     }
+    ],
+    "violation": "",
+    "request_shape": "",
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0025",
+    "status": "cleared",
+    "invariant": "Challenge may only return challenge data for the user identified by validated credentials or authData.",
+    "enforcement": [
+     {
+      "file": "src/Routers/UsersRouter.js",
+      "quote": "        const validatorResponse = await validator(authData[provider], req, parseUser, request);\n        if (validatorResponse && validatorResponse.validator) {\n          await validatorResponse.validator();\n        }",
+      "line_start": 1,
+      "line_end": 1,
+      "verified": true
+     }
+    ],
+    "violation": "",
+    "request_shape": "",
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0026",
+    "status": "cleared",
+    "invariant": "Viewer returns only the user belonging to the presented session token.",
+    "enforcement": [
+     {
+      "file": "src/GraphQL/loaders/usersQueries.js",
+      "quote": "  if (!info || !info.sessionToken) {\n    throw  createSanitizedError(Parse.Error.INVALID_SESSION_TOKEN, 'Invalid session token', config);\n  }",
+      "line_start": 1,
+      "line_end": 1,
+      "verified": true
+     }
+    ],
+    "violation": "",
+    "request_shape": "",
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0027",
+    "status": "cleared",
+    "invariant": "A websocket client may connect only with valid configured keys, and connection alone grants no data access.",
+    "enforcement": [
+     {
+      "file": "src/LiveQuery/ParseLiveQueryServer.ts",
+      "quote": "    if (!this._validateKeys(request, this.keyPairs)) {\n      Client.pushError(parseWebsocket, 4, 'Key in request is not valid');\n      logger.error('Key in request is not valid');\n      return;\n    }",
+      "line_start": 1,
+      "line_end": 1,
+      "verified": true
+     }
+    ],
+    "violation": "",
+    "request_shape": "",
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0028",
+    "status": "cleared",
+    "invariant": "A subscription may be created only if the caller passes CLP for the class/operation, and _Session queries are scoped to the caller.",
+    "enforcement": [
+     {
+      "file": "src/LiveQuery/ParseLiveQueryServer.ts",
+      "quote": "      await SchemaController.validatePermission(\n        classLevelPermissions,\n        className,\n        aclGroup,\n        op\n      );",
+      "line_start": 1,
+      "line_end": 1,
+      "verified": true
+     }
+    ],
+    "violation": "",
+    "request_shape": "",
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0029",
+    "status": "cleared",
+    "invariant": "Updating a subscription re-runs the same CLP checks as subscribing.",
+    "enforcement": [
+     {
+      "file": "src/LiveQuery/ParseLiveQueryServer.ts",
+      "quote": "  _handleUpdateSubscription(parseWebsocket: any, request: any): any {\n    this._handleUnsubscribe(parseWebsocket, request, false);\n    this._handleSubscribe(parseWebsocket, request);\n  }",
+      "line_start": 1,
+      "line_end": 1,
+      "verified": true
+     }
+    ],
+    "violation": "",
+    "request_shape": "",
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0030",
+    "status": "cleared",
+    "invariant": "Unsubscribe may only remove a subscription owned by the requesting client.",
+    "enforcement": [
+     {
+      "file": "src/LiveQuery/ParseLiveQueryServer.ts",
+      "quote": "    // Remove subscription from client\n    client.deleteSubscriptionInfo(requestId);\n    // Remove client from subscription\n    const subscription = subscriptionInfo.subscription;",
+      "line_start": 1,
+      "line_end": 1,
+      "verified": true
+     }
+    ],
+    "violation": "",
+    "request_shape": "",
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0031",
+    "status": "cleared",
+    "invariant": "Anyone may read the server's health/state; no object or user data is exposed.",
+    "enforcement": [
+     {
+      "file": "src/ParseServer.ts",
+      "quote": "    api.use('/health', function (req, res) {\n      res.status(options.state === 'ok' ? 200 : 503);\n      if (options.state === 'starting') {\n        res.set('Retry-After', 1);\n      }\n      res.json({\n        status: options.state,\n      });\n    });",
+      "line_start": 1,
+      "line_end": 1,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0032",
+    "status": "cleared",
+    "invariant": "Only a master-key caller may run an aggregation pipeline on any class.",
+    "enforcement": [
+     {
+      "file": "src/Routers/AggregateRouter.js",
+      "quote": "    this.route('GET', '/aggregate/:className', middleware.promiseEnforceMasterKeyAccess, req => {\n      return this.handleFind(req);\n    });",
+      "line_start": 1,
+      "line_end": 1,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0033",
+    "status": "cleared",
+    "invariant": "Any app-scoped caller may submit an AppOpened analytics event; the route reads or writes no stored Parse object itself.",
+    "enforcement": [
+     {
+      "file": "src/Routers/AnalyticsRouter.js",
+      "quote": "function appOpened(req) {\n  const analyticsController = req.config.analyticsController;\n  return analyticsController.appOpened(req);\n}",
+      "line_start": 1,
+      "line_end": 1,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0034",
+    "status": "cleared",
+    "invariant": "Any app-scoped caller may submit a named analytics event; the route reads or writes no stored Parse object itself.",
+    "enforcement": [
+     {
+      "file": "src/Routers/AnalyticsRouter.js",
+      "quote": "function trackEvent(req) {\n  const analyticsController = req.config.analyticsController;\n  return analyticsController.trackEvent(req);\n}",
+      "line_start": 1,
+      "line_end": 1,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0035",
+    "status": "cleared",
+    "invariant": "Only a master-key caller may list push audiences.",
+    "enforcement": [
+     {
+      "file": "src/Routers/AudiencesRouter.js",
+      "quote": "    this.route('GET', '/push_audiences', middleware.promiseEnforceMasterKeyAccess, req => {\n      return this.handleFind(req);\n    });",
+      "line_start": 1,
+      "line_end": 1,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0036",
+    "status": "cleared",
+    "invariant": "Only a master-key caller may read a push audience by id.",
+    "enforcement": [
+     {
+      "file": "src/Routers/AudiencesRouter.js",
+      "quote": "    this.route(\n      'GET',\n      '/push_audiences/:objectId',\n      middleware.promiseEnforceMasterKeyAccess,\n      req => {\n        return this.handleGet(req);\n      }\n    );",
+      "line_start": 1,
+      "line_end": 1,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0037",
+    "status": "cleared",
+    "invariant": "Only a master-key caller may create a push audience.",
+    "enforcement": [
+     {
+      "file": "src/Routers/AudiencesRouter.js",
+      "quote": "    this.route('POST', '/push_audiences', middleware.promiseEnforceMasterKeyAccess, req => {\n      return this.handleCreate(req);\n    });",
+      "line_start": 1,
+      "line_end": 1,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0038",
+    "status": "cleared",
+    "invariant": "Only a master-key caller may update a push audience by id.",
+    "enforcement": [
+     {
+      "file": "src/Routers/AudiencesRouter.js",
+      "quote": "    this.route(\n      'PUT',\n      '/push_audiences/:objectId',\n      middleware.promiseEnforceMasterKeyAccess,\n      req => {\n        return this.handleUpdate(req);\n      }\n    );",
+      "line_start": 1,
+      "line_end": 1,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0039",
+    "status": "cleared",
+    "invariant": "Only a master-key caller may delete a push audience by id.",
+    "enforcement": [
+     {
+      "file": "src/Routers/AudiencesRouter.js",
+      "quote": "    this.route(\n      'DELETE',\n      '/push_audiences/:objectId',\n      middleware.promiseEnforceMasterKeyAccess,\n      req => {\n        return this.handleDelete(req);\n      }\n    );",
+      "line_start": 1,
+      "line_end": 1,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0040",
+    "status": "cleared",
+    "invariant": "Any caller may list objects of a class only as far as object ACLs and the class-level find permission allow; master bypasses both.",
+    "enforcement": [
+     {
+      "file": "src/Controllers/DatabaseController.js",
+      "quote": "              if (!isMaster) {\n                if (op === 'update' || op === 'delete') {\n                  query = addWriteACL(query, aclGroup);\n                } else {\n                  query = addReadACL(query, aclGroup);\n                }\n              }",
+      "line_start": 1,
+      "line_end": 1,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0041",
+    "status": "cleared",
+    "invariant": "Any caller may fetch one object by id only if the object ACL and class-level get permission allow it; master bypasses both.",
+    "enforcement": [
+     {
+      "file": "src/Controllers/DatabaseController.js",
+      "quote": "              if (!isMaster) {\n                if (op === 'update' || op === 'delete') {\n                  query = addWriteACL(query, aclGroup);\n                } else {\n                  query = addReadACL(query, aclGroup);\n                }\n              }",
+      "line_start": 1,
+      "line_end": 1,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0042",
+    "status": "cleared",
+    "invariant": "A caller may create an object only if class-level create permission allows it; _User signup and ACL assignment follow RestWrite's special handling.",
+    "enforcement": [
+     {
+      "file": "src/rest.js",
+      "quote": "function create(config, auth, className, restObject, clientSDK, context) {\n  enforceRoleSecurity('create', className, auth, config);\n  var write = new RestWrite(config, auth, className, null, restObject, null, clientSDK, context);\n  return write.execute();\n}",
+      "line_start": 1,
+      "line_end": 1,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0043",
+    "status": "cleared",
+    "invariant": "A caller may update an object by id only if class-level update permission and the object's write ACL allow it; master bypasses both.",
+    "enforcement": [
+     {
+      "file": "src/Controllers/DatabaseController.js",
+      "quote": "          if (acl) {\n            query = addWriteACL(query, acl);\n          }",
+      "line_start": 1,
+      "line_end": 1,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0044",
+    "status": "cleared",
+    "invariant": "A caller may delete an object by id only if class-level delete permission and the object's write ACL allow it; master bypasses both.",
+    "enforcement": [
+     {
+      "file": "src/Controllers/DatabaseController.js",
+      "quote": "        if (acl) {\n          query = addWriteACL(query, acl);\n        }",
+      "line_start": 1,
+      "line_end": 1,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0045",
+    "status": "cleared",
+    "invariant": "Only a master-key caller may list scheduled jobs.",
+    "enforcement": [
+     {
+      "file": "src/Routers/CloudCodeRouter.js",
+      "quote": "    this.route(\n      'GET',\n      '/cloud_code/jobs',\n      middleware.promiseEnforceMasterKeyAccess,\n      CloudCodeRouter.getJobs\n    );",
+      "line_start": 1,
+      "line_end": 1,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0046",
+    "status": "cleared",
+    "invariant": "Only a master-key caller may read job scheduling metadata.",
+    "enforcement": [
+     {
+      "file": "src/Routers/CloudCodeRouter.js",
+      "quote": "    this.route(\n      'GET',\n      '/cloud_code/jobs/data',\n      middleware.promiseEnforceMasterKeyAccess,\n      CloudCodeRouter.getJobsData\n    );",
+      "line_start": 1,
+      "line_end": 1,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0047",
+    "status": "cleared",
+    "invariant": "Only a master-key caller may create a scheduled job.",
+    "enforcement": [
+     {
+      "file": "src/Routers/CloudCodeRouter.js",
+      "quote": "    this.route(\n      'POST',\n      '/cloud_code/jobs',\n      middleware.promiseEnforceMasterKeyAccess,\n      CloudCodeRouter.createJob\n    );",
+      "line_start": 1,
+      "line_end": 1,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0048",
+    "status": "cleared",
+    "invariant": "Only a master-key caller may edit a scheduled job by id.",
+    "enforcement": [
+     {
+      "file": "src/Routers/CloudCodeRouter.js",
+      "quote": "    this.route(\n      'PUT',\n      '/cloud_code/jobs/:objectId',\n      middleware.promiseEnforceMasterKeyAccess,\n      CloudCodeRouter.editJob\n    );",
+      "line_start": 1,
+      "line_end": 1,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0049",
+    "status": "cleared",
+    "invariant": "Only a master-key caller may delete a scheduled job by id.",
+    "enforcement": [
+     {
+      "file": "src/Routers/CloudCodeRouter.js",
+      "quote": "    this.route(\n      'DELETE',\n      '/cloud_code/jobs/:objectId',\n      middleware.promiseEnforceMasterKeyAccess,\n      CloudCodeRouter.deleteJob\n    );",
+      "line_start": 1,
+      "line_end": 1,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0050",
+    "status": "cleared",
+    "invariant": "Only a master-key caller may read server feature/version information.",
+    "enforcement": [
+     {
+      "file": "src/middlewares.js",
+      "quote": "export function promiseEnforceMasterKeyAccess(request) {\n  if (!request.auth.isMaster) {\n    throw createSanitizedHttpError(403, 'unauthorized: master key is required', request.config);\n  }\n  return Promise.resolve();\n}",
+      "line_start": 1,
+      "line_end": 1,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0051",
+    "status": "cleared",
+    "invariant": "Any caller that knows an app id and file name may download that file; Parse files have no per-object ACL and are public by URL design.",
+    "enforcement": [
+     {
+      "file": "src/Routers/FilesRouter.js",
+      "quote": "    const config = Config.get(req.params.appId);\n    if (!config) {\n      res.status(403);\n      res.json({ code: Parse.Error.OPERATION_FORBIDDEN, error: 'Invalid application ID.' });\n      return;\n    }",
+      "line_start": 1,
+      "line_end": 1,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0052",
+    "status": "cleared",
+    "invariant": "Any caller that knows an app id and file name may read that file's metadata; files are public by URL design.",
+    "enforcement": [
+     {
+      "file": "src/Routers/FilesRouter.js",
+      "quote": "      const config = Config.get(req.params.appId);\n      if (!config) {\n        res.status(200);\n        res.json({});\n        return;\n      }",
+      "line_start": 1,
+      "line_end": 1,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0053",
+    "status": "cleared",
+    "invariant": "No principal may create a file through this route because no filename is present; it only returns an error.",
+    "enforcement": [
+     {
+      "file": "src/Routers/FilesRouter.js",
+      "quote": "    router.post('/files', function (req, res, next) {\n      next(new Parse.Error(Parse.Error.INVALID_FILE_NAME, 'Filename not provided.'));\n    });",
+      "line_start": 1,
+      "line_end": 1,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0054",
+    "status": "cleared",
+    "invariant": "A caller may upload a file only as allowed by the configured fileUpload policy for master, anonymous, authenticated and public callers, with extension limits for non-master.",
+    "enforcement": [
+     {
+      "file": "src/Routers/FilesRouter.js",
+      "quote": "    if (!isMaster && !config.fileUpload.enableForPublic && !user) {\n      next(new Parse.Error(Parse.Error.FILE_SAVE_ERROR, 'File upload by public is disabled.'));\n      return;\n    }",
+      "line_start": 1,
+      "line_end": 1,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0055",
+    "status": "cleared",
+    "invariant": "Only a master-key caller may delete a file.",
+    "enforcement": [
+     {
+      "file": "src/Routers/FilesRouter.js",
+      "quote": "    router.delete(\n      '/files/:filename',\n      Middlewares.handleParseHeaders,\n      Middlewares.handleParseSession,\n      Middlewares.enforceMasterKeyAccess,\n      this.deleteHandler\n    );",
+      "line_start": 1,
+      "line_end": 1,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0056",
+    "status": "cleared",
+    "invariant": "Any caller may invoke a registered cloud function; the function's own code and optional validator decide finer authorization.",
+    "enforcement": [
+     {
+      "file": "src/Routers/FunctionsRouter.js",
+      "quote": "      return Promise.resolve()\n        .then(() => {\n          return triggers.maybeRunValidator(request, functionName, req.auth);\n        })\n        .then(() => {\n          return theFunction(request);\n        })\n        .then(success, error);",
+      "line_start": 1,
+      "line_end": 1,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0057",
+    "status": "cleared",
+    "invariant": "Only a master-key caller may run a named background job.",
+    "enforcement": [
+     {
+      "file": "src/Routers/FunctionsRouter.js",
+      "quote": "    this.route(\n      'POST',\n      '/jobs/:jobName',\n      promiseEnsureIdempotency,\n      promiseEnforceMasterKeyAccess,\n      function (req) {\n        return FunctionsRouter.handleCloudJob(req);\n      }\n    );",
+      "line_start": 1,
+      "line_end": 1,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0058",
+    "status": "cleared",
+    "invariant": "Only a master-key caller may run a background job selected by the request body.",
+    "enforcement": [
+     {
+      "file": "src/Routers/FunctionsRouter.js",
+      "quote": "    this.route('POST', '/jobs', promiseEnforceMasterKeyAccess, function (req) {\n      return FunctionsRouter.handleCloudJob(req);\n    });",
+      "line_start": 1,
+      "line_end": 1,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0059",
+    "status": "cleared",
+    "invariant": "Any caller may read global configuration, but parameters flagged masterKeyOnly are removed for non-master callers.",
+    "enforcement": [
+     {
+      "file": "src/Routers/GlobalConfigRouter.js",
+      "quote": "        if (!req.auth.isMaster && globalConfig.masterKeyOnly !== undefined) {\n          for (const param in globalConfig.params) {\n            if (globalConfig.masterKeyOnly[param]) {\n              delete globalConfig.params[param];\n              delete globalConfig.masterKeyOnly[param];\n            }\n          }\n        }",
+      "line_start": 1,
+      "line_end": 1,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0060",
+    "status": "cleared",
+    "invariant": "Only a master-key caller may update global configuration.",
+    "enforcement": [
+     {
+      "file": "src/Routers/GlobalConfigRouter.js",
+      "quote": "    this.route('PUT', '/config', middleware.promiseEnforceMasterKeyAccess, req => {\n      return this.updateGlobalConfig(req);\n    });",
+      "line_start": 1,
+      "line_end": 1,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0061",
+    "status": "cleared",
+    "invariant": "Only a master-key caller may list registered cloud functions/hooks.",
+    "enforcement": [
+     {
+      "file": "src/Routers/HooksRouter.js",
+      "quote": "    this.route(\n      'GET',\n      '/hooks/functions',\n      middleware.promiseEnforceMasterKeyAccess,\n      this.handleGetFunctions.bind(this)\n    );",
+      "line_start": 1,
+      "line_end": 1,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0062",
+    "status": "cleared",
+    "invariant": "Only a master-key caller may list registered triggers.",
+    "enforcement": [
+     {
+      "file": "src/Routers/HooksRouter.js",
+      "quote": "    this.route(\n      'GET',\n      '/hooks/triggers',\n      middleware.promiseEnforceMasterKeyAccess,\n      this.handleGetTriggers.bind(this)\n    );",
+      "line_start": 1,
+      "line_end": 1,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0063",
+    "status": "cleared",
+    "invariant": "Only a master-key caller may read a specific cloud function definition.",
+    "enforcement": [
+     {
+      "file": "src/Routers/HooksRouter.js",
+      "quote": "    this.route(\n      'GET',\n      '/hooks/functions/:functionName',\n      middleware.promiseEnforceMasterKeyAccess,\n      this.handleGetFunctions.bind(this)\n    );",
+      "line_start": 1,
+      "line_end": 1,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0064",
+    "status": "cleared",
+    "invariant": "Only a master-key caller may read a specific trigger definition.",
+    "enforcement": [
+     {
+      "file": "src/Routers/HooksRouter.js",
+      "quote": "    this.route(\n      'GET',\n      '/hooks/triggers/:className/:triggerName',\n      middleware.promiseEnforceMasterKeyAccess,\n      this.handleGetTriggers.bind(this)\n    );",
+      "line_start": 1,
+      "line_end": 1,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0065",
+    "status": "cleared",
+    "invariant": "Only a (non-read-only) master-key caller may create a function hook.",
+    "enforcement": [
+     {
+      "file": "src/Routers/HooksRouter.js",
+      "quote": "    this.route(\n      'POST',\n      '/hooks/functions',\n      middleware.promiseEnforceMasterKeyAccess,\n      this.handlePost.bind(this)\n    );",
+      "line_start": 1,
+      "line_end": 1,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0066",
+    "status": "cleared",
+    "invariant": "Only a (non-read-only) master-key caller may create a trigger hook.",
+    "enforcement": [
+     {
+      "file": "src/Routers/HooksRouter.js",
+      "quote": "    this.route(\n      'POST',\n      '/hooks/triggers',\n      middleware.promiseEnforceMasterKeyAccess,\n      this.handlePost.bind(this)\n    );",
+      "line_start": 1,
+      "line_end": 1,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0067",
+    "status": "cleared",
+    "invariant": "Only a (non-read-only) master-key caller may update a function hook.",
+    "enforcement": [
+     {
+      "file": "src/Routers/HooksRouter.js",
+      "quote": "    this.route(\n      'PUT',\n      '/hooks/functions/:functionName',\n      middleware.promiseEnforceMasterKeyAccess,\n      this.handlePut.bind(this)\n    );",
+      "line_start": 1,
+      "line_end": 1,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0068",
+    "status": "cleared",
+    "invariant": "Only a (non-read-only) master-key caller may update or delete a trigger hook.",
+    "enforcement": [
+     {
+      "file": "src/Routers/HooksRouter.js",
+      "quote": "    this.route(\n      'PUT',\n      '/hooks/triggers/:className/:triggerName',\n      middleware.promiseEnforceMasterKeyAccess,\n      this.handlePut.bind(this)\n    );",
+      "line_start": 1,
+      "line_end": 1,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0069",
+    "status": "flagged",
+    "invariant": "A caller with a valid App Store receipt may obtain the download only for the product that receipt actually purchased.",
+    "enforcement": [],
+    "violation": "The receipt is validated only for validity, never for the product it contains, so any valid receipt returns the download of any requested _Product; entitlement is bound to the client-supplied productIdentifier instead of the receipt's product.",
+    "request_shape": "POST /parse/validate_purchase with a valid receipt for a cheap product and body {\"productIdentifier\":\"<expensive product>\"}.",
+    "evidence": [
+     {
+      "file": "src/Routers/IAPValidationRouter.js",
+      "quote": "  handleRequest(req) {\n    let receipt = req.body?.receipt;\n    const productIdentifier = req.body?.productIdentifier;",
+      "line_start": 1,
+      "line_end": 1,
+      "verified": true
+     },
+     {
+      "file": "src/Routers/IAPValidationRouter.js",
+      "quote": "    function successCallback() {\n      return getFileForProductIdentifier(productIdentifier, req);\n    }",
+      "line_start": 1,
+      "line_end": 1,
+      "verified": true
+     },
+     {
+      "file": "src/Routers/IAPValidationRouter.js",
+      "quote": "function getFileForProductIdentifier(productIdentifier, req) {\n  return rest\n    .find(\n      req.config,\n      req.auth,\n      '_Product',\n      { productIdentifier: productIdentifier },\n      undefined,\n      req.info.clientSDK,\n      req.info.context\n    )\n    .then(function (result) {\n      const products = result.results;\n      if (!products || products.length != 1) {\n        // Error not found or too many\n        throw new Parse.Error(Parse.Error.OBJECT_NOT_FOUND, 'Object not found.');\n      }\n\n      var download = products[0].download;\n      return Promise.resolve({ response: download });\n    });\n}",
+      "line_start": 1,
+      "line_end": 1,
+      "verified": true
+     }
+    ],
+    "siblings": []
+   },
+   {
+    "route_id": "R0070",
+    "status": "cleared",
+    "invariant": "Clients may not list _Installation objects; only master/maintenance may.",
+    "enforcement": [
+     {
+      "file": "src/SharedRest.js",
+      "quote": "  if (className === '_Installation' && !auth.isMaster && !auth.isMaintenance) {\n    if (method === 'delete' || method === 'find') {\n      throw createSanitizedError(\n        Parse.Error.OPERATION_FORBIDDEN,\n        `Clients aren't allowed to perform the ${method} operation on the installation collection.`,\n        config\n      );\n    }\n  }",
+      "line_start": 1,
+      "line_end": 1,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0071",
+    "status": "cleared",
+    "invariant": "A caller may read an _Installation by id only when its ACL grants read access.",
+    "enforcement": [
+     {
+      "file": "src/Controllers/DatabaseController.js",
+      "quote": "function addReadACL(query, acl) {\n  const newQuery = _.cloneDeep(query);\n  //Can't be any existing '_rperm' query, we don't allow client queries on that, no need to $and\n  newQuery._rperm = { $in: [null, '*', ...acl] };\n  return newQuery;\n}",
+      "line_start": 1,
+      "line_end": 1,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0072",
+    "status": "flagged",
+    "invariant": "A non-master caller may create or update only the installation identified by its own request installationId/device credentials, and may never delete another installation.",
+    "enforcement": [],
+    "violation": "POST /installations lets a non-master caller choose the installationId/deviceToken used to match an existing _Installation, rewrites the write target to that object, and in the merge branches deletes installations through master-level database.destroy calls that never apply the caller's ACL; an attacker who knows another device's identifiers can take over or delete it.",
+    "request_shape": "POST /parse/installations with X-Parse-Application-Id and X-Parse-Installation-Id of the attacker's own installation, body {\"installationId\":\"<victim installationId>\",\"deviceToken\":\"<deviceToken of an installation without installationId>\",\"deviceType\":\"ios\"}.",
+    "evidence": [
+     {
+      "file": "src/RestWrite.js",
+      "quote": "RestWrite.prototype.handleInstallation = function () {\n  if (this.response || this.className !== '_Installation') {\n    return;\n  }",
+      "line_start": 1,
+      "line_end": 1,
+      "verified": true
+     },
+     {
+      "file": "src/RestWrite.js",
+      "quote": "      if (this.query && this.query.objectId && objectIdMatch) {\n        idMatch = objectIdMatch;\n      }\n\n      if (installationId && installationIdMatch) {\n        idMatch = installationIdMatch;\n      }",
+      "line_start": 1,
+      "line_end": 1,
+      "verified": true
+     },
+     {
+      "file": "src/RestWrite.js",
+      "quote": "          const delQuery = { objectId: idMatch.objectId };\n          return this.config.database\n            .destroy('_Installation', delQuery)\n            .then(() => {\n              return deviceTokenMatches[0]['objectId'];\n            })\n            .catch(err => {\n              if (err.code == Parse.Error.OBJECT_NOT_FOUND) {\n                // no deletions were made. Can be ignored\n                return;\n              }\n              // rethrow the error\n              throw err;\n            });",
+      "line_start": 1,
+      "line_end": 1,
+      "verified": true
+     },
+     {
+      "file": "src/RestWrite.js",
+      "quote": "          var delQuery = {\n            deviceToken: this.data.deviceToken,\n            installationId: {\n              $ne: installationId,\n            },\n          };\n          if (this.data.appIdentifier) {\n            delQuery['appIdentifier'] = this.data.appIdentifier;\n          }\n          this.config.database.destroy('_Installation', delQuery).catch(err => {\n            if (err.code == Parse.Error.OBJECT_NOT_FOUND) {\n              // no deletions were made. Can be ignored.\n              return;\n            }\n            // rethrow the error\n            throw err;\n          });",
+      "line_start": 1,
+      "line_end": 1,
+      "verified": true
+     }
+    ],
+    "siblings": [
+     "R0070",
+     "R0074"
+    ]
+   },
+   {
+    "route_id": "R0073",
+    "status": "flagged",
+    "invariant": "A non-master caller may update only the installation identified by the URL objectId when that object's ACL allows it, and may never delete another installation.",
+    "enforcement": [],
+    "violation": "PUT /installations/:objectId accepts a caller-supplied installationId/deviceToken, can redirect the update from the URL object to a different matched installation, and can destroy the target with an unscoped database.destroy; the only identity check compares the body to the target object, never to req.auth.",
+    "request_shape": "PUT /parse/installations/<victim objectId> with body {\"installationId\":\"<victim installationId>\",\"deviceToken\":\"<deviceToken of an installation without installationId>\",\"deviceType\":\"ios\"}.",
+    "evidence": [
+     {
+      "file": "src/RestWrite.js",
+      "quote": "    if (this.query && this.query.objectId) {\n      if (!objectIdMatch) {\n        throw new Parse.Error(Parse.Error.OBJECT_NOT_FOUND, 'Object not found for update.');\n      }\n      if (\n        this.data.installationId &&\n        objectIdMatch.installationId &&\n        this.data.installationId !== objectIdMatch.installationId\n      ) {\n        throw new Parse.Error(136, 'installationId may not be changed in this ' + 'operation');\n      }",
+      "line_start": 1,
+      "line_end": 1,
+      "verified": true
+     },
+     {
+      "file": "src/RestWrite.js",
+      "quote": "      if (installationId && installationIdMatch) {\n        idMatch = installationIdMatch;\n      }",
+      "line_start": 1,
+      "line_end": 1,
+      "verified": true
+     },
+     {
+      "file": "src/RestWrite.js",
+      "quote": "          const delQuery = { objectId: idMatch.objectId };\n          return this.config.database\n            .destroy('_Installation', delQuery)\n            .then(() => {\n              return deviceTokenMatches[0]['objectId'];\n            })",
+      "line_start": 1,
+      "line_end": 1,
+      "verified": true
+     }
+    ],
+    "siblings": [
+     "R0070",
+     "R0074"
+    ]
+   },
+   {
+    "route_id": "R0074",
+    "status": "cleared",
+    "invariant": "Only master/maintenance may delete an _Installation.",
+    "enforcement": [
+     {
+      "file": "src/SharedRest.js",
+      "quote": "  if (className === '_Installation' && !auth.isMaster && !auth.isMaintenance) {\n    if (method === 'delete' || method === 'find') {\n      throw createSanitizedError(\n        Parse.Error.OPERATION_FORBIDDEN,\n        `Clients aren't allowed to perform the ${method} operation on the installation collection.`,\n        config\n      );\n    }\n  }",
+      "line_start": 1,
+      "line_end": 1,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0075",
+    "status": "cleared",
+    "invariant": "Only a master-key caller may read server logs.",
+    "enforcement": [
+     {
+      "file": "src/Routers/LogsRouter.js",
+      "quote": "    this.route(\n      'GET',\n      '/scriptlog',\n      middleware.promiseEnforceMasterKeyAccess,\n      this.validateRequest,\n      req => {\n        return this.handleGET(req);\n      }\n    );",
+      "line_start": 1,
+      "line_end": 1,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0076",
+    "status": "cleared",
+    "invariant": "An email may be verified only by presenting the secret verification token; the update is constrained to the _User holding that token.",
+    "enforcement": [
+     {
+      "file": "src/Controllers/UserController.js",
+      "quote": "    const maintenanceAuth = Auth.maintenance(this.config);\n    const restQuery = await RestQuery({\n      method: RestQuery.Method.get,\n      config: this.config,\n      auth: maintenanceAuth,\n      className: '_User',\n      restWhere: query,\n    });\n\n    const result = await restQuery.execute();\n    if (result.results.length) {\n      query.objectId = result.results[0].objectId;\n    }\n    return await rest.update(this.config, maintenanceAuth, '_User', query, updateFields);",
+      "line_start": 1,
+      "line_end": 1,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0077",
+    "status": "cleared",
+    "invariant": "A verification email is only (re)sent for an existing, unverified account and only to that account's own address; no data is returned to the caller.",
+    "enforcement": [
+     {
+      "file": "src/Controllers/UserController.js",
+      "quote": "    const aUser = await this.getUserIfNeeded({ username, _email_verify_token: token });\n    if (!aUser || aUser.emailVerified) {\n      throw undefined;\n    }",
+      "line_start": 1,
+      "line_end": 1,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0078",
+    "status": "cleared",
+    "invariant": "Renders the reset form only; no database object is read or modified.",
+    "enforcement": [
+     {
+      "file": "src/Routers/PagesRouter.js",
+      "quote": "  passwordReset(req) {\n    const config = req.config;\n    const params = {\n      [pageParams.appId]: req.params.appId,\n      [pageParams.appName]: config.appName,\n      [pageParams.token]: req.query.token,\n      [pageParams.username]: req.query.username,\n      [pageParams.publicServerUrl]: config.publicServerURL,\n    };\n    return this.goToPage(req, pages.passwordReset, params);\n  }",
+      "line_start": 1,
+      "line_end": 1,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0079",
+    "status": "cleared",
+    "invariant": "A password may be reset only by presenting a valid, unexpired password-reset token bound to one user.",
+    "enforcement": [
+     {
+      "file": "src/Controllers/UserController.js",
+      "quote": "    const results = await this.config.database.find(\n      '_User',\n      {\n        _perishable_token: token,\n      },\n      { limit: 1 },\n      Auth.maintenance(this.config)\n    );\n    if (results.length !== 1) {\n      throw 'Failed to reset password: username / email / token is invalid';\n    }",
+      "line_start": 1,
+      "line_end": 1,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0080",
+    "status": "cleared",
+    "invariant": "The reset form is shown only for a valid password-reset token.",
+    "enforcement": [
+     {
+      "file": "src/Controllers/UserController.js",
+      "quote": "    const results = await this.config.database.find(\n      '_User',\n      {\n        _perishable_token: token,\n      },\n      { limit: 1 },\n      Auth.maintenance(this.config)\n    );\n    if (results.length !== 1) {\n      throw 'Failed to reset password: username / email / token is invalid';\n    }",
+      "line_start": 1,
+      "line_end": 1,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0081",
+    "status": "unsure",
+    "invariant": "Unknown: the route runs an application-config-provided handler, so authorization is delegated to code outside this repository.",
+    "enforcement": [],
+    "violation": "The handler is supplied via pages.customRoutes configuration and is not in the repository, so its authorization cannot be audited from the source.",
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0082",
+    "status": "cleared",
+    "invariant": "Static page resources may only be read from inside the configured pages directory.",
+    "enforcement": [
+     {
+      "file": "src/Routers/PagesRouter.js",
+      "quote": "    // Abort if the path is outside of the path directory scope\n    if (!normalizedPath.startsWith(this.pagesPath + path.sep)) {\n      throw errors.fileOutsideAllowedScope;\n    }",
+      "line_start": 1,
+      "line_end": 1,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0083",
+    "status": "cleared",
+    "invariant": "An email may be verified only by presenting the secret verification token.",
+    "enforcement": [
+     {
+      "file": "src/Controllers/UserController.js",
+      "quote": "    const maintenanceAuth = Auth.maintenance(this.config);\n    const restQuery = await RestQuery({\n      method: RestQuery.Method.get,\n      config: this.config,\n      auth: maintenanceAuth,\n      className: '_User',\n      restWhere: query,\n    });\n\n    const result = await restQuery.execute();\n    if (result.results.length) {\n      query.objectId = result.results[0].objectId;\n    }\n    return await rest.update(this.config, maintenanceAuth, '_User', query, updateFields);",
+      "line_start": 1,
+      "line_end": 1,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0084",
+    "status": "cleared",
+    "invariant": "A verification email is only (re)sent for an existing, unverified account and only to that account's own address.",
+    "enforcement": [
+     {
+      "file": "src/Controllers/UserController.js",
+      "quote": "    const aUser = await this.getUserIfNeeded({ username, _email_verify_token: token });\n    if (!aUser || aUser.emailVerified) {\n      throw undefined;\n    }",
+      "line_start": 1,
+      "line_end": 1,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0085",
+    "status": "cleared",
+    "invariant": "Serves only the static reset form for a known application id; no database object is read or modified.",
+    "enforcement": [
+     {
+      "file": "src/Routers/PublicAPIRouter.js",
+      "quote": "      const config = Config.get(req.query.id);\n\n      if (!config) {\n        this.invalidRequest();\n      }",
+      "line_start": 1,
+      "line_end": 1,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0086",
+    "status": "cleared",
+    "invariant": "A password may be reset only with a valid, unexpired token bound to one user.",
+    "enforcement": [
+     {
+      "file": "src/Controllers/UserController.js",
+      "quote": "    const results = await this.config.database.find(\n      '_User',\n      {\n        _perishable_token: token,\n      },\n      { limit: 1 },\n      Auth.maintenance(this.config)\n    );\n    if (results.length !== 1) {\n      throw 'Failed to reset password: username / email / token is invalid';\n    }",
+      "line_start": 1,
+      "line_end": 1,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0087",
+    "status": "cleared",
+    "invariant": "The reset form is shown only for a valid password-reset token.",
+    "enforcement": [
+     {
+      "file": "src/Controllers/UserController.js",
+      "quote": "    const results = await this.config.database.find(\n      '_User',\n      {\n        _perishable_token: token,\n      },\n      { limit: 1 },\n      Auth.maintenance(this.config)\n    );\n    if (results.length !== 1) {\n      throw 'Failed to reset password: username / email / token is invalid';\n    }",
+      "line_start": 1,
+      "line_end": 1,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0088",
+    "status": "cleared",
+    "invariant": "Only a master-key caller may purge a class, and a read-only master key may not.",
+    "enforcement": [
+     {
+      "file": "src/Routers/PurgeRouter.js",
+      "quote": "    this.route('DELETE', '/purge/:className', middleware.promiseEnforceMasterKeyAccess, req => {\n      return this.handlePurge(req);\n    });",
+      "line_start": 1,
+      "line_end": 1,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0089",
+    "status": "cleared",
+    "invariant": "Only a master-key caller may send push notifications, and a read-only master key may not.",
+    "enforcement": [
+     {
+      "file": "src/Routers/PushRouter.js",
+      "quote": "    this.route('POST', '/push', middleware.promiseEnforceMasterKeyAccess, PushRouter.handlePOST);",
+      "line_start": 1,
+      "line_end": 1,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0090",
+    "status": "cleared",
+    "invariant": "Only a caller passing the _Role find CLP may list roles, and only _Role objects whose read ACL grants '*', the caller's user id, or one of the caller's roles are returned.",
+    "enforcement": [
+     {
+      "file": "src/Controllers/DatabaseController.js",
+      "quote": "              if (!isMaster) {\n                if (op === 'update' || op === 'delete') {\n                  query = addWriteACL(query, aclGroup);\n                } else {\n                  query = addReadACL(query, aclGroup);\n                }\n              }",
+      "line_start": 1,
+      "line_end": 1,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0091",
+    "status": "cleared",
+    "invariant": "Only a caller passing the _Role get CLP and holding read access in the role's ACL may fetch that role by objectId.",
+    "enforcement": [
+     {
+      "file": "src/Controllers/DatabaseController.js",
+      "quote": "              if (!isMaster) {\n                if (op === 'update' || op === 'delete') {\n                  query = addWriteACL(query, aclGroup);\n                } else {\n                  query = addReadACL(query, aclGroup);\n                }\n              }",
+      "line_start": 1,
+      "line_end": 1,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0092",
+    "status": "cleared",
+    "invariant": "Only a caller passing the _Role create CLP may create a role; _Role writes additionally require name and ACL, and the ACL is supplied by the caller.",
+    "enforcement": [
+     {
+      "file": "src/Controllers/DatabaseController.js",
+      "quote": "        return (isMaster\n          ? Promise.resolve()\n          : schemaController.validatePermission(className, aclGroup, 'create')\n        )",
+      "line_start": 1,
+      "line_end": 1,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0093",
+    "status": "cleared",
+    "invariant": "Only a caller passing the _Role update CLP and holding write access in the role's ACL may update it.",
+    "enforcement": [
+     {
+      "file": "src/Controllers/DatabaseController.js",
+      "quote": "          if (acl) {\n            query = addWriteACL(query, acl);\n          }\n          validateQuery(query, isMaster, false, true);",
+      "line_start": 1,
+      "line_end": 1,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0094",
+    "status": "cleared",
+    "invariant": "Only a caller passing the _Role delete CLP and holding write access in the role's ACL may delete it.",
+    "enforcement": [
+     {
+      "file": "src/Controllers/DatabaseController.js",
+      "quote": "        // delete by query\n        if (acl) {\n          query = addWriteACL(query, acl);\n        }\n        validateQuery(query, isMaster, false, false);",
+      "line_start": 1,
+      "line_end": 1,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0095",
+    "status": "cleared",
+    "invariant": "Only a master-key caller may read all schemas.",
+    "enforcement": [
+     {
+      "file": "src/Routers/SchemasRouter.js",
+      "quote": "    this.route('GET', '/schemas', middleware.promiseEnforceMasterKeyAccess, getAllSchemas);",
+      "line_start": 1,
+      "line_end": 1,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0096",
+    "status": "cleared",
+    "invariant": "Only a master-key caller may read one schema by class name.",
+    "enforcement": [
+     {
+      "file": "src/Routers/SchemasRouter.js",
+      "quote": "    this.route(\n      'GET',\n      '/schemas/:className',\n      middleware.promiseEnforceMasterKeyAccess,\n      getOneSchema\n    );",
+      "line_start": 1,
+      "line_end": 1,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0097",
+    "status": "cleared",
+    "invariant": "Only a non-read-only master-key caller may create a schema.",
+    "enforcement": [
+     {
+      "file": "src/Routers/SchemasRouter.js",
+      "quote": "    this.route('POST', '/schemas', middleware.promiseEnforceMasterKeyAccess, createSchema);",
+      "line_start": 1,
+      "line_end": 1,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0098",
+    "status": "cleared",
+    "invariant": "Only a non-read-only master-key caller may create a schema at a path class name.",
+    "enforcement": [
+     {
+      "file": "src/Routers/SchemasRouter.js",
+      "quote": "    this.route(\n      'POST',\n      '/schemas/:className',\n      middleware.promiseEnforceMasterKeyAccess,\n      createSchema\n    );",
+      "line_start": 1,
+      "line_end": 1,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0099",
+    "status": "cleared",
+    "invariant": "Only a non-read-only master-key caller may modify a schema.",
+    "enforcement": [
+     {
+      "file": "src/Routers/SchemasRouter.js",
+      "quote": "    this.route(\n      'PUT',\n      '/schemas/:className',\n      middleware.promiseEnforceMasterKeyAccess,\n      modifySchema\n    );",
+      "line_start": 1,
+      "line_end": 1,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0100",
+    "status": "cleared",
+    "invariant": "Only a non-read-only master-key caller may delete a schema.",
+    "enforcement": [
+     {
+      "file": "src/Routers/SchemasRouter.js",
+      "quote": "    this.route(\n      'DELETE',\n      '/schemas/:className',\n      middleware.promiseEnforceMasterKeyAccess,\n      deleteSchema\n    );",
+      "line_start": 1,
+      "line_end": 1,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0101",
+    "status": "cleared",
+    "invariant": "Only a master-key caller may run the security check, and only when security.enableCheck is enabled.",
+    "enforcement": [
+     {
+      "file": "src/Routers/SecurityRouter.js",
+      "quote": "    this.route(\n      'GET',\n      '/security',\n      middleware.promiseEnforceMasterKeyAccess,\n      this._enforceSecurityCheckEnabled,\n      async req => {\n        const report = await new CheckRunner(req.config.security).run();\n        return {\n          status: 200,\n          response: report,\n        };\n      }\n    );",
+      "line_start": 1,
+      "line_end": 1,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0102",
+    "status": "cleared",
+    "invariant": "Only the holder of a valid session token may read that session's record; the lookup is bound to the presented token.",
+    "enforcement": [
+     {
+      "file": "src/Routers/SessionsRouter.js",
+      "quote": "  handleMe(req) {\n    // TODO: Verify correct behavior\n    if (!req.info || !req.info.sessionToken) {\n      throw new Parse.Error(Parse.Error.INVALID_SESSION_TOKEN, 'Session token required.');\n    }\n    return rest\n      .find(\n        req.config,\n        Auth.master(req.config),\n        '_Session',\n        { sessionToken: req.info.sessionToken },\n        undefined,\n        req.info.clientSDK,\n        req.info.context\n      )\n      .then(response => {\n        if (!response.results || response.results.length == 0) {\n          throw new Parse.Error(Parse.Error.INVALID_SESSION_TOKEN, 'Session token not found.');\n        }\n        return {\n          response: response.results[0],\n        };\n      });\n  }",
+      "line_start": 1,
+      "line_end": 1,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0103",
+    "status": "cleared",
+    "invariant": "A non-master caller may list only _Session objects whose user pointer is the caller.",
+    "enforcement": [
+     {
+      "file": "src/RestQuery.js",
+      "quote": "  if (!this.auth.isMaster) {\n    if (this.className == '_Session') {\n      if (!this.auth.user) {\n        throw createSanitizedError(Parse.Error.INVALID_SESSION_TOKEN, 'Invalid session token', config);\n      }\n      this.restWhere = {\n        $and: [\n          this.restWhere,\n          {\n            user: {\n              __type: 'Pointer',\n              className: '_User',\n              objectId: this.auth.user.id,\n            },\n          },\n        ],\n      };\n    }\n  }",
+      "line_start": 1,
+      "line_end": 1,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0104",
+    "status": "cleared",
+    "invariant": "A non-master caller may fetch only a _Session whose user pointer is the caller, even when supplying an arbitrary objectId.",
+    "enforcement": [
+     {
+      "file": "src/RestQuery.js",
+      "quote": "  if (!this.auth.isMaster) {\n    if (this.className == '_Session') {\n      if (!this.auth.user) {\n        throw createSanitizedError(Parse.Error.INVALID_SESSION_TOKEN, 'Invalid session token', config);\n      }\n      this.restWhere = {\n        $and: [\n          this.restWhere,\n          {\n            user: {\n              __type: 'Pointer',\n              className: '_User',\n              objectId: this.auth.user.id,\n            },\n          },\n        ],\n      };\n    }\n  }",
+      "line_start": 1,
+      "line_end": 1,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0105",
+    "status": "cleared",
+    "invariant": "An authenticated non-master caller may create a session only for themselves; the user pointer comes from the request auth, not the body.",
+    "enforcement": [
+     {
+      "file": "src/RestWrite.js",
+      "quote": "    const { sessionData, createSession } = RestWrite.createSession(this.config, {\n      userId: this.auth.user.id,\n      createdWith: {\n        action: 'create',\n      },\n      additionalSessionData,\n    });",
+      "line_start": 1,
+      "line_end": 1,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0106",
+    "status": "cleared",
+    "invariant": "A non-master caller may update only their own session and may not change its user to another principal, nor change installationId or sessionToken.",
+    "enforcement": [
+     {
+      "file": "src/RestWrite.js",
+      "quote": "    if (!this.auth.isMaster) {\n      this.query = {\n        $and: [\n          this.query,\n          {\n            user: {\n              __type: 'Pointer',\n              className: '_User',\n              objectId: this.auth.user.id,\n            },\n          },\n        ],\n      };\n    }",
+      "line_start": 1,
+      "line_end": 1,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0107",
+    "status": "cleared",
+    "invariant": "A non-master caller may delete only a _Session whose user pointer is the caller.",
+    "enforcement": [
+     {
+      "file": "src/rest.js",
+      "quote": "            if (className === '_Session' && !auth.isMaster && !auth.isMaintenance) {\n              if (!auth.user || firstResult.user.objectId !== auth.user.id) {\n                throw createSanitizedError(Parse.Error.INVALID_SESSION_TOKEN, 'Invalid session token', config);\n              }\n            }",
+      "line_start": 1,
+      "line_end": 1,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0108",
+    "status": "cleared",
+    "invariant": "An authenticated caller may upgrade only their own session; the new session is created for the auth user and the legacy token is removed from that same user record.",
+    "enforcement": [
+     {
+      "file": "src/Routers/SessionsRouter.js",
+      "quote": "    const user = req.auth.user;\n    // Issue #2720\n    // Calling without a session token would result in a not found user\n    if (!user) {\n      throw new Parse.Error(Parse.Error.OBJECT_NOT_FOUND, 'invalid session');\n    }",
+      "line_start": 1,
+      "line_end": 1,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0109",
+    "status": "cleared",
+    "invariant": "Any principal may list _User rows only within what the object ACL and _User CLP allow (public, own, or role-shared), with protected fields removed.",
+    "enforcement": [
+     {
+      "file": "src/Controllers/DatabaseController.js",
+      "quote": "function addReadACL(query, acl) {\n  const newQuery = _.cloneDeep(query);\n  //Can't be any existing '_rperm' query, we don't allow client queries on that, no need to $and\n  newQuery._rperm = { $in: [null, '*', ...acl] };\n  return newQuery;\n}",
+      "line_start": 1,
+      "line_end": 1,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0110",
+    "status": "cleared",
+    "invariant": "Anyone permitted by CLP create may sign up a user, but emailVerified and other restricted fields require master/maintenance, and the new user always receives read/write ACL for itself.",
+    "enforcement": [
+     {
+      "file": "src/RestWrite.js",
+      "quote": "RestWrite.prototype.checkRestrictedFields = async function () {\n  if (this.className !== '_User') {\n    return;\n  }\n\n  if (!this.auth.isMaintenance && !this.auth.isMaster && 'emailVerified' in this.data) {\n    throw createSanitizedError(\n      Parse.Error.OPERATION_FORBIDDEN,\n      \"Clients aren't allowed to manually update email verification.\",\n      this.config\n    );\n  }\n};",
+      "line_start": 1,
+      "line_end": 1,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0111",
+    "status": "cleared",
+    "invariant": "Only the holder of a valid session token can read the user belonging to that token; no caller-supplied user id is used.",
+    "enforcement": [
+     {
+      "file": "src/Routers/UsersRouter.js",
+      "quote": "    if (!req.info || !req.info.sessionToken) {\n      throw createSanitizedError(Parse.Error.INVALID_SESSION_TOKEN, 'Invalid session token', req.config);\n    }",
+      "line_start": 1,
+      "line_end": 1,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0112",
+    "status": "cleared",
+    "invariant": "A caller may read a _User by objectId only if the ACL/CLP allow it, and the response must never expose another user's sessionToken.",
+    "enforcement": [
+     {
+      "file": "src/Routers/ClassesRouter.js",
+      "quote": "        if (this.className(req) === '_User') {\n          delete response.results[0].sessionToken;\n\n          const user = response.results[0];\n\n          if (req.auth.user && user.objectId == req.auth.user.id) {\n            // Force the session token\n            response.results[0].sessionToken = req.info.sessionToken;\n          }\n        }",
+      "line_start": 1,
+      "line_end": 1,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0113",
+    "status": "cleared",
+    "invariant": "An authenticated principal with write ACL/CLP (or master) may update a user; unauthenticated callers may never modify _User records, and restricted fields stay master-only.",
+    "enforcement": [
+     {
+      "file": "src/RestWrite.js",
+      "quote": "  if (this.className === '_User' && this.query && this.auth.isUnauthenticated()) {\n    throw createSanitizedError(\n      Parse.Error.SESSION_MISSING,\n      `Cannot modify user ${this.query.objectId}.`,\n      this.config\n    );\n  }",
+      "line_start": 1,
+      "line_end": 1,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0114",
+    "status": "cleared",
+    "invariant": "Only an authenticated principal with delete permission and write ACL (or master) may delete a user; anonymous callers are rejected.",
+    "enforcement": [
+     {
+      "file": "src/rest.js",
+      "quote": "  if (className === '_User' && auth.isUnauthenticated()) {\n    throw new Parse.Error(Parse.Error.SESSION_MISSING, 'Insufficient auth to delete user');\n  }",
+      "line_start": 1,
+      "line_end": 1,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0115",
+    "status": "cleared",
+    "invariant": "A caller receives the account record only after proving the account password; failed attempts feed the account-lockout policy.",
+    "enforcement": [
+     {
+      "file": "src/Routers/UsersRouter.js",
+      "quote": "          return passwordCrypto.compare(password, user.password);",
+      "line_start": 1,
+      "line_end": 1,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0116",
+    "status": "cleared",
+    "invariant": "A caller receives the account record and a new session only after proving the account password; failed attempts feed the account-lockout policy.",
+    "enforcement": [
+     {
+      "file": "src/Routers/UsersRouter.js",
+      "quote": "          return passwordCrypto.compare(password, user.password);",
+      "line_start": 1,
+      "line_end": 1,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0117",
+    "status": "cleared",
+    "invariant": "Only a master-key caller (not read-only master) may create a session for an arbitrary userId.",
+    "enforcement": [
+     {
+      "file": "src/Routers/UsersRouter.js",
+      "quote": "    if (!req.auth.isMaster) {\n      throw createSanitizedError(\n        Parse.Error.OPERATION_FORBIDDEN,\n        'master key is required',\n        req.config\n      );\n    }",
+      "line_start": 1,
+      "line_end": 1,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0118",
+    "status": "cleared",
+    "invariant": "Logout deletes only the _Session row matching the caller's own session token.",
+    "enforcement": [
+     {
+      "file": "src/Routers/UsersRouter.js",
+      "quote": "      const records = await rest.find(\n        req.config,\n        Auth.master(req.config),\n        '_Session',\n        { sessionToken: req.info.sessionToken },\n        undefined,\n        req.info.clientSDK,\n        req.info.context\n      );",
+      "line_start": 1,
+      "line_end": 1,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0119",
+    "status": "cleared",
+    "invariant": "Any visitor may request a password-reset email for an account they can name, but the route must not return account data and the reset link goes only to the stored address.",
+    "enforcement": [
+     {
+      "file": "src/Routers/UsersRouter.js",
+      "quote": "      await userController.sendPasswordResetEmail(email);\n      return {\n        response: {},\n      };",
+      "line_start": 1,
+      "line_end": 1,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0120",
+    "status": "cleared",
+    "invariant": "Any visitor may request a verification email, but the response contains no account data and the mail is sent to the address on file.",
+    "enforcement": [
+     {
+      "file": "src/Routers/UsersRouter.js",
+      "quote": "    const send = await userController.regenerateEmailVerifyToken(user, req.auth.isMaster, req.auth.installationId, req.ip);\n    if (send) {\n      userController.sendVerificationEmail(user, req);\n    }\n    return { response: {} };",
+      "line_start": 1,
+      "line_end": 1,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0121",
+    "status": "cleared",
+    "invariant": "Only a caller who proves the account password receives that account's user record, with password hash and session token stripped.",
+    "enforcement": [
+     {
+      "file": "src/Controllers/DatabaseController.js",
+      "quote": "  if (isUserClass) {\n    object.password = object._hashed_password;\n    delete object._hashed_password;\n    delete object.sessionToken;\n  }",
+      "line_start": 1,
+      "line_end": 1,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0122",
+    "status": "cleared",
+    "invariant": "Only a caller who proves the account password receives that account's user record, with password hash and session token stripped.",
+    "enforcement": [
+     {
+      "file": "src/Controllers/DatabaseController.js",
+      "quote": "  if (isUserClass) {\n    object.password = object._hashed_password;\n    delete object._hashed_password;\n    delete object.sessionToken;\n  }",
+      "line_start": 1,
+      "line_end": 1,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0123",
+    "status": "cleared",
+    "invariant": "A challenge is only processed for a user identified by the supplied authData after that provider's authData has been validated; the response carries challenge data, not user records.",
+    "enforcement": [
+     {
+      "file": "src/Routers/UsersRouter.js",
+      "quote": "        const { validator } = req.config.authDataManager.getValidatorForProvider(provider);\n        const validatorResponse = await validator(authData[provider], req, parseUser, request);\n        if (validatorResponse && validatorResponse.validator) {\n          await validatorResponse.validator();\n        }",
+      "line_start": 1,
+      "line_end": 1,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0124",
+    "status": "cleared",
+    "invariant": "Every subrequest executes under the outer request's principal and cannot escalate auth; paths are confined to the API prefix by makeRoutablePath.",
+    "enforcement": [
+     {
+      "file": "src/batch.js",
+      "quote": "        const request = {\n          body: restRequest.body,\n          config: req.config,\n          auth: req.auth,\n          info: req.info,\n        };",
+      "line_start": 1,
+      "line_end": 1,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0125",
+    "status": "cleared",
+    "invariant": "Only a master-key principal may read the GraphQL configuration.",
+    "enforcement": [
+     {
+      "file": "src/Routers/GraphQLRouter.js",
+      "quote": "this.route('GET', GraphQLConfigPath, middleware.promiseEnforceMasterKeyAccess, req => { return this.getGraphQLConfig(req); });",
+      "line_start": 1,
+      "line_end": 1,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0126",
+    "status": "cleared",
+    "invariant": "Only a master-key principal may update the GraphQL configuration, and a read-only master key may not write it.",
+    "enforcement": [
+     {
+      "file": "src/Routers/GraphQLRouter.js",
+      "quote": "this.route('PUT', GraphQLConfigPath, middleware.promiseEnforceMasterKeyAccess, req => { return this.updateGraphQLConfig(req); });",
+      "line_start": 1,
+      "line_end": 1,
+      "verified": true
+     },
+     {
+      "file": "src/Routers/GraphQLRouter.js",
+      "quote": "if (req.auth.isReadOnly) { throw createSanitizedError(Parse.Error.OPERATION_FORBIDDEN, \"read-only masterKey isn't allowed to update the GraphQL config.\", req.config); }",
+      "line_start": 1,
+      "line_end": 1,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0127",
+    "status": "cleared",
+    "invariant": "A caller may upload a file only if the configured fileUpload policy allows their principal (public, anonymous, authenticated or master), with extension restrictions for non-master callers.",
+    "enforcement": [
+     {
+      "file": "src/Routers/FilesRouter.js",
+      "quote": "if (!isMaster && !config.fileUpload.enableForPublic && !user) { next(new Parse.Error(Parse.Error.FILE_SAVE_ERROR, 'File upload by public is disabled.')); return; }",
+      "line_start": 1,
+      "line_end": 1,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0128",
+    "status": "cleared",
+    "invariant": "Anyone may create a new _User, but the write is subject to _User CLP create permission, schema validation and the default private ACL; clients cannot set privileged fields such as emailVerified.",
+    "enforcement": [
+     {
+      "file": "src/rest.js",
+      "quote": "function create(config, auth, className, restObject, clientSDK, context) { enforceRoleSecurity('create', className, auth, config); var write = new RestWrite(config, auth, className, null, restObject, null, clientSDK, context); return write.execute(); }",
+      "line_start": 1,
+      "line_end": 1,
+      "verified": true
+     },
+     {
+      "file": "src/RestWrite.js",
+      "quote": "if (!this.auth.isMaintenance && !this.auth.isMaster && 'emailVerified' in this.data) { throw createSanitizedError(Parse.Error.OPERATION_FORBIDDEN, \"Clients aren't allowed to manually update email verification.\", this.config); }",
+      "line_start": 1,
+      "line_end": 1,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0129",
+    "status": "cleared",
+    "invariant": "Auth-data login may only resolve to a user who owns the provided authData; a caller must not be able to attach themselves to another user's identity.",
+    "enforcement": [
+     {
+      "file": "src/RestWrite.js",
+      "quote": "if (results.length > 1 || foundUserIsNotCurrentUser) { // To avoid https://github.com/parse-community/parse-server/security/advisories/GHSA-8w3j-g983-8jh5 // Let's run some validation before throwing await Auth.handleAuthDataValidation(authData, this, userResult); throw new Parse.Error(Parse.Error.ACCOUNT_ALREADY_LINKED, 'this auth is already used'); }",
+      "line_start": 1,
+      "line_end": 1,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0130",
+    "status": "cleared",
+    "invariant": "A login succeeds only when the supplied password matches the stored hash for the identified user; the resulting session belongs to that user.",
+    "enforcement": [
+     {
+      "file": "src/Routers/UsersRouter.js",
+      "quote": "return passwordCrypto.compare(password, user.password);",
+      "line_start": 1,
+      "line_end": 1,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0131",
+    "status": "cleared",
+    "invariant": "A logout may only delete the session identified by the caller's own session token.",
+    "enforcement": [
+     {
+      "file": "src/Routers/UsersRouter.js",
+      "quote": "const records = await rest.find( req.config, Auth.master(req.config), '_Session', { sessionToken: req.info.sessionToken }, undefined, req.info.clientSDK, req.info.context );",
+      "line_start": 1,
+      "line_end": 1,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0132",
+    "status": "cleared",
+    "invariant": "A password-reset request is intentionally public and only sends mail to the address; it grants no object access.",
+    "enforcement": [
+     {
+      "file": "src/Routers/UsersRouter.js",
+      "quote": "await userController.sendPasswordResetEmail(email);",
+      "line_start": 1,
+      "line_end": 1,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0133",
+    "status": "cleared",
+    "invariant": "A password may be reset only by presenting the unguessable perishable token that belongs to that user; the caller-supplied username is not trusted.",
+    "enforcement": [
+     {
+      "file": "src/Controllers/UserController.js",
+      "quote": "const results = await this.config.database.find( '_User', { _perishable_token: token, }, { limit: 1 }, Auth.maintenance(this.config) );",
+      "line_start": 1,
+      "line_end": 1,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0134",
+    "status": "cleared",
+    "invariant": "A verification-email resend is intentionally public and only mails the address's owner; it grants no object access.",
+    "enforcement": [
+     {
+      "file": "src/Routers/UsersRouter.js",
+      "quote": "const results = await req.config.database.find('_User', { email: email }, {}, Auth.maintenance(req.config));",
+      "line_start": 1,
+      "line_end": 1,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0135",
+    "status": "cleared",
+    "invariant": "An auth challenge may only proceed for a user whose authData was validated by the configured provider adapter, and errors are rewritten to avoid user enumeration.",
+    "enforcement": [
+     {
+      "file": "src/Routers/UsersRouter.js",
+      "quote": "const { validator } = req.config.authDataManager.getValidatorForProvider(provider); const validatorResponse = await validator(authData[provider], req, parseUser, request);",
+      "line_start": 1,
+      "line_end": 1,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0136",
+    "status": "cleared",
+    "invariant": "A cloud function is addressable by any caller only to the extent the function's own validator or handler permits; there is no implicit object access.",
+    "enforcement": [
+     {
+      "file": "src/Routers/FunctionsRouter.js",
+      "quote": "const functionName = req.params.functionName; const applicationId = req.config.applicationId; const theFunction = triggers.getFunction(functionName, applicationId);",
+      "line_start": 1,
+      "line_end": 1,
+      "verified": true
+     },
+     {
+      "file": "src/triggers.js",
+      "quote": "if (options.requireMaster && !request.master) { throw 'Validation failed. Master key is required to complete this request.'; }",
+      "line_start": 1,
+      "line_end": 1,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0137",
+    "status": "cleared",
+    "invariant": "Only a master-key principal may create a class schema, and a read-only master key may not.",
+    "enforcement": [
+     {
+      "file": "src/GraphQL/loaders/schemaMutations.js",
+      "quote": "enforceMasterKeyAccess(auth, config); if (auth.isReadOnly) { throw createSanitizedError( Parse.Error.OPERATION_FORBIDDEN, \"read-only masterKey isn't allowed to create a schema.\", config ); }",
+      "line_start": 1,
+      "line_end": 1,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0138",
+    "status": "cleared",
+    "invariant": "Only a master-key principal may update a class schema, and a read-only master key may not.",
+    "enforcement": [
+     {
+      "file": "src/GraphQL/loaders/schemaMutations.js",
+      "quote": "enforceMasterKeyAccess(auth, config); if (auth.isReadOnly) { throw createSanitizedError( Parse.Error.OPERATION_FORBIDDEN, \"read-only masterKey isn't allowed to update a schema.\", config ); }",
+      "line_start": 1,
+      "line_end": 1,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0139",
+    "status": "cleared",
+    "invariant": "Only a master-key principal may delete a class schema, and a read-only master key may not.",
+    "enforcement": [
+     {
+      "file": "src/GraphQL/loaders/schemaMutations.js",
+      "quote": "enforceMasterKeyAccess(auth, config); if (auth.isReadOnly) { throw createSanitizedError( Parse.Error.OPERATION_FORBIDDEN, \"read-only masterKey isn't allowed to delete a schema.\", config ); }",
+      "line_start": 1,
+      "line_end": 1,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0140",
+    "status": "cleared",
+    "invariant": "Only a master-key principal may update GlobalConfig values, and a read-only master key is rejected downstream.",
+    "enforcement": [
+     {
+      "file": "src/GraphQL/loaders/configMutations.js",
+      "quote": "if (!auth.isMaster) { throw createSanitizedError( Parse.Error.OPERATION_FORBIDDEN, 'Master Key is required to update GlobalConfig.' ); }",
+      "line_start": 1,
+      "line_end": 1,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   }
+  ],
+  "findings": [
+   {
+    "id": "F001",
+    "route_ids": [
+     "R0001"
+    ],
+    "title": "GET: The playground route is an unauthenticated Express GET handler: it has no principal check\u2026",
+    "cwe": "CWE-862",
+    "claim": "The playground route is an unauthenticated Express GET handler: it has no principal check and the HTML it writes embeds the server's master key (and application id) in the sandbox request handler. The only gate is the opt-in mountPlayground configuration flag, which is not an authorization check, so anyone who can reach the route obtains full master-key API access.",
+    "request_shape": "GET /playground (or the configured playgroundPath) with no session token; the returned HTML contains 'X-Parse-Master-Key': '<masterKey>'.",
+    "evidence": [
+     {
+      "file": "src/GraphQL/ParseGraphQLServer.js",
+      "quote": "    app.get(\n      this.config.playgroundPath ||\n      requiredParameter('You must provide a config.playgroundPath to applyPlayground!'),\n      (_req, res) => {",
+      "line_start": 190,
+      "line_end": 193,
+      "verified": true
+     },
+     {
+      "file": "src/GraphQL/ParseGraphQLServer.js",
+      "quote": "              return fetch(endpointUrl, {\n                ...options,\n                headers: {\n                    ...options.headers,\n                    'X-Parse-Application-Id': ${JSON.stringify(this.parseServer.config.appId)},\n                    'X-Parse-Master-Key': ${JSON.stringify(this.parseServer.config.masterKey)},\n                },\n              })",
+      "line_start": 204,
+      "line_end": 211,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "Could not disprove. Checked applyPlayground in src/GraphQL/ParseGraphQLServer.js: the Express GET handler has no principal check and interpolates the server appId and masterKey into the returned HTML sandbox handler. Checked the call site in src/ParseServer.ts: it is only invoked when options.mountPlayground is true, which is configuration, not authorization. Checked the global middleware stack: the playground is mounted on the outer Express app, not behind handleParseHeaders/handleParseSession. masterKeyIps may restrict later use of the leaked master key from disallowed IPs, but it does not block the GET request or the disclosure of the key in the HTML, so the described request is not blocked by code.",
+    "p_vuln": 0.9974609613418579,
+    "severity": 0.9794756788760424,
+    "rank": 1
+   },
+   {
+    "id": "F003",
+    "route_ids": [
+     "R0072"
+    ],
+    "title": "POST /installations: POST /installations lets a non-master caller choose the installationId/deviceToken used t\u2026",
+    "cwe": "CWE-863",
+    "claim": "POST /installations lets a non-master caller choose the installationId/deviceToken used to match an existing _Installation, rewrites the write target to that object, and in the merge branches deletes installations through master-level database.destroy calls that never apply the caller's ACL; an attacker who knows another device's identifiers can take over or delete it.",
+    "request_shape": "POST /parse/installations with X-Parse-Application-Id and X-Parse-Installation-Id of the attacker's own installation, body {\"installationId\":\"<victim installationId>\",\"deviceToken\":\"<deviceToken of an installation without installationId>\",\"deviceType\":\"ios\"}.",
+    "evidence": [
+     {
+      "file": "src/RestWrite.js",
+      "quote": "RestWrite.prototype.handleInstallation = function () {\n  if (this.response || this.className !== '_Installation') {\n    return;\n  }",
+      "line_start": 1182,
+      "line_end": 1185,
+      "verified": true
+     },
+     {
+      "file": "src/RestWrite.js",
+      "quote": "      if (this.query && this.query.objectId && objectIdMatch) {\n        idMatch = objectIdMatch;\n      }\n\n      if (installationId && installationIdMatch) {\n        idMatch = installationIdMatch;\n      }",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     },
+     {
+      "file": "src/RestWrite.js",
+      "quote": "          const delQuery = { objectId: idMatch.objectId };\n          return this.config.database\n            .destroy('_Installation', delQuery)\n            .then(() => {\n              return deviceTokenMatches[0]['objectId'];\n            })\n            .catch(err => {\n              if (err.code == Parse.Error.OBJECT_NOT_FOUND) {\n                // no deletions were made. Can be ignored\n                return;\n              }\n              // rethrow the error\n              throw err;\n            });",
+      "line_start": 1366,
+      "line_end": 1379,
+      "verified": true
+     },
+     {
+      "file": "src/RestWrite.js",
+      "quote": "          var delQuery = {\n            deviceToken: this.data.deviceToken,\n            installationId: {\n              $ne: installationId,\n            },\n          };\n          if (this.data.appIdentifier) {\n            delQuery['appIdentifier'] = this.data.appIdentifier;\n          }\n          this.config.database.destroy('_Installation', delQuery).catch(err => {\n            if (err.code == Parse.Error.OBJECT_NOT_FOUND) {\n              // no deletions were made. Can be ignored.\n              return;\n            }\n            // rethrow the error\n            throw err;\n          });",
+      "line_start": 1342,
+      "line_end": 1358,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "Could not disprove. Checked InstallationsRouter.mountRoutes (POST /installations has no master-key middleware), rest.create, and RestWrite.handleInstallation in src/RestWrite.js. The _Installation lookup is issued through DatabaseController.find without an acl option, i.e. master-level, and the merge branches call DatabaseController.destroy on the matched objectId or device-token query without an acl option, so those deletions bypass the caller's ACL. The final write is ACL-scoped, but it happens after the deletion. The installation sanity checks compare the body with the matched object, not with req.auth. No global middleware blocks POST /installations; enforceRoleSecurity only restricts find/delete on that class.",
+    "p_vuln": 0.988969087600708,
+    "severity": 0.9963300591334701,
+    "rank": 2
+   },
+   {
+    "id": "F004",
+    "route_ids": [
+     "R0073"
+    ],
+    "title": "PUT /installations/:objectId: PUT /installations/:objectId accepts a caller-supplied installationId/deviceToken, can re\u2026",
+    "cwe": "CWE-863",
+    "claim": "PUT /installations/:objectId accepts a caller-supplied installationId/deviceToken, can redirect the update from the URL object to a different matched installation, and can destroy the target with an unscoped database.destroy; the only identity check compares the body to the target object, never to req.auth.",
+    "request_shape": "PUT /parse/installations/<victim objectId> with body {\"installationId\":\"<victim installationId>\",\"deviceToken\":\"<deviceToken of an installation without installationId>\",\"deviceType\":\"ios\"}.",
+    "evidence": [
+     {
+      "file": "src/RestWrite.js",
+      "quote": "    if (this.query && this.query.objectId) {\n      if (!objectIdMatch) {\n        throw new Parse.Error(Parse.Error.OBJECT_NOT_FOUND, 'Object not found for update.');\n      }\n      if (\n        this.data.installationId &&\n        objectIdMatch.installationId &&\n        this.data.installationId !== objectIdMatch.installationId\n      ) {\n        throw new Parse.Error(136, 'installationId may not be changed in this ' + 'operation');\n      }",
+      "line_start": 1277,
+      "line_end": 1287,
+      "verified": true
+     },
+     {
+      "file": "src/RestWrite.js",
+      "quote": "      if (installationId && installationIdMatch) {\n        idMatch = installationIdMatch;\n      }",
+      "line_start": 1310,
+      "line_end": 1312,
+      "verified": true
+     },
+     {
+      "file": "src/RestWrite.js",
+      "quote": "          const delQuery = { objectId: idMatch.objectId };\n          return this.config.database\n            .destroy('_Installation', delQuery)\n            .then(() => {\n              return deviceTokenMatches[0]['objectId'];\n            })",
+      "line_start": 1366,
+      "line_end": 1371,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "Could not disprove. Checked the same RestWrite.handleInstallation path for PUT. The objectId sanity checks do not block the described request: the installationId-change check passes when the body installationId equals the target's, and the deviceToken-change check is skipped because data.installationId is set. installationIdMatch overwrites idMatch, and the single device-token merge branch performs a master-level DatabaseController.destroy of idMatch.objectId before returning the device-token installation. Nothing compares the request identity to req.auth; the later ACL-scoped update does not undo the delete.",
+    "p_vuln": 0.983873188495636,
+    "severity": 0.9972619650652632,
+    "rank": 3
+   },
+   {
+    "id": "F002",
+    "route_ids": [
+     "R0069"
+    ],
+    "title": "POST /validate_purchase: The receipt is validated only for validity, never for the product it contains, so any val\u2026",
+    "cwe": "CWE-863",
+    "claim": "The receipt is validated only for validity, never for the product it contains, so any valid receipt returns the download of any requested _Product; entitlement is bound to the client-supplied productIdentifier instead of the receipt's product.",
+    "request_shape": "POST /parse/validate_purchase with a valid receipt for a cheap product and body {\"productIdentifier\":\"<expensive product>\"}.",
+    "evidence": [
+     {
+      "file": "src/Routers/IAPValidationRouter.js",
+      "quote": "  handleRequest(req) {\n    let receipt = req.body?.receipt;\n    const productIdentifier = req.body?.productIdentifier;",
+      "line_start": 70,
+      "line_end": 72,
+      "verified": true
+     },
+     {
+      "file": "src/Routers/IAPValidationRouter.js",
+      "quote": "    function successCallback() {\n      return getFileForProductIdentifier(productIdentifier, req);\n    }",
+      "line_start": 91,
+      "line_end": 93,
+      "verified": true
+     },
+     {
+      "file": "src/Routers/IAPValidationRouter.js",
+      "quote": "function getFileForProductIdentifier(productIdentifier, req) {\n  return rest\n    .find(\n      req.config,\n      req.auth,\n      '_Product',\n      { productIdentifier: productIdentifier },\n      undefined,\n      req.info.clientSDK,\n      req.info.context\n    )\n    .then(function (result) {\n      const products = result.results;\n      if (!products || products.length != 1) {\n        // Error not found or too many\n        throw new Parse.Error(Parse.Error.OBJECT_NOT_FOUND, 'Object not found.');\n      }\n\n      var download = products[0].download;\n      return Promise.resolve({ response: download });\n    });\n}",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "Could not disprove. Checked handleRequest, validateWithAppStore and getFileForProductIdentifier in src/Routers/IAPValidationRouter.js. validateWithAppStore only checks the App Store response status (0, with a sandbox retry) and discards the receipt payload; handleRequest then calls getFileForProductIdentifier with the client-supplied productIdentifier. No code binds the receipt's product_id or transaction to the requested _Product. The _Product lookup goes through rest.find with the caller auth, so its ACL/CLP still applies, but that does not prevent the cross-product entitlement described when the product is readable.",
+    "p_vuln": 0.922534704208374,
+    "severity": 0.8025571405887604,
+    "rank": 4
+   }
+  ],
+  "ledger": {
+   "total": 140,
+   "cleared": 135,
+   "flagged": 4,
+   "unsure": 1,
+   "missing": 0
+  },
+  "calls": [
+   {
+    "label": "scout",
+    "model": "subq-savant-1.4",
+    "response_id": "resp_01a28684027d7ae6b5bbb2e9dd22a8a4",
+    "input_tokens": 392009,
+    "cached_tokens": 0,
+    "output_tokens": 36688,
+    "reasoning_tokens": 28367,
+    "latency_s": 332.405999999959,
+    "cost_usd": 0.0575449,
+    "ok": true,
+    "error": null
+   },
+   {
+    "label": "fork-2",
+    "model": "subq-savant-1.4",
+    "response_id": "resp_01a2868915c276b4b5d5e8916d937ac2",
+    "input_tokens": 430155,
+    "cached_tokens": 400000,
+    "output_tokens": 25450,
+    "reasoning_tokens": 20116,
+    "latency_s": 271.93700000003446,
+    "cost_usd": 0.0197405,
+    "ok": true,
+    "error": null
+   },
+   {
+    "label": "fork-3",
+    "model": "subq-savant-1.4",
+    "response_id": "resp_01a2868d3c777f5a88308fe8a76ce3e8",
+    "input_tokens": 430073,
+    "cached_tokens": 428672,
+    "output_tokens": 35940,
+    "reasoning_tokens": 29468,
+    "latency_s": 369.0470000000205,
+    "cost_usd": 0.02239682,
+    "ok": true,
+    "error": null
+   },
+   {
+    "label": "fork-4",
+    "model": "subq-savant-1.4",
+    "response_id": "resp_01a286916c327788a1a6bcb39a1939b7",
+    "input_tokens": 429738,
+    "cached_tokens": 428672,
+    "output_tokens": 18566,
+    "reasoning_tokens": 14928,
+    "latency_s": 186.53099999995902,
+    "cost_usd": 0.01367632,
+    "ok": true,
+    "error": null
+   },
+   {
+    "label": "fork-6",
+    "model": "subq-savant-1.4",
+    "response_id": "resp_01a28694445f76cb84de6cffe47a5b0a",
+    "input_tokens": 429125,
+    "cached_tokens": 428672,
+    "output_tokens": 18843,
+    "reasoning_tokens": 14629,
+    "latency_s": 184.01600000006147,
+    "cost_usd": 0.01375352,
+    "ok": true,
+    "error": null
+   },
+   {
+    "label": "fork-1",
+    "model": "subq-savant-1.4",
+    "response_id": "resp_01a2869713257571b47d2d13a9890961",
+    "input_tokens": 430313,
+    "cached_tokens": 430208,
+    "output_tokens": 27563,
+    "reasoning_tokens": 21855,
+    "latency_s": 251.35900000005495,
+    "cost_usd": 0.018094080000000002,
+    "ok": true,
+    "error": null
+   },
+   {
+    "label": "fork-5",
+    "model": "subq-savant-1.4",
+    "response_id": "resp_01a2869ae5137bba8bedf4f44fb52b04",
+    "input_tokens": 429629,
+    "cached_tokens": 429568,
+    "output_tokens": 29920,
+    "reasoning_tokens": 26929,
+    "latency_s": 332.2029999999795,
+    "cost_usd": 0.01926178,
+    "ok": true,
+    "error": null
+   },
+   {
+    "label": "refute",
+    "model": "subq-savant-1.4",
+    "response_id": "resp_01a2869ff72776a68a37ba15fde357ad",
+    "input_tokens": 429456,
+    "cached_tokens": 428672,
+    "output_tokens": 7521,
+    "reasoning_tokens": 6840,
+    "latency_s": 83.5,
+    "cost_usd": 0.00812562,
+    "ok": true,
+    "error": null
+   },
+   {
+    "label": "snap-F004",
+    "model": "subq-snap-1.3",
+    "response_id": null,
+    "input_tokens": 1082,
+    "cached_tokens": 0,
+    "output_tokens": 0,
+    "reasoning_tokens": 0,
+    "latency_s": 0.6720000000204891,
+    "cost_usd": 4.328e-05,
+    "ok": true,
+    "error": null
+   },
+   {
+    "label": "snap-F002",
+    "model": "subq-snap-1.3",
+    "response_id": null,
+    "input_tokens": 962,
+    "cached_tokens": 0,
+    "output_tokens": 0,
+    "reasoning_tokens": 0,
+    "latency_s": 1.4690000000409782,
+    "cost_usd": 3.8480000000000004e-05,
+    "ok": true,
+    "error": null
+   },
+   {
+    "label": "snap-F001",
+    "model": "subq-snap-1.3",
+    "response_id": null,
+    "input_tokens": 1011,
+    "cached_tokens": 0,
+    "output_tokens": 0,
+    "reasoning_tokens": 0,
+    "latency_s": 1.8439999999245629,
+    "cost_usd": 4.044e-05,
+    "ok": true,
+    "error": null
+   },
+   {
+    "label": "snap-F003",
+    "model": "subq-snap-1.3",
+    "response_id": null,
+    "input_tokens": 1412,
+    "cached_tokens": 0,
+    "output_tokens": 0,
+    "reasoning_tokens": 0,
+    "latency_s": 1.1709999999729916,
+    "cost_usd": 5.648e-05,
+    "ok": true,
+    "error": null
+   }
+  ],
+  "cost_usd": 0.172772,
+  "wall_s": 1917.78,
+  "status": "ok",
+  "error": null
+ }
+}

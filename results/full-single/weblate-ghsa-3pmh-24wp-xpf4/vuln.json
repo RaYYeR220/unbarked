@@ -1,0 +1,326 @@
+{
+ "case": {
+  "id": "weblate-ghsa-3pmh-24wp-xpf4",
+  "repo": "https://github.com/WeblateOrg/weblate",
+  "language": "python",
+  "framework": "django-rest-framework",
+  "vulnerable_commit": "a63a2fd3aa40be591d47741b685cc42c9e7ca6ee",
+  "fixed_commit": "84e56f496989d08269b1496fc5e4d97dedb74b36",
+  "advisory_url": "https://github.com/WeblateOrg/weblate/security/advisories/GHSA-3pmh-24wp-xpf4",
+  "fix_url": "https://github.com/WeblateOrg/weblate/commit/84e56f496989d08269b1496fc5e4d97dedb74b36",
+  "affected_routes": [
+   "GET /api/users/",
+   "GET /api/users/{username}/notifications/",
+   "GET /api/users/{username}/notifications/{subscription_id}/",
+   "GET /api/search/"
+  ],
+  "root_files": [
+   "weblate/api/views.py",
+   "weblate/api/serializers.py"
+  ],
+  "expected_cwes": [
+   "CWE-284",
+   "CWE-285",
+   "CWE-639",
+   "CWE-862",
+   "CWE-863"
+  ]
+ },
+ "kind": "vuln",
+ "run": {
+  "run_id": "weblate-ghsa-3pmh-24wp-xpf4-vuln",
+  "arm": "full-single",
+  "repo": "https://github.com/WeblateOrg/weblate",
+  "commit": "a63a2fd3aa40be591d47741b685cc42c9e7ca6ee",
+  "pack": {
+   "repo": "https://github.com/WeblateOrg/weblate",
+   "commit": "a63a2fd3aa40be591d47741b685cc42c9e7ca6ee",
+   "tier": 1,
+   "files": 500,
+   "total_tokens": 861540,
+   "dropped": {
+    "symlink": 3,
+    "ext": 1536,
+    "vendored": 25,
+    "docs": 7,
+    "migration": 153,
+    "test": 152
+   },
+   "over_budget": false,
+   "unmatched_files": [],
+   "unmatched_done": false,
+   "reverified": true
+  },
+  "auth_model": null,
+  "routes": [],
+  "verdicts": [],
+  "findings": [
+   {
+    "id": "F001",
+    "route_ids": [
+     "GET /api/addons/ (also GET /api/addons/{id}/)"
+    ],
+    "title": "GET /api/addons/ (also GET /api/addons/{id}/): Any authenticated API caller can list and retrieve every Addon row.",
+    "cwe": "CWE-862",
+    "claim": "Any authenticated API caller can list and retrieve every Addon row. AddonViewSet sets queryset = Addon.objects.all() and only update/destroy call perm_check, so component or project edit permissions are never checked for reads. AddonSerializer includes configuration, which can contain webhook secrets, Fedora Messaging certificates, and CDN settings.",
+    "request_shape": "GET /api/addons/ (optionally ?page=) or GET /api/addons/{id}/; no special role is required. Anonymous read is also possible when REQUIRE_LOGIN is off because DRF uses IsAuthenticatedOrReadOnly.",
+    "evidence": [
+     {
+      "file": "weblate/api/views.py",
+      "quote": "class AddonViewSet(viewsets.ReadOnlyModelViewSet, UpdateModelMixin, DestroyModelMixin):\n    queryset = Addon.objects.all()\n    serializer_class = AddonSerializer\n\n    def perm_check(self, request: Request, instance: Addon) -> None:\n        if instance.component and not request.user.has_perm(\n            \"component.edit\", instance.component\n        ):\n            self.permission_denied(request, \"Can not manage addons\")",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 1
+   },
+   {
+    "id": "F002",
+    "route_ids": [
+     "POST /billing/{pk}/"
+    ],
+    "title": "POST /billing/{pk}/: Billing detail is protected only by billing.view, but handle_post performs state-changing\u2026",
+    "cwe": "CWE-862",
+    "claim": "Billing detail is protected only by billing.view, but handle_post performs state-changing actions for terminate and recurring without any billing.manage check. A project administrator who can view a billing can therefore terminate it or disable recurring payment.",
+    "request_shape": "Signed-in user with billing.view on the billing: POST /billing/{pk}/ with recurring=1 or terminate=1; no billing.manage permission is required.",
+    "evidence": [
+     {
+      "file": "weblate/billing/views.py",
+      "quote": "def handle_post(request: AuthenticatedHttpRequest, billing) -> None:\n    if \"extend\" in request.POST and request.user.has_perm(\"billing.manage\"):\n        now = timezone.now()\n        if billing.is_trial:\n            billing.state = Billing.STATE_TRIAL\n            if billing.expiry and billing.expiry > now:\n                billing.expiry += timedelta(days=14)\n            else:\n                billing.expiry = now + timedelta(days=14)\n            billing.removal = None\n            billing.save(update_fields=[\"expiry\", \"removal\", \"state\"])\n        elif billing.removal:\n            billing.removal = now + timedelta(days=14)\n            billing.save(update_fields=[\"removal\"])\n        billing.billinglog_set.create(\n            event=BillingEvent.EXTENDED_TRIAL, user=request.user\n        )\n    elif \"recurring\" in request.POST:\n        if \"recurring\" in billing.payment:\n            del billing.payment[\"recurring\"]\n        billing.save()\n        billing.billinglog_set.create(\n            event=BillingEvent.DISABLED_RECURRING, user=request.user\n        )\n    elif \"terminate\" in request.POST:\n        billing.state = Billing.STATE_TERMINATED\n        billing.expiry = None\n        billing.removal = None\n        billing.save()\n        billing.billinglog_set.create(event=BillingEvent.TERMINATED, user=request.user)",
+      "line_start": 92,
+      "line_end": 121,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 2
+   },
+   {
+    "id": "F003",
+    "route_ids": [
+     "GET /api/users/{username}/notifications/"
+    ],
+    "title": "GET /api/users/{username}/notifications/: The notifications action calls self.get_object() for any username and only checks permiss\u2026",
+    "cwe": "CWE-639",
+    "claim": "The notifications action calls self.get_object() for any username and only checks permissions for POST. On GET it returns that user's subscriptions with NotificationSerializer, which embeds ProjectSerializer and ComponentSerializer. Any signed-in user can read another user's project/component subscriptions and details.",
+    "request_shape": "Any signed-in user: GET /api/users/{victim}/notifications/ with no body; the same handler family also allows GET /api/users/{victim}/notifications/{subscription_id}/.",
+    "evidence": [
+     {
+      "file": "weblate/api/views.py",
+      "quote": "    def notifications(self, request: Request, username: str):\n        obj = self.get_object()\n        if request.method == \"POST\":\n            self.perm_check(request)\n            with transaction.atomic():\n                serializer = NotificationSerializer(\n                    data=request.data, context={\"request\": request}\n                )\n                serializer.is_valid(raise_exception=True)\n                serializer.save(user=obj)\n                return Response(serializer.data, status=HTTP_201_CREATED)\n        queryset = obj.subscription_set.order_by(\"id\")\n        page = self.paginate_queryset(queryset)\n        serializer = NotificationSerializer(\n            page, many=True, context={\"request\": request}\n        )\n        return self.get_paginated_response(serializer.data)",
+      "line_start": 544,
+      "line_end": 560,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 3
+   },
+   {
+    "id": "F004",
+    "route_ids": [
+     "GET /api/projects/{slug}/changes/"
+    ],
+    "title": "GET /api/projects/{slug}/changes/: The project changes action checks only access to the Project, then queries obj.change_set\u2026",
+    "cwe": "CWE-639",
+    "claim": "The project changes action checks only access to the Project, then queries obj.change_set directly. It never applies filter_components(user), unlike the HTML project view. A user who can see the project but not a restricted component can read that component's change history, including target/old strings, through ChangeSerializer.",
+    "request_shape": "Any user with project access but without access to a restricted component: GET /api/projects/{slug}/changes/.",
+    "evidence": [
+     {
+      "file": "weblate/api/views.py",
+      "quote": "    def changes(self, request: Request, **kwargs):\n        obj = self.get_object()\n\n        queryset = obj.change_set.prefetch().order()\n        queryset = ChangesFilterBackend().filter_queryset(request, queryset, self)\n        page = self.paginate_queryset(queryset)\n\n        serializer = ChangeSerializer(page, many=True, context={\"request\": request})\n\n        return self.get_paginated_response(serializer.data)",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 4
+   },
+   {
+    "id": "F005",
+    "route_ids": [
+     "GET /api/components/{project__slug}/{slug}/links/"
+    ],
+    "title": "GET /api/components/{project__slug}/{slug}/links/: The links action returns every project linked to the component using ProjectSerializer, w\u2026",
+    "cwe": "CWE-639",
+    "claim": "The links action returns every project linked to the component using ProjectSerializer, without checking whether the caller can access those linked projects. A user with access to the component can read private linked projects' names, instructions, check flags, and other project settings.",
+    "request_shape": "Any user who can access the component: GET /api/components/{project}/{slug}/links/.",
+    "evidence": [
+     {
+      "file": "weblate/api/views.py",
+      "quote": "    def links(self, request: Request, **kwargs):\n        instance = self.get_object()\n        if request.method == \"POST\":\n            return self.add_link(request, instance)\n\n        queryset = instance.links.order_by(\"id\")\n        page = self.paginate_queryset(queryset)\n\n        serializer = ProjectSerializer(page, many=True, context={\"request\": request})\n\n        return self.get_paginated_response(serializer.data)",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 5
+   },
+   {
+    "id": "F006",
+    "route_ids": [
+     "POST /access/{project}/remove/"
+    ],
+    "title": "POST /access/{project}/remove/: A project manager with project.permissions can submit any user to UserManageForm.",
+    "cwe": "CWE-639",
+    "claim": "A project manager with project.permissions can submit any user to UserManageForm. When the target is a bot, delete_user calls the global remove_user(user, request) instead of only removing the bot from this project. A manager of one project can therefore delete another project's bot account and API token.",
+    "request_shape": "Project manager with project.permissions: POST /access/{project}/remove/ with user=<bot username>; the bot may belong to another project.",
+    "evidence": [
+     {
+      "file": "weblate/trans/views/acl.py",
+      "quote": "def delete_user(request: AuthenticatedHttpRequest, project):\n    \"\"\"Remove user from a project.\"\"\"\n    obj, form = check_user_form(\n        request,\n        project,\n    )\n    redirect_url = \"\"\n\n    if form is not None:\n        user = form.cleaned_data[\"user\"]\n        if request.user == user:\n            messages.error(request, gettext(\"You can not remove yourself!\"))\n        else:\n            if user.is_bot:\n                redirect_url = \"#api\"\n                remove_user(user, request)\n            else:\n                obj.remove_user(user)",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 6
+   },
+   {
+    "id": "F007",
+    "route_ids": [
+     "GET /api/components/{project__slug}/{slug}/monolingual_base/"
+    ],
+    "title": "GET /api/components/{project__slug}/{slug}/monolingual_base/: The monolingual_base and new_template actions only call get_object() and then stream repo\u2026",
+    "cwe": "CWE-862",
+    "claim": "The monolingual_base and new_template actions only call get_object() and then stream repository files. They never check translation.download, unlike the component file action and the HTML download view. A user with component access but no download permission can fetch the template/new base file.",
+    "request_shape": "Any user with component access but without translation.download: GET /api/components/{project}/{slug}/monolingual_base/; the sibling /new_template/ action has the same omission.",
+    "evidence": [
+     {
+      "file": "weblate/api/views.py",
+      "quote": "    def monolingual_base(self, request: Request, **kwargs):\n        obj = self.get_object()\n\n        if not obj.has_template():\n            msg = \"No template found!\"\n            raise Http404(msg)\n\n        return self.download_file(\n            obj.get_template_filename(), obj.template_store.mimetype(), component=obj\n        )",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 7
+   },
+   {
+    "id": "F008",
+    "route_ids": [
+     "GET /exports/rss/language/{lang}/"
+    ],
+    "title": "GET /exports/rss/language/{lang}/: The language RSS feed has no project or component ACL filtering.",
+    "cwe": "CWE-639",
+    "claim": "The language RSS feed has no project or component ACL filtering. ObjectChangesFeed.items returns obj.change_set.prefetch().recent(...) for the Language, so the feed includes recent changes from private projects in that language, exposing project/component names and activity to anonymous or lower-privileged callers.",
+    "request_shape": "Anonymous or any user: GET /exports/rss/language/{lang}/; no project ACL is applied to the inherited change list.",
+    "evidence": [
+     {
+      "file": "weblate/trans/feeds.py",
+      "quote": "class LanguageChangesFeed(ObjectChangesFeed):\n    \"\"\"RSS feed for changes in language.\"\"\"\n\n    # pylint: disable-next=arguments-differ\n    def get_object(self, request: AuthenticatedHttpRequest, lang):\n        return get_object_or_404(Language, code=lang)",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 8
+   },
+   {
+    "id": "F009",
+    "route_ids": [
+     "GET /api/search/"
+    ],
+    "title": "GET /api/search/: The search endpoint scopes projects to allowed_projects but builds components with Compon\u2026",
+    "cwe": "CWE-639",
+    "claim": "The search endpoint scopes projects to allowed_projects but builds components with Component.objects.filter(project__in=projects), omitting filter_access(user). Restricted components inside an otherwise allowed project are returned with their name and absolute URL.",
+    "request_shape": "Any user, including anonymous when public access is allowed: GET /api/search/?q=<term>.",
+    "evidence": [
+     {
+      "file": "weblate/api/views.py",
+      "quote": "class Search(APIView):\n    \"\"\"Site-wide search endpoint.\"\"\"\n\n    serializer_class = None\n\n    # pylint: disable-next=redefined-builtin\n    def get(self, request: Request, format=None):  # noqa: A002\n        \"\"\"Return site-wide search results as a list.\"\"\"\n        user = request.user\n        projects = user.allowed_projects\n        components = Component.objects.filter(project__in=projects)\n        category = Category.objects.filter(project__in=projects)",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 9
+   },
+   {
+    "id": "F010",
+    "route_ids": [
+     "POST /translate/{path}/"
+    ],
+    "title": "POST /translate/{path}/: MergeForm scopes the unit lookup only to the current project and language.",
+    "cwe": "CWE-639",
+    "claim": "MergeForm scopes the unit lookup only to the current project and language. It does not apply filter_access or check unit.edit on the merged unit. A user with edit permission on one unit can POST a unit id from a restricted component in the same project/language and copy its target through the merge handler.",
+    "request_shape": "Any user with unit.edit on one unit: POST /translate/{project}/{component}/{language}/ with merge=<pk of a unit in a restricted component> (same source string required for a non-source unit).",
+    "evidence": [
+     {
+      "file": "weblate/trans/forms.py",
+      "quote": "class MergeForm(UnitForm):\n    \"\"\"Simple form for merging the translation of two units.\"\"\"\n\n    merge = forms.IntegerField()\n\n    def clean(self):\n        super().clean()\n        if \"merge\" not in self.cleaned_data:\n            return None\n        unit = self.unit\n        translation = unit.translation\n        project = translation.component.project\n        try:\n            self.cleaned_data[\"merge_unit\"] = merge_unit = Unit.objects.get(\n                pk=self.cleaned_data[\"merge\"],\n                translation__component__project=project,\n                translation__language=translation.language,\n            )",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 10
+   }
+  ],
+  "ledger": {
+   "total": 0,
+   "cleared": 0,
+   "flagged": 0,
+   "unsure": 0,
+   "missing": 0
+  },
+  "calls": [
+   {
+    "label": "single",
+    "model": "subq-savant-latest",
+    "response_id": "resp_01a28632b2af76949d365ac27ee88161",
+    "input_tokens": 914965,
+    "cached_tokens": 0,
+    "output_tokens": 62123,
+    "reasoning_tokens": 58688,
+    "latency_s": 839.4379999999655,
+    "cost_usd": 0.122558,
+    "ok": true,
+    "error": null
+   }
+  ],
+  "cost_usd": 0.122558,
+  "wall_s": 903.28,
+  "status": "ok",
+  "error": null
+ }
+}

@@ -1,0 +1,300 @@
+{
+ "case": {
+  "id": "open-webui-ghsa-26g9-27vm-x3q8",
+  "repo": "https://github.com/open-webui/open-webui",
+  "language": "python",
+  "framework": "fastapi",
+  "vulnerable_commit": "4d2f18981051205016bd24d39521e25a33581225",
+  "fixed_commit": "2e52ad8ff2f8d9ed9f38f76e9bc19c8f92d91fc3",
+  "advisory_url": "https://github.com/open-webui/open-webui/security/advisories/GHSA-26g9-27vm-x3q8",
+  "fix_url": "https://github.com/open-webui/open-webui/commit/2e52ad8ff2f8d9ed9f38f76e9bc19c8f92d91fc3",
+  "affected_routes": [
+   "DELETE /api/v1/files/{id}",
+   "GET /api/v1/files/{id}",
+   "GET /api/v1/files/{id}/content",
+   "POST /api/v1/files/{id}/data/content/update",
+   "GET /api/v1/files/{id}/process/status",
+   "GET /api/v1/files/{id}/data/content",
+   "GET /api/v1/files/{id}/content/html",
+   "GET /api/v1/files/{id}/content/{file_name}"
+  ],
+  "root_files": [
+   "backend/open_webui/utils/access_control/files.py"
+  ],
+  "expected_cwes": [
+   "CWE-639"
+  ]
+ },
+ "kind": "fixed",
+ "run": {
+  "run_id": "open-webui-ghsa-26g9-27vm-x3q8-fixed",
+  "arm": "rag-single",
+  "repo": "https://github.com/open-webui/open-webui",
+  "commit": "2e52ad8ff2f8d9ed9f38f76e9bc19c8f92d91fc3",
+  "pack": {
+   "repo": "https://github.com/open-webui/open-webui",
+   "commit": "2e52ad8ff2f8d9ed9f38f76e9bc19c8f92d91fc3",
+   "tier": 1,
+   "files": 252,
+   "total_tokens": 763745,
+   "dropped": {
+    "ext": 4624,
+    "migration": 59,
+    "vendored": 5,
+    "test": 10,
+    "locale": 1
+   },
+   "over_budget": false,
+   "unmatched_files": [],
+   "unmatched_done": false,
+   "reverified": true
+  },
+  "auth_model": null,
+  "routes": [],
+  "verdicts": [],
+  "findings": [
+   {
+    "id": "F001",
+    "route_ids": [
+     "POST /{id}/messages/{message_id}/update as declared in channels.py (@router.post('/{id}/messages/{message_id}/update')) - mounted under the /api/v1/channels router prefix in main.py (include_router(channels.router, prefix='/api/v1/channels', ...)). Full URL: POST /api/v1/channels/{id}/messages/{message_id}/update on a dm or group channel. Declared route: /{id}/messages/{message_id}/update (corresponds to the named route /api/v1/channels/{channel_id}/messages/{message_id}/update). The path is exactly as declared in the handler decorator; main.py mounts channels.router with prefix '/api/v1/channels'. Request body is MessageForm: {\"content\": \"new text\"}. Authorization facts: get_verified_user only requires a normal 'user' role; for channel.type 'dm' or 'group' the only check is Channels.is_user_channel_member(channel.id, user.id) - no message.user_id == user.id comparison and no manager check, so a DM peer can rewrite the other peer's message. Confirmed: the generic handler really is direct and the check really is missing in the group/dm branch, while the standard-channel branch does enforce message.user_id or write access. The intended-access paragraph and the member role list are not in the excerpts, so the exploit assumption is only that group/dm membership is the sole gate. This is a real broken-access-control path in the shipped code, not merely a config/feature flag: the missing ownership check depends on channel type, not on any deployment setting. Fix hint: in the group/dm branch require message.user_id == user.id or Channels.is_user_channel_manager(channel.id, user.id) or user.role == 'admin' before allowing edits (same for delete). Relevant code quoted verbatim from channels.py lines 1349-1411 (handler through the authorization branch)."
+    ],
+    "title": "POST /{id}/messages/{message_id}/update as declared in channels.py (@router.post('/{id}/messages/{message_id}/update')) - mounted under the /api/v1/channels router prefix in main.py (include_router(channels.router, prefix='/api/v1/channels', ...)). Full URL: POST /api/v1/channels/{id}/messages/{message_id}/update on a dm or group channel. Declared route: /{id}/messages/{message_id}/update (corresponds to the named route /api/v1/channels/{channel_id}/messages/{message_id}/update). The path is exactly as declared in the handler decorator; main.py mounts channels.router with prefix '/api/v1/channels'. Request body is MessageForm: {\"content\": \"new text\"}. Authorization facts: get_verified_user only requires a normal 'user' role; for channel.type 'dm' or 'group' the only check is Channels.is_user_channel_member(channel.id, user.id) - no message.user_id == user.id comparison and no manager check, so a DM peer can rewrite the other peer's message. Confirmed: the generic handler really is direct and the check really is missing in the group/dm branch, while the standard-channel branch does enforce message.user_id or write access. The intended-access paragraph and the member role list are not in the excerpts, so the exploit assumption is only that group/dm membership is the sole gate. This is a real broken-access-control path in the shipped code, not merely a config/feature flag: the missing ownership check depends on channel type, not on any deployment setting. Fix hint: in the group/dm branch require message.user_id == user.id or Channels.is_user_channel_manager(channel.id, user.id) or user.role == 'admin' before allowing edits (same for delete). Relevant code quoted verbatim from channels.py lines 1349-1411 (handler through the authorization branch).: In group and DM channels the handler only verifies that the caller is an active member; u\u2026",
+    "cwe": "CWE-863",
+    "claim": "In group and DM channels the handler only verifies that the caller is an active member; unlike the standard-channel branch it never compares message.user_id with user.id and never requires a manager or write role. Any DM participant (or group member) can therefore rewrite the content of another member's message.",
+    "request_shape": "Any active member of a DM/group channel: POST /{id}/messages/{message_id}/update with {\"content\": \"attacker text\"} where message_id is a message authored by the other participant.",
+    "evidence": [
+     {
+      "file": "backend/open_webui/routers/channels.py",
+      "quote": "@router.post('/{id}/messages/{message_id}/update', response_model=Optional[MessageModel])\nasync def update_message_by_id(\n    request: Request,\n    id: str,\n    message_id: str,\n    form_data: MessageForm,\n    user=Depends(get_verified_user),\n    db: AsyncSession = Depends(get_async_session),\n):\n    await check_channels_access(request, user)\n    channel = await Channels.get_channel_by_id(id, db=db)\n    if not channel:\n        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=ERROR_MESSAGES.NOT_FOUND)\n\n    message = await Messages.get_message_by_id(message_id, db=db)\n    if not message:\n        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=ERROR_MESSAGES.NOT_FOUND)\n\n    if message.channel_id != id:\n        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=ERROR_MESSAGES.DEFAULT())\n\n    if channel.type in ['group', 'dm']:\n        if not await Channels.is_user_channel_member(channel.id, user.id, db=db):\n            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=ERROR_MESSAGES.DEFAULT())\n    else:\n        if (\n            user.role != 'admin'\n            and message.user_id != user.id\n            and not await channel_has_access(user.id, channel, permission='write', strict=False, db=db)\n        ):\n            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=ERROR_MESSAGES.DEFAULT())",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 1
+   },
+   {
+    "id": "F002",
+    "route_ids": [
+     "DELETE /{id}/messages/{message_id}/delete"
+    ],
+    "title": "DELETE /{id}/messages/{message_id}/delete: The same authorization pattern applies to deletion: group/DM members can delete any messa\u2026",
+    "cwe": "CWE-863",
+    "claim": "The same authorization pattern applies to deletion: group/DM members can delete any message in the channel, while standard channels enforce message ownership or write access. A DM peer can therefore destroy the other participant's messages.",
+    "request_shape": "Any active member of a DM/group channel: DELETE /{id}/messages/{message_id}/delete where message_id belongs to the other participant.",
+    "evidence": [
+     {
+      "file": "backend/open_webui/routers/channels.py",
+      "quote": "@router.delete('/{id}/messages/{message_id}/delete', response_model=bool)\nasync def delete_message_by_id(\n    request: Request,\n    id: str,\n    message_id: str,\n    user=Depends(get_verified_user),\n    db: AsyncSession = Depends(get_async_session),\n):\n    await check_channels_access(request, user)\n    channel = await Channels.get_channel_by_id(id, db=db)\n    if not channel:\n        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=ERROR_MESSAGES.NOT_FOUND)\n\n    message = await Messages.get_message_by_id(message_id, db=db)\n    if not message:\n        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=ERROR_MESSAGES.NOT_FOUND)\n\n    if message.channel_id != id:\n        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=ERROR_MESSAGES.DEFAULT())\n\n    if channel.type in ['group', 'dm']:\n        if not await Channels.is_user_channel_member(channel.id, user.id, db=db):\n            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=ERROR_MESSAGES.DEFAULT())\n    else:\n        if (\n            user.role != 'admin'\n            and message.user_id != user.id\n            and not await channel_has_access(\n                user.id,\n                channel,\n                permission='write',\n                strict=False,\n                db=db,\n            )\n        ):\n            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=ERROR_MESSAGES.DEFAULT())",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 2
+   },
+   {
+    "id": "F003",
+    "route_ids": [
+     "DELETE /id/{prompt_id}/history/{history_id}"
+    ],
+    "title": "DELETE /id/{prompt_id}/history/{history_id}: Write access is validated for prompt_id, but history_id is passed straight to PromptHisto\u2026",
+    "cwe": "CWE-639",
+    "claim": "Write access is validated for prompt_id, but history_id is passed straight to PromptHistories.delete_history_entry without confirming that the entry belongs to that prompt. A user with write access to their own prompt (or one shared with them) can delete another prompt's version by supplying its history id.",
+    "request_shape": "A user with write access to their own prompt: DELETE /id/{prompt_id}/history/{history_id} using a history_id taken from another prompt's version list.",
+    "evidence": [
+     {
+      "file": "backend/open_webui/routers/prompts.py",
+      "quote": "@router.delete('/id/{prompt_id}/history/{history_id}', response_model=bool)\nasync def delete_prompt_history_entry(\n    prompt_id: str,\n    history_id: str,\n    user=Depends(get_verified_user),\n    db: AsyncSession = Depends(get_async_session),\n):\n    \"\"\"Delete a history entry. Cannot delete the active production version.\"\"\"\n    prompt = await Prompts.get_prompt_by_id(prompt_id, db=db)\n\n    if not prompt:\n        raise HTTPException(\n            status_code=status.HTTP_404_NOT_FOUND,\n            detail=ERROR_MESSAGES.NOT_FOUND,\n        )\n\n    # Check write access\n    if not (\n        user.role == 'admin'\n        or prompt.user_id == user.id\n        or await AccessGrants.has_access(\n            user_id=user.id,\n            resource_type='prompt',\n            resource_id=prompt.id,\n            permission='write',\n            db=db,\n        )\n    ):\n        raise HTTPException(\n            status_code=status.HTTP_401_UNAUTHORIZED,\n            detail=ERROR_MESSAGES.ACCESS_PROHIBITED,\n        )\n\n    # Cannot delete active production version\n    if prompt.version_id == history_id:\n        raise HTTPException(\n            status_code=status.HTTP_400_BAD_REQUEST,\n            detail='Cannot delete the active production version',\n        )\n\n    success = await PromptHistories.delete_history_entry(history_id, db=db)",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 3
+   },
+   {
+    "id": "F004",
+    "route_ids": [
+     "GET /id/{prompt_id}/history/diff"
+    ],
+    "title": "GET /id/{prompt_id}/history/diff: Read access is validated for prompt_id, but from_id and to_id are passed to PromptHistori\u2026",
+    "cwe": "CWE-639",
+    "claim": "Read access is validated for prompt_id, but from_id and to_id are passed to PromptHistories.compute_diff without being bound to that prompt. A user who can read any prompt can diff two history entries of a different prompt and recover its content.",
+    "request_shape": "A user with read access to their own prompt: GET /id/{prompt_id}/history/diff?from_id=<other prompt version>&to_id=<other prompt version>.",
+    "evidence": [
+     {
+      "file": "backend/open_webui/routers/prompts.py",
+      "quote": "@router.get('/id/{prompt_id}/history/diff')\nasync def get_prompt_diff(\n    prompt_id: str,\n    from_id: str,\n    to_id: str,\n    user=Depends(get_verified_user),\n    db: AsyncSession = Depends(get_async_session),\n):\n    \"\"\"Get diff between two versions.\"\"\"\n    prompt = await Prompts.get_prompt_by_id(prompt_id, db=db)\n\n    if not prompt:\n        raise HTTPException(\n            status_code=status.HTTP_404_NOT_FOUND,\n            detail=ERROR_MESSAGES.NOT_FOUND,\n        )\n\n    # Check read access\n    if not (\n        user.role == 'admin'\n        or prompt.user_id == user.id\n        or await AccessGrants.has_access(\n            user_id=user.id,\n            resource_type='prompt',\n            resource_id=prompt.id,\n            permission='read',\n            db=db,\n        )\n    ):\n        raise HTTPException(\n            status_code=status.HTTP_401_UNAUTHORIZED,\n            detail=ERROR_MESSAGES.ACCESS_PROHIBITED,\n        )\n\n    diff = await PromptHistories.compute_diff(from_id, to_id, db=db)",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 4
+   },
+   {
+    "id": "F005",
+    "route_ids": [
+     "POST /{id}/file/remove"
+    ],
+    "title": "POST /{id}/file/remove: The only object check is write access on the knowledge base; the file itself is never che\u2026",
+    "cwe": "CWE-863",
+    "claim": "The only object check is write access on the knowledge base; the file itself is never checked against the caller. With delete_file defaulting to true, a KB write-grantee can delete a file owned by another user (Files.delete_file_by_id) and drop its vector collection.",
+    "request_shape": "A user with write access to a shared knowledge base: POST /{id}/file/remove?delete_file=true with {\"file_id\": \"<file owned by another user>\"}.",
+    "evidence": [
+     {
+      "file": "backend/open_webui/routers/knowledge.py",
+      "quote": "@router.post('/{id}/file/remove', response_model=Optional[KnowledgeFilesResponse])\nasync def remove_file_from_knowledge_by_id(\n    id: str,\n    form_data: KnowledgeFileIdForm,\n    delete_file: bool = Query(True),\n    user=Depends(get_verified_user),\n    db: AsyncSession = Depends(get_async_session),\n):\n    knowledge = await Knowledges.get_knowledge_by_id(id=id, db=db)\n [...] \n    if delete_file:\n        try:\n            # Remove the file's collection from vector database\n            file_collection = f'file-{form_data.file_id}'\n            if await ASYNC_VECTOR_DB_CLIENT.has_collection(collection_name=file_collection):\n                await ASYNC_VECTOR_DB_CLIENT.delete_collection(collection_name=file_collection)\n        except Exception as e:\n            log.debug('This was most likely caused by bypassing embedding processing')\n            log.debug(e)\n            pass\n\n        # Delete file from database\n        await Files.delete_file_by_id(form_data.file_id, db=db)",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 5
+   },
+   {
+    "id": "F006",
+    "route_ids": [
+     "POST /{id}/messages/{message_id}/pin"
+    ],
+    "title": "POST /{id}/messages/{message_id}/pin: Pinning is a channel-wide mutation (Messages.update_is_pinned_by_id), yet the handler aut\u2026",
+    "cwe": "CWE-862",
+    "claim": "Pinning is a channel-wide mutation (Messages.update_is_pinned_by_id), yet the handler authorizes it with read access for standard channels and mere membership for group/DM channels. A read-only principal can pin or unpin any message in the channel.",
+    "request_shape": "A user with read-only access (standard channel) or any member (group/DM): POST /{id}/messages/{message_id}/pin with {\"is_pinned\": true}.",
+    "evidence": [
+     {
+      "file": "backend/open_webui/routers/channels.py",
+      "quote": "@router.post('/{id}/messages/{message_id}/pin', response_model=Optional[MessageUserResponse])\nasync def pin_channel_message(\n    request: Request,\n    id: str,\n    message_id: str,\n    form_data: PinMessageForm,\n    user=Depends(get_verified_user),\n    db: AsyncSession = Depends(get_async_session),\n):\n    await check_channels_access(request, user)\n    channel = await Channels.get_channel_by_id(id, db=db)\n    if not channel:\n        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=ERROR_MESSAGES.NOT_FOUND)\n\n    if channel.type in ['group', 'dm']:\n        if not await Channels.is_user_channel_member(channel.id, user.id, db=db):\n            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=ERROR_MESSAGES.DEFAULT())\n    else:\n        if user.role != 'admin' and not await channel_has_access(user.id, channel, permission='read', db=db):\n            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=ERROR_MESSAGES.DEFAULT())",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 6
+   },
+   {
+    "id": "F007",
+    "route_ids": [
+     "POST /{id}/pin"
+    ],
+    "title": "POST /{id}/pin: The endpoint toggles the note-wide is_pinned flag, but authorization is only read access \u2026",
+    "cwe": "CWE-862",
+    "claim": "The endpoint toggles the note-wide is_pinned flag, but authorization is only read access (or a group read grant). A user who can merely read a shared note can flip its pinned state for the owner.",
+    "request_shape": "A user with read-only access to a note: POST /{id}/pin.",
+    "evidence": [
+     {
+      "file": "backend/open_webui/routers/notes.py",
+      "quote": "@router.post('/{id}/pin', response_model=Optional[NoteModel])\nasync def pin_note_by_id(\n    request: Request,\n    id: str,\n    user=Depends(get_verified_user),\n    db: AsyncSession = Depends(get_async_session),\n):\n    if user.role != 'admin' and not await has_permission(\n        user.id, 'features.notes', request.app.state.config.USER_PERMISSIONS, db=db\n    ):\n        raise HTTPException(\n            status_code=status.HTTP_401_UNAUTHORIZED,\n            detail=ERROR_MESSAGES.UNAUTHORIZED,\n        )\n\n    note = await Notes.get_note_by_id(id, db=db)\n    if not note:\n        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=ERROR_MESSAGES.NOT_FOUND)\n\n    if user.role != 'admin' and (\n        user.id != note.user_id\n        and not await AccessGrants.has_access(\n            user_id=user.id,\n            resource_type='note',\n            resource_id=note.id,\n            permission='read',\n            db=db,\n        )\n    ):\n        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=ERROR_MESSAGES.DEFAULT())\n\n    note = await Notes.toggle_note_pinned_by_id(id, db=db)",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 7
+   },
+   {
+    "id": "F008",
+    "route_ids": [
+     "POST /id/{prompt_id}/update/version"
+    ],
+    "title": "POST /id/{prompt_id}/update/version: Write access is validated for prompt_id, but version_id is not checked against that promp\u2026",
+    "cwe": "CWE-639",
+    "claim": "Write access is validated for prompt_id, but version_id is not checked against that prompt's history before Prompts.update_prompt_version(prompt.id, form_data.version_id). A write-grantee can activate or reference another prompt's version id, exposing content they are not entitled to.",
+    "request_shape": "A user with write access to their own prompt: POST /id/{prompt_id}/update/version with {\"version_id\": \"<another prompt's history id>\"}.",
+    "evidence": [
+     {
+      "file": "backend/open_webui/routers/prompts.py",
+      "quote": "@router.post('/id/{prompt_id}/update/version', response_model=Optional[PromptModel])\nasync def set_prompt_version(\n    prompt_id: str,\n    form_data: PromptVersionUpdateForm,\n    user=Depends(get_verified_user),\n    db: AsyncSession = Depends(get_async_session),\n):\n    prompt = await Prompts.get_prompt_by_id(prompt_id, db=db)\n    if not prompt:\n        raise HTTPException(\n            status_code=status.HTTP_404_NOT_FOUND,\n            detail=ERROR_MESSAGES.NOT_FOUND,\n        )\n\n    if (\n        prompt.user_id != user.id\n        and not await AccessGrants.has_access(\n            user_id=user.id,\n            resource_type='prompt',\n            resource_id=prompt.id,\n            permission='write',\n            db=db,\n        )\n        and user.role != 'admin'\n    ):\n        raise HTTPException(\n            status_code=status.HTTP_401_UNAUTHORIZED,\n            detail=ERROR_MESSAGES.ACCESS_PROHIBITED,\n        )\n\n    updated_prompt = await Prompts.update_prompt_version(prompt.id, form_data.version_id, db=db)",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 8
+   },
+   {
+    "id": "F009",
+    "route_ids": [
+     "POST /process/files/batch"
+    ],
+    "title": "POST /process/files/batch: The handler verifies that the caller owns each uploaded file, but collection_name comes f\u2026",
+    "cwe": "CWE-862",
+    "claim": "The handler verifies that the caller owns each uploaded file, but collection_name comes from the request and is passed to save_docs_to_vector_db without any check that the caller may write to that collection. A user can therefore push embeddings into another tenant's knowledge collection (for example a knowledge base id), poisoning or corrupting data they do not own.",
+    "request_shape": "Any verified user with a processed file: POST /process/files/batch with {\"collection_name\": \"<another tenant's knowledge base id>\", \"files\": [{\"id\": \"<own file>\", \"filename\": \"x\", \"data\": {\"content\": \"...\"}}]}.",
+    "evidence": [
+     {
+      "file": "backend/open_webui/routers/retrieval.py",
+      "quote": "@router.post('/process/files/batch')\nasync def process_files_batch(\n    request: Request,\n    form_data: BatchProcessFilesForm,\n    user=Depends(get_verified_user),\n    db=None,\n) -> BatchProcessFilesResponse:\n [...] \n    # Save all documents in one batch\n    if all_docs:\n        try:\n            await run_in_threadpool(\n                save_docs_to_vector_db,\n                request,\n                all_docs,\n                collection_name,\n                add=True,\n                user=user,\n            )",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 9
+   }
+  ],
+  "ledger": {
+   "total": 0,
+   "cleared": 0,
+   "flagged": 0,
+   "unsure": 0,
+   "missing": 0
+  },
+  "calls": [
+   {
+    "label": "single",
+    "model": "subq-savant-latest",
+    "response_id": "resp_01a285fc856f77a4b5dc15673311f7c3",
+    "input_tokens": 132172,
+    "cached_tokens": 0,
+    "output_tokens": 33708,
+    "reasoning_tokens": 28861,
+    "latency_s": 421.51599999994505,
+    "cost_usd": 0.0300712,
+    "ok": true,
+    "error": null
+   }
+  ],
+  "cost_usd": 0.030071,
+  "wall_s": 428.73,
+  "status": "ok",
+  "error": null
+ }
+}

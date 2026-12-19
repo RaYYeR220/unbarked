@@ -1,0 +1,252 @@
+{
+ "case": {
+  "id": "weblate-ghsa-wppc-7cq7-cgfv",
+  "repo": "https://github.com/WeblateOrg/weblate",
+  "language": "python",
+  "framework": "django-rest-framework",
+  "vulnerable_commit": "b49b70bea874648b66006c68c3f49988bc840dae",
+  "fixed_commit": "3f58f9a4152bc0cbdd6eff5954f9c7bc4d9f0af9",
+  "advisory_url": "https://github.com/WeblateOrg/weblate/security/advisories/GHSA-wppc-7cq7-cgfv",
+  "fix_url": "https://github.com/WeblateOrg/weblate/commit/3f58f9a4152bc0cbdd6eff5954f9c7bc4d9f0af9",
+  "affected_routes": [
+   "/api/addons/",
+   "/api/addons/{id}/"
+  ],
+  "root_files": [
+   "weblate/api/views.py"
+  ],
+  "expected_cwes": [
+   "CWE-862",
+   "CWE-200"
+  ]
+ },
+ "kind": "vuln",
+ "run": {
+  "run_id": "weblate-ghsa-wppc-7cq7-cgfv-vuln",
+  "arm": "full-single",
+  "repo": "https://github.com/WeblateOrg/weblate",
+  "commit": "b49b70bea874648b66006c68c3f49988bc840dae",
+  "pack": {
+   "repo": "https://github.com/WeblateOrg/weblate",
+   "commit": "b49b70bea874648b66006c68c3f49988bc840dae",
+   "tier": 1,
+   "files": 519,
+   "total_tokens": 882258,
+   "dropped": {
+    "symlink": 3,
+    "ext": 1454,
+    "vendored": 25,
+    "docs": 7,
+    "migration": 165,
+    "test": 154
+   },
+   "over_budget": false,
+   "unmatched_files": [],
+   "unmatched_done": false,
+   "reverified": true
+  },
+  "auth_model": null,
+  "routes": [],
+  "verdicts": [],
+  "findings": [
+   {
+    "id": "F001",
+    "route_ids": [
+     "PATCH /api/addons/{pk}/, DELETE /api/addons/{pk}/, PUT /api/addons/{pk}/"
+    ],
+    "title": "PATCH /api/addons/{pk}/, DELETE /api/addons/{pk}/, PUT /api/addons/{pk}/: ",
+    "cwe": "CWE-862",
+    "claim": "",
+    "request_shape": "PATCH or DELETE /api/addons/{id}/ as any signed-in user (no team membership), where the add-on row has component=null and project=null (a site-wide add-on)",
+    "evidence": [
+     {
+      "file": "weblate/api/views.py",
+      "quote": "class AddonViewSet(viewsets.ReadOnlyModelViewSet, UpdateModelMixin, DestroyModelMixin):\n    queryset = Addon.objects.all()\n    serializer_class = AddonSerializer\n\n    def perm_check(self, request: Request, instance: Addon) -> None:\n        if instance.component and not request.user.has_perm(\n            \"component.edit\", instance.component\n        ):\n            self.permission_denied(request, \"Can not manage addons\")\n        if instance.project and not request.user.has_perm(\n            \"project.edit\", instance.project\n        ):\n            self.permission_denied(request, \"Can not manage addons\")",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     },
+     {
+      "file": "weblate/api/views.py",
+      "quote": "    def destroy(self, request: Request, *args, **kwargs):\n        \"\"\"Delete add-on.\"\"\"\n        instance = self.get_object()\n        if instance.component:\n            instance.component.acting_user = request.user\n        if instance.project:\n            instance.project.acting_user = request.user\n        self.perm_check(request, instance)\n        return super().destroy(request, *args, **kwargs)",
+      "line_start": 2855,
+      "line_end": 2863,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 1
+   },
+   {
+    "id": "F002",
+    "route_ids": [
+     "GET /api/addons/, GET /api/addons/{pk}/"
+    ],
+    "title": "GET /api/addons/, GET /api/addons/{pk}/: AddonViewSet declares queryset = Addon.objects.all() and never filters it in get_queryset\u2026",
+    "cwe": "CWE-639",
+    "claim": "AddonViewSet declares queryset = Addon.objects.all() and never filters it in get_queryset(), and the serializer exposes the \"configuration\" JSON blob (which holds webhook URLs/secrets, AMQP hosts and TLS keys, commit-message templates, etc.). Any signed-in user can therefore list and retrieve every add-on of every project, including private projects they have no team membership in, and read its configuration and the project/component it belongs to. Compare ComponentViewSet/TranslationViewSet/ProjectViewSet, which all start from filter_access()/allowed_projects.",
+    "request_shape": "GET /api/addons/ or GET /api/addons/{id}/ as any authenticated user, no project/team membership required",
+    "evidence": [
+     {
+      "file": "weblate/api/views.py",
+      "quote": "class AddonViewSet(viewsets.ReadOnlyModelViewSet, UpdateModelMixin, DestroyModelMixin):\n    queryset = Addon.objects.all()\n    serializer_class = AddonSerializer",
+      "line_start": 2831,
+      "line_end": 2833,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 2
+   },
+   {
+    "id": "F003",
+    "route_ids": [
+     "POST /addons/{path}/"
+    ],
+    "title": "POST /addons/{path}/: For a Component path the view only requires component.edit on that single component, but \u2026",
+    "cwe": "CWE-863",
+    "claim": "For a Component path the view only requires component.edit on that single component, but add-ons such as weblate.consistency.languages or weblate.removal.comments are project-scoped: Addon.save() in weblate/addons/models.py reassigns them (\"if cls.project_scope: self.project = self.component.project; self.component = None\") and their events run over every component of the project. A user who was granted rights on one restricted component can therefore install a project-wide add-on (e.g. one that bulk-edits flags/labels, adds languages everywhere or deletes all comments), which is a privilege escalation from component scope to project scope. The equivalent project path correctly requires project.edit.",
+    "request_shape": "POST /addons/<project>/<component>/ with name=weblate.consistency.languages (or any other project_scope add-on), as a user who only holds component.edit on that one component",
+    "evidence": [
+     {
+      "file": "weblate/addons/views.py",
+      "quote": "    def get_queryset(self):\n        if isinstance(self.path_object, Component):\n            if not self.request.user.has_perm(\"component.edit\", self.path_object):\n                msg = \"Can not edit component\"\n                raise PermissionDenied(msg)",
+      "line_start": 31,
+      "line_end": 35,
+      "verified": true
+     },
+     {
+      "file": "weblate/addons/views.py",
+      "quote": "        form = None\n        if addon.settings_form is None:\n            addon.create(\n                component=obj_component, project=obj_project, acting_user=request.user\n            )",
+      "line_start": 134,
+      "line_end": 138,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 3
+   },
+   {
+    "id": "F004",
+    "route_ids": [
+     "GET /exports/rss/language/<lang>/"
+    ],
+    "title": "GET /exports/rss/language/<lang>/: LanguageChangesFeed builds its item list from the raw Language relation (obj.change_set) \u2026",
+    "cwe": "CWE-862",
+    "claim": "LanguageChangesFeed builds its item list from the raw Language relation (obj.change_set) and never applies Change.objects.last_changes()/filter_projects()/filter_components(), unlike the site-wide ChangesFeed and the TranslationChangesFeed (which is protected by parse_path). Any visitor can subscribe to the RSS feed of a language and receive recent change entries - action, timestamp, the private project/translation name and the acting username - for projects whose access_control is private/custom. The HTML equivalent, weblate/trans/views/basic.py show_language, uses Change.objects.last_changes(user, language=obj) and is filtered.",
+    "request_shape": "GET /exports/rss/language/<language code>/ as an anonymous visitor",
+    "evidence": [
+     {
+      "file": "weblate/trans/feeds.py",
+      "quote": "class LanguageChangesFeed(ObjectChangesFeed):\n    \"\"\"RSS feed for changes in language.\"\"\"\n\n    # pylint: disable-next=arguments-differ\n    def get_object(self, request: AuthenticatedHttpRequest, lang):\n        return get_object_or_404(Language, code=lang)",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     },
+     {
+      "file": "weblate/trans/feeds.py",
+      "quote": "    def items(self, obj):\n        return obj.change_set.prefetch().recent(skip_preload=\"translation\")",
+      "line_start": 73,
+      "line_end": 74,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 4
+   },
+   {
+    "id": "F005",
+    "route_ids": [
+     "POST /create/component/vcs/"
+    ],
+    "title": "POST /create/component/vcs/: The ?source_component=<pk> parameter is resolved with Component.objects.get(pk=...) witho\u2026",
+    "cwe": "CWE-639",
+    "claim": "The ?source_component=<pk> parameter is resolved with Component.objects.get(pk=...) without any access check, and the resulting object is put in the form initial data and used as the queryset of the hidden source_component field (also Component.objects.filter(pk=...) instead of filter_access()). On submit, form_valid copies agreement, merge_style, commit_message, add_message, delete_message, merge_message, addon_message and pull_message from that component into the new component the attacker creates in their own project, and the values become readable in the attacker's component settings. This lets a user who has no access to a component read configuration of components in other, private projects (and distinguishes existing from non-existing ids).",
+    "request_shape": "GET/POST /create/component/vcs/?source_component=<id of a component in a project the user cannot access> with the remaining component-creation fields",
+    "evidence": [
+     {
+      "file": "weblate/trans/views/create.py",
+      "quote": "        try:\n            self.duplicate_existing_component = int(request.GET.get(\"source_component\"))\n        except (ValueError, TypeError):\n            self.duplicate_existing_component = None",
+      "line_start": 390,
+      "line_end": 393,
+      "verified": true
+     },
+     {
+      "file": "weblate/trans/views/create.py",
+      "quote": "        if \"source_component\" in form.fields and self.duplicate_existing_component:\n            self.components = Component.objects.filter(\n                pk=self.duplicate_existing_component\n            )\n            form.fields[\"source_component\"].queryset = self.components\n            form.initial[\"source_component\"] = self.duplicate_existing_component",
+      "line_start": 343,
+      "line_end": 348,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 5
+   },
+   {
+    "id": "F006",
+    "route_ids": [
+     "GET /api/users/{username}/statistics/"
+    ],
+    "title": "GET /api/users/{username}/statistics/: The statistics action fetches an arbitrary User object through get_object() (whose querys\u2026",
+    "cwe": "CWE-862",
+    "claim": "The statistics action fetches an arbitrary User object through get_object() (whose queryset is User.objects.order_by(\"id\") for every authenticated user) and returns profile counters (translated, suggested, uploaded, commented, number of languages) without any perm_check - the neighbouring notifications action does call self.perm_check(request, obj, allow_self=True). Any signed-in user can thus enumerate other users' contribution statistics, including users of private projects.",
+    "request_shape": "GET /api/users/{username}/statistics/ as any signed-in user",
+    "evidence": [
+     {
+      "file": "weblate/api/views.py",
+      "quote": "    def statistics(self, request: Request, **kwargs):\n        obj = self.get_object()\n\n        serializer = UserStatisticsSerializer(obj, context={\"request\": request})\n\n        return Response(serializer.data)",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 6
+   }
+  ],
+  "ledger": {
+   "total": 0,
+   "cleared": 0,
+   "flagged": 0,
+   "unsure": 0,
+   "missing": 0
+  },
+  "calls": [
+   {
+    "label": "single",
+    "model": "subq-savant-latest",
+    "response_id": "resp_01a285f7ebdf71138c997e0a52d894ee",
+    "input_tokens": 936880,
+    "cached_tokens": 0,
+    "output_tokens": 31255,
+    "reasoning_tokens": 28892,
+    "latency_s": 405.64100000006147,
+    "cost_usd": 0.1093155,
+    "ok": true,
+    "error": null
+   }
+  ],
+  "cost_usd": 0.109315,
+  "wall_s": 405.83,
+  "status": "ok",
+  "error": null
+ }
+}

@@ -1,0 +1,195 @@
+{
+ "case": {
+  "id": "saltcorn-ghsa-9237-rg5p-rhfw",
+  "repo": "https://github.com/saltcorn/saltcorn",
+  "language": "javascript",
+  "framework": "express",
+  "vulnerable_commit": "825136d5f998663c1c59a7c4193ac61161ab4b71",
+  "fixed_commit": "5ce43b88c48e04d0d91a83dda47c56cfa46c6efd",
+  "advisory_url": "https://github.com/saltcorn/saltcorn/security/advisories/GHSA-9237-rg5p-rhfw",
+  "fix_url": "https://github.com/saltcorn/saltcorn/commit/5ce43b88c48e",
+  "affected_routes": [
+   "POST /tenant/create",
+   "GET /tenant/create"
+  ],
+  "root_files": [
+   "packages/server/routes/tenant.js"
+  ],
+  "expected_cwes": [
+   "CWE-863",
+   "CWE-269"
+  ]
+ },
+ "kind": "vuln",
+ "run": {
+  "run_id": "saltcorn-ghsa-9237-rg5p-rhfw-vuln",
+  "arm": "rag-single",
+  "repo": "https://github.com/saltcorn/saltcorn",
+  "commit": "825136d5f998663c1c59a7c4193ac61161ab4b71",
+  "pack": {
+   "repo": "https://github.com/saltcorn/saltcorn",
+   "commit": "825136d5f998663c1c59a7c4193ac61161ab4b71",
+   "tier": 1,
+   "files": 433,
+   "total_tokens": 1164609,
+   "dropped": {
+    "ext": 464,
+    "test": 137,
+    "vendored": 724,
+    "migration": 77
+   },
+   "over_budget": false,
+   "unmatched_files": [],
+   "unmatched_done": false,
+   "reverified": true
+  },
+  "auth_model": null,
+  "routes": [],
+  "verdicts": [],
+  "findings": [
+   {
+    "id": "F001",
+    "route_ids": [
+     "POST /delete/:tableName/:id (also DELETE /api/:tableName/:id)"
+    ],
+    "title": "POST /delete/:tableName/:id (also DELETE /api/:tableName/:id): The mobile delete route authorizes only on the caller's role compared with the table's mi\u2026",
+    "cwe": "CWE-639",
+    "claim": "The mobile delete route authorizes only on the caller's role compared with the table's min_role_write, then calls table.deleteRows({ id }) with no user argument. In Table.deleteRows (packages/saltcorn-data/models/table.ts) the ownership logic only runs through updateWhereWithOwnership when a principal is supplied (`let use_user = fixed_user || user;` ... `if (this.updateWhereWithOwnership(where, use_user)?.notAuthorized)`), so with no user nothing restricts the delete to rows the caller owns. Any user who can write to a replicated/offline table can therefore delete any row by id, including rows owned by other users, and the source itself flags the gap (`// TODO 'table.is_owner' check?`). The where clause also hard-codes `{ id }` instead of table.pk_name.",
+    "request_shape": "Authenticated mobile session; route param tableName = any table present in localTableIds (or any table while isOfflineMode), id = primary key of a row owned by another user",
+    "evidence": [
+     {
+      "file": "packages/saltcorn-mobile-app/src/routing/routes/delete.js",
+      "quote": "export const deleteRows = async (context) => {\n  const { tableName, id } = context.params;\n  const table = await saltcorn.data.models.Table.findOne({ name: tableName });\n  const { isOfflineMode, localTableIds, user } =\n    saltcorn.data.state.getState().mobileConfig;\n  if (isOfflineMode || localTableIds.indexOf(table.id) >= 0) {\n    if (user.role_id <= table.min_role_write) {\n      await table.deleteRows({ id });\n      // TODO 'table.is_owner' check?\n    } else\n      throw new saltcorn.data.utils.NotAuthorized(i18next.t(\"Not authorized\"));",
+      "line_start": 7,
+      "line_end": 17,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 1
+   },
+   {
+    "id": "F002",
+    "route_ids": [
+     "POST /fields/show-calculated/:tableName/:fieldName/:fieldview"
+    ],
+    "title": "POST /fields/show-calculated/:tableName/:fieldName/:fieldview: The handler loads the row by id, then merges the attacker-controlled request body over it\u2026",
+    "cwe": "CWE-639",
+    "claim": "The handler loads the row by id, then merges the attacker-controlled request body over it (`row = { ...dbrow, ...row }`) and authorizes with a check that is made against this merged object: `table.is_owner(req.user, row)`. Only the ownership *field* value is restored from the database; for tables that use an ownership_formula, every variable of the formula is taken from the merged row, so a caller who is not the owner can simply post the formula's fields and make is_owner evaluate to true. Once past the check the handler renders the requested fieldview and, for join fields (`fieldName` containing '.'), reads the referenced row from another table guarded only by that table's min_role_read, letting the caller read data of rows they do not own.",
+    "request_shape": "POST /fields/show-calculated/<table>/<joinField.targetField>/<fieldview>?id=<victim row id> with a body containing the ownership formula's fields (e.g. owner id) set to attacker values; req.user must be authenticated and role > table.min_role_read",
+    "evidence": [
+     {
+      "file": "packages/server/routes/fields.js",
+      "quote": "    const id = req.query.id || row.id;\n    if (id) {\n      let [dbrow] = await table.getJoinedRows({ where: { id }, joinFields });\n      row = { ...dbrow, ...row };",
+      "line_start": 1051,
+      "line_end": 1054,
+      "verified": true
+     },
+     {
+      "file": "packages/server/routes/fields.js",
+      "quote": "    if (\n      role > table.min_role_read &&\n      !(req.user && table.is_owner(req.user, row))\n    ) {",
+      "line_start": 1086,
+      "line_end": 1089,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 2
+   },
+   {
+    "id": "F003",
+    "route_ids": [
+     "POST /view/:viewname/:route (Room viewtemplate, message-post route)"
+    ],
+    "title": "POST /view/:viewname/:route (Room viewtemplate, message-post route): The only authorization in the message-post route is a role comparison against the table's\u2026",
+    "cwe": "CWE-862",
+    "claim": "The only authorization in the message-post route is a role comparison against the table's min_role_read (`const canRead = role <= table.min_role_read;`), whose failure message is 'Not participating'. The caller's participation in the target room is never checked: the message row is built with `[msgkey_to_room]: body.room_id` taken straight from the request body and inserted as `req.user.id` via tryInsertRow. Any logged-in user with a sufficient role can therefore write messages into any room id (and read/ack through the same route family), whereas the sibling ackReadQuery route does look up the participant row (`if (!partRow) return { json: { error: \"Not participating\" } };`).",
+    "request_shape": "POST /view/<room-view>/<route> with body containing room_id of a room the caller is not a member of plus the message form fields",
+    "evidence": [
+     {
+      "file": "packages/saltcorn-data/base-plugin/viewtemplates/room.ts",
+      "quote": "        // check we have and write access\n        const canRead = role <= table.min_role_read;\n        if (!canRead)\n          return {\n            json: {\n              error: \"Not participating\",\n            },\n          };",
+      "line_start": 741,
+      "line_end": 748,
+      "verified": true
+     },
+     {
+      "file": "packages/saltcorn-data/base-plugin/viewtemplates/room.ts",
+      "quote": "        const row = {\n          ...formObj.values,\n          ...use_fixed,\n          [msgkey_to_room]: body.room_id,\n          [msgsender_field]: req.user.id,\n        };\n        const msgid = await msgtable.tryInsertRow(row, req.user);",
+      "line_start": 767,
+      "line_end": 773,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 3
+   },
+   {
+    "id": "F004",
+    "route_ids": [
+     "POST /field/show-calculated/:tableName/:fieldName/:fieldview (mobile)"
+    ],
+    "title": "POST /field/show-calculated/:tableName/:fieldName/:fieldview (mobile): Same pattern as the server route: the database row is merged with the request body and th\u2026",
+    "cwe": "CWE-639",
+    "claim": "Same pattern as the server route: the database row is merged with the request body and the ownership test is then evaluated on the merged object, restoring only the ownership field, so a table guarded by an ownership_formula can be read by a non-owner who supplies the formula's fields in the body. Past the check the handler resolves join fields against other tables with only a min_role_read comparison.",
+    "request_shape": "POST /field/show-calculated/<table>/<field>/<fieldview>?id=<victim id> with body carrying ownership-formula fields",
+    "evidence": [
+     {
+      "file": "packages/saltcorn-data/web-mobile-commons.ts",
+      "quote": "  const id = req.query.id || row.id;\n  if (id) {\n    let [dbrow] = await table.getJoinedRows({ where: { id }, joinFields });\n    row = { ...dbrow, ...row };",
+      "line_start": 343,
+      "line_end": 346,
+      "verified": true
+     },
+     {
+      "file": "packages/saltcorn-data/web-mobile-commons.ts",
+      "quote": "  if (\n    role > table.min_role_read &&\n    !(req.user && table.is_owner(req.user, row))\n  ) {\n    //console.log(\"not owner\", row, table.is_owner(req.user, row));\n    res.status(401).send(\"\");\n    return;\n  }",
+      "line_start": 382,
+      "line_end": 389,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 4
+   }
+  ],
+  "ledger": {
+   "total": 0,
+   "cleared": 0,
+   "flagged": 0,
+   "unsure": 0,
+   "missing": 0
+  },
+  "calls": [
+   {
+    "label": "single",
+    "model": "subq-savant-latest",
+    "response_id": "resp_01a28611ac407b819c1be383a6fd190a",
+    "input_tokens": 123902,
+    "cached_tokens": 0,
+    "output_tokens": 21370,
+    "reasoning_tokens": 19582,
+    "latency_s": 272.65600000007544,
+    "cost_usd": 0.0230752,
+    "ok": true,
+    "error": null
+   }
+  ],
+  "cost_usd": 0.023075,
+  "wall_s": 280.89,
+  "status": "ok",
+  "error": null
+ }
+}

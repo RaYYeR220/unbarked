@@ -1,0 +1,365 @@
+{
+ "case": {
+  "id": "frangoteam-FUXA-ghsa-8ghr-w65f-j3qr",
+  "repo": "https://github.com/frangoteam/FUXA",
+  "language": "javascript",
+  "framework": "express",
+  "vulnerable_commit": "7b2088eaae2be318d962dcba34bfc7a7f26837bd",
+  "fixed_commit": "3c945a03f9942fd45a793ab7e3c2d1f1b15b93bf",
+  "advisory_url": "https://github.com/advisories/GHSA-8ghr-w65f-j3qr",
+  "fix_url": "https://github.com/frangoteam/FUXA/commit/3c945a03f9942fd45a793ab7e3c2d1f1b15b93bf",
+  "affected_routes": [
+   "POST /api/scheduler",
+   "DELETE /api/scheduler"
+  ],
+  "root_files": [
+   "server/api/scheduler/index.js"
+  ],
+  "expected_cwes": [
+   "CWE-862"
+  ]
+ },
+ "kind": "vuln",
+ "run": {
+  "run_id": "frangoteam-FUXA-ghsa-8ghr-w65f-j3qr-vuln",
+  "arm": "full-single",
+  "repo": "https://github.com/frangoteam/FUXA",
+  "commit": "7b2088eaae2be318d962dcba34bfc7a7f26837bd",
+  "pack": {
+   "repo": "https://github.com/frangoteam/FUXA",
+   "commit": "7b2088eaae2be318d962dcba34bfc7a7f26837bd",
+   "tier": 1,
+   "files": 394,
+   "total_tokens": 714037,
+   "dropped": {
+    "ext": 1119,
+    "vendored": 42,
+    "test": 9,
+    "locale": 6
+   },
+   "over_budget": false,
+   "unmatched_files": [],
+   "unmatched_done": false,
+   "reverified": true
+  },
+  "auth_model": null,
+  "routes": [],
+  "verdicts": [],
+  "findings": [
+   {
+    "id": "F001",
+    "route_ids": [
+     "GET /api/daq"
+    ],
+    "title": "GET /api/daq: ",
+    "cwe": "CWE-862",
+    "claim": "",
+    "request_shape": "",
+    "evidence": [
+     {
+      "file": "server/api/daq/index.js",
+      "quote": "",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 1
+   },
+   {
+    "id": "F002",
+    "route_ids": [
+     "GET /api/scheduler"
+    ],
+    "title": "GET /api/scheduler: ",
+    "cwe": "CWE-862",
+    "claim": "",
+    "request_shape": "",
+    "evidence": [
+     {
+      "file": "server/api/scheduler/index.js",
+      "quote": "",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 2
+   },
+   {
+    "id": "F003",
+    "route_ids": [
+     "POST /api/scheduler"
+    ],
+    "title": "POST /api/scheduler: ",
+    "cwe": "CWE-862",
+    "claim": "",
+    "request_shape": "",
+    "evidence": [
+     {
+      "file": "server/api/scheduler/index.js",
+      "quote": "",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 3
+   },
+   {
+    "id": "F004",
+    "route_ids": [
+     "DELETE /api/scheduler"
+    ],
+    "title": "DELETE /api/scheduler: ",
+    "cwe": "CWE-862",
+    "claim": "",
+    "request_shape": "",
+    "evidence": [
+     {
+      "file": "server/api/scheduler/index.js",
+      "quote": "",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 4
+   },
+   {
+    "id": "F005",
+    "route_ids": [
+     "GET /api/resources/resources"
+    ],
+    "title": "GET /api/resources/resources: ",
+    "cwe": "CWE-862",
+    "claim": "",
+    "request_shape": "",
+    "evidence": [
+     {
+      "file": "server/api/resources/index.js",
+      "quote": "",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 5
+   },
+   {
+    "id": "F006",
+    "route_ids": [
+     "GET /api/reportsQuery"
+    ],
+    "title": "GET /api/reportsQuery: ",
+    "cwe": "CWE-862",
+    "claim": "",
+    "request_shape": "",
+    "evidence": [
+     {
+      "file": "server/api/reports/reports.service.ts",
+      "quote": "",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 6
+   },
+   {
+    "id": "F007",
+    "route_ids": [
+     "SOCKET device-values"
+    ],
+    "title": "SOCKET device-values: ",
+    "cwe": "CWE-862",
+    "claim": "",
+    "request_shape": "",
+    "evidence": [
+     {
+      "file": "server/runtime/index.js",
+      "quote": "",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 7
+   },
+   {
+    "id": "F008",
+    "route_ids": [
+     "SOCKET daq-query"
+    ],
+    "title": "SOCKET daq-query: ",
+    "cwe": "CWE-862",
+    "claim": "",
+    "request_shape": "",
+    "evidence": [
+     {
+      "file": "server/runtime/index.js",
+      "quote": "",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 8
+   },
+   {
+    "id": "F009",
+    "route_ids": [
+     "SOCKET device-tags-subscribe"
+    ],
+    "title": "SOCKET device-tags-subscribe: ",
+    "cwe": "CWE-862",
+    "claim": "",
+    "request_shape": "",
+    "evidence": [
+     {
+      "file": "server/runtime/index.js",
+      "quote": "",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 9
+   },
+   {
+    "id": "F010",
+    "route_ids": [
+     "SOCKET device-enable"
+    ],
+    "title": "SOCKET device-enable: ",
+    "cwe": "CWE-862",
+    "claim": "",
+    "request_shape": "",
+    "evidence": [
+     {
+      "file": "server/runtime/index.js",
+      "quote": "",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 10
+   },
+   {
+    "id": "F011",
+    "route_ids": [
+     "SOCKET device-tags-request"
+    ],
+    "title": "SOCKET device-tags-request: ",
+    "cwe": "CWE-862",
+    "claim": "",
+    "request_shape": "",
+    "evidence": [
+     {
+      "file": "server/runtime/index.js",
+      "quote": "",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 11
+   },
+   {
+    "id": "F012",
+    "route_ids": [
+     "GET /api/getTagValue"
+    ],
+    "title": "GET /api/getTagValue: ",
+    "cwe": "CWE-639",
+    "claim": "",
+    "request_shape": "",
+    "evidence": [
+     {
+      "file": "server/api/command/index.js",
+      "quote": "",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 12
+   }
+  ],
+  "ledger": {
+   "total": 0,
+   "cleared": 0,
+   "flagged": 0,
+   "unsure": 0,
+   "missing": 0
+  },
+  "calls": [
+   {
+    "label": "single",
+    "model": "subq-savant-latest",
+    "response_id": "resp_01a28638a5d172508223bfebc6a296b4",
+    "input_tokens": 742116,
+    "cached_tokens": 0,
+    "output_tokens": 25743,
+    "reasoning_tokens": 25248,
+    "latency_s": 314.23499999998603,
+    "cost_usd": 0.08708310000000001,
+    "ok": true,
+    "error": null
+   }
+  ],
+  "cost_usd": 0.087083,
+  "wall_s": 314.23,
+  "status": "ok",
+  "error": null
+ }
+}

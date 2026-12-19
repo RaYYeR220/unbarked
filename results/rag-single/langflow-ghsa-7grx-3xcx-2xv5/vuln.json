@@ -1,0 +1,248 @@
+{
+ "case": {
+  "id": "langflow-ghsa-7grx-3xcx-2xv5",
+  "repo": "https://github.com/langflow-ai/langflow",
+  "language": "python",
+  "framework": "fastapi",
+  "vulnerable_commit": "922a49acac1449bebcc50b2e4ac253e7a1235c92",
+  "fixed_commit": "04b4af6e0f0d71bae10b9d4ce7b30e3377a25cae",
+  "advisory_url": "https://github.com/advisories/GHSA-7grx-3xcx-2xv5",
+  "fix_url": "https://github.com/langflow-ai/langflow/commit/04b4af6e0f0d71bae10b9d4ce7b30e3377a25cae",
+  "affected_routes": [
+   "GET /api/v1/files/images/{flow_id}/{file_name}"
+  ],
+  "root_files": [
+   "src/backend/base/langflow/api/v1/files.py"
+  ],
+  "expected_cwes": [
+   "CWE-862",
+   "CWE-639",
+   "CWE-284"
+  ]
+ },
+ "kind": "vuln",
+ "run": {
+  "run_id": "langflow-ghsa-7grx-3xcx-2xv5-vuln",
+  "arm": "rag-single",
+  "repo": "https://github.com/langflow-ai/langflow",
+  "commit": "922a49acac1449bebcc50b2e4ac253e7a1235c92",
+  "pack": {
+   "repo": "https://github.com/langflow-ai/langflow",
+   "commit": "922a49acac1449bebcc50b2e4ac253e7a1235c92",
+   "tier": 2,
+   "files": 1388,
+   "total_tokens": 1488283,
+   "dropped": {
+    "ext": 1144,
+    "docs": 20,
+    "vendored": 17,
+    "test": 1044,
+    "migration": 64,
+    "frontend": 1231
+   },
+   "over_budget": false,
+   "unmatched_files": [],
+   "unmatched_done": false,
+   "reverified": true
+  },
+  "auth_model": null,
+  "routes": [],
+  "verdicts": [],
+  "findings": [
+   {
+    "id": "F001",
+    "route_ids": [
+     "DELETE /api/v1/monitor/builds"
+    ],
+    "title": "DELETE /api/v1/monitor/builds: delete_vertex_builds only declares Depends(get_current_active_user) and then calls delete\u2026",
+    "cwe": "CWE-862",
+    "claim": "delete_vertex_builds only declares Depends(get_current_active_user) and then calls delete_vertex_builds_by_flow_id(session, flow_id) with the flow_id taken straight from the query string. The flow is never loaded or compared against the caller's id, so any ordinary authenticated user can erase the build/run history (and the debugging payloads stored with it) of any other user's flow by passing that flow's UUID.",
+    "request_shape": "DELETE /api/v1/monitor/builds?flow_id=<victim-flow-uuid> with any valid session cookie",
+    "evidence": [
+     {
+      "file": "src/backend/base/langflow/api/v1/monitor.py",
+      "quote": "@router.delete(\"/builds\", status_code=204, dependencies=[Depends(get_current_active_user)])\nasync def delete_vertex_builds(flow_id: Annotated[UUID, Query()], session: DbSession) -> None:\n    try:\n        await delete_vertex_builds_by_flow_id(session, flow_id)",
+      "line_start": 36,
+      "line_end": 39,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 1
+   },
+   {
+    "id": "F002",
+    "route_ids": [
+     "PATCH /api/v1/projects/{project_id}"
+    ],
+    "title": "PATCH /api/v1/projects/{project_id}: After correctly checking that the project belongs to the caller, update_project takes pro\u2026",
+    "cwe": "CWE-639",
+    "claim": "After correctly checking that the project belongs to the caller, update_project takes project.components and project.flows directly from the request body, builds concat_project_components and runs an UPDATE on Flow filtered only by Flow.id.in_(...), setting folder_id to the caller's project. There is no Flow.user_id predicate, so a user can pull another tenant's flow into their own folder and from there read, run, patch or delete it through the normal flow routes. The same handler also resolves DEFAULT_FOLDER_NAME without a user filter, so flows removed from the project can be pushed into another user's folder.",
+    "request_shape": "PATCH /api/v1/projects/{my_project_id} with body {\"name\": \"x\", \"flows\": [\"<victim_flow_id>\"], \"components\": []}",
+    "evidence": [
+     {
+      "file": "src/backend/base/langflow/api/v1/projects.py",
+      "quote": "        concat_project_components = project.components + project.flows\n\n        flows_ids = (await session.exec(select(Flow.id).where(Flow.folder_id == existing_project.id))).all()\n\n        excluded_flows = list(set(flows_ids) - set(project.flows))\n\n        my_collection_project = (await session.exec(select(Folder).where(Folder.name == DEFAULT_FOLDER_NAME))).first()\n        if my_collection_project:\n            update_statement_my_collection = (\n                update(Flow).where(Flow.id.in_(excluded_flows)).values(folder_id=my_collection_project.id)  # type: ignore[attr-defined]\n            )\n            await session.exec(update_statement_my_collection)\n\n        if concat_project_components:\n            update_statement_components = (\n                update(Flow).where(Flow.id.in_(concat_project_components)).values(folder_id=existing_project.id)  # type: ignore[attr-defined]\n            )\n            await session.exec(update_statement_components)",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 2
+   },
+   {
+    "id": "F003",
+    "route_ids": [
+     "DELETE /api/v1/monitor/messages"
+    ],
+    "title": "DELETE /api/v1/monitor/messages: delete_messages requires only an authenticated session and executes DELETE on MessageTabl\u2026",
+    "cwe": "CWE-862",
+    "claim": "delete_messages requires only an authenticated session and executes DELETE on MessageTable WHERE id IN (message_ids), with the ids supplied by the caller. No flow or user ownership is checked, so message ids belonging to other users can be destroyed.",
+    "request_shape": "DELETE /api/v1/monitor/messages?message_ids=<victim-message-uuid> with any valid session cookie",
+    "evidence": [
+     {
+      "file": "src/backend/base/langflow/api/v1/monitor.py",
+      "quote": "@router.delete(\"/messages\", status_code=204, dependencies=[Depends(get_current_active_user)])\nasync def delete_messages(message_ids: list[UUID], session: DbSession) -> None:\n    try:\n        await session.exec(delete(MessageTable).where(MessageTable.id.in_(message_ids)))  # type: ignore[attr-defined]",
+      "line_start": 102,
+      "line_end": 105,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 3
+   },
+   {
+    "id": "F004",
+    "route_ids": [
+     "DELETE /api/v1/monitor/messages/session/{session_id}"
+    ],
+    "title": "DELETE /api/v1/monitor/messages/session/{session_id}: delete_messages_session deletes every MessageTable row whose session_id matches the path \u2026",
+    "cwe": "CWE-862",
+    "claim": "delete_messages_session deletes every MessageTable row whose session_id matches the path parameter, again with only get_current_active_user as a guard. Nothing ties the session to the caller, so an authenticated outsider who knows or obtains a session id can wipe another user's conversation history.",
+    "request_shape": "DELETE /api/v1/monitor/messages/session/{victim_session_id} with any valid session cookie",
+    "evidence": [
+     {
+      "file": "src/backend/base/langflow/api/v1/monitor.py",
+      "quote": "@router.delete(\"/messages/session/{session_id}\", status_code=204, dependencies=[Depends(get_current_active_user)])\nasync def delete_messages_session(\n    session_id: str,\n    session: DbSession,\n):\n    try:\n        await session.exec(\n            delete(MessageTable)\n            .where(col(MessageTable.session_id) == session_id)\n            .execution_options(synchronize_session=\"fetch\")\n        )",
+      "line_start": 174,
+      "line_end": 184,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 4
+   },
+   {
+    "id": "F005",
+    "route_ids": [
+     "POST /api/v1/mcp_projects/{project_id}/streamable"
+    ],
+    "title": "POST /api/v1/mcp_projects/{project_id}/streamable: When mcp_composer_enabled is on and the target project has auth_settings whose auth_type \u2026",
+    "cwe": "CWE-863",
+    "claim": "When mcp_composer_enabled is on and the target project has auth_settings whose auth_type is not 'apikey' (for example oauth), verify_project_auth skips the API-key branch entirely. The fallback then loads the configured SUPERUSER and returns it: no API key, no session and no check that the project belongs to that user. An anonymous caller can therefore drive that project's MCP server, and every tool behind it, as the superuser. The project-ownership check that exists in the API-key branch (and in verify_project_auth_conditional's non-composer branch) is absent on this path.",
+    "request_shape": "POST /api/v1/mcp_projects/{project_id}/streamable with an MCP initialize/tools call and no credentials (project must have oauth auth_settings and MCP composer enabled)",
+    "evidence": [
+     {
+      "file": "src/backend/base/langflow/api/v1/mcp_projects.py",
+      "quote": "async def verify_project_auth(\n    db: AsyncSession,\n    project_id: UUID,\n    query_param: str,\n    header_param: str,\n) -> User:\n    \"\"\"MCP-specific user authentication that allows fallback to username lookup when not using API key auth.\n\n    This function provides authentication for MCP endpoints when using MCP Composer and no API key is provided,\n    or checks if the API key is valid.\n    \"\"\"\n    settings_service = get_settings_service()\n    result: ApiKey | User | None\n\n    project = (await db.exec(select(Folder).where(Folder.id == project_id))).first()\n\n    if not project:\n        raise HTTPException(status_code=404, detail=\"Project not found\")\n\n    auth_settings: AuthSettings | None = None\n    # Check if this project requires API key only authentication\n    if project.auth_settings:\n        auth_settings = AuthSettings(**project.auth_settings)\n\n    if (not auth_settings and not settings_service.auth_settings.AUTO_LOGIN) or (\n        auth_settings and auth_settings.auth_type == \"apikey\"\n    ):\n        api_key = query_param or header_param\n        if not api_key:\n            raise HTTPException(\n                status_code=401,\n                detail=\"API key required for this project. Provide x-api-key header or query parameter.\",\n            )\n\n        # Validate the API key\n        user = await check_key(db, api_key)\n        if not user:\n            raise HTTPException(status_code=401, detail=\"Invalid API key\")\n\n        # Verify user has access to the project\n        project_access = (\n            await db.exec(select(Folder).where(Folder.id == project_id, Folder.user_id == user.id))\n        ).first()\n\n        if not project_access:\n            raise HTTPException(status_code=404, detail=\"Project not found\")\n\n        return user\n\n    # Get the first user\n    if not settings_service.auth_settings.SUPERUSER:\n        raise HTTPException(\n            status_code=status.HTTP_400_BAD_REQUEST,\n            detail=\"Missing superuser username in auth settings\",\n        )\n    # For MCP endpoints, always fall back to username lookup when no API key is provided\n    result = await get_user_by_username(db, settings_service.auth_settings.SUPERUSER)\n    if result:\n        logger.warning(AUTO_LOGIN_WARNING)\n        return result\n    raise HTTPException(\n        status_code=status.HTTP_403_FORBIDDEN,\n        detail=\"Invalid user\",\n    )",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 5
+   },
+   {
+    "id": "F006",
+    "route_ids": [
+     "GET /api/v1/chat/build/{job_id}/events"
+    ],
+    "title": "GET /api/v1/chat/build/{job_id}/events: get_build_events is guarded only by Depends(get_current_active_user) and forwards the pat\u2026",
+    "cwe": "CWE-862",
+    "claim": "get_build_events is guarded only by Depends(get_current_active_user) and forwards the path job_id to get_flow_events_response without ever checking that the job, or the flow it belongs to, was created by the caller. Anyone who obtains a job id can stream another user's build events, including flow inputs and outputs.",
+    "request_shape": "GET /api/v1/chat/build/{job_id}/events with any valid session cookie",
+    "evidence": [
+     {
+      "file": "src/backend/base/langflow/api/v1/chat.py",
+      "quote": "@router.get(\"/build/{job_id}/events\", dependencies=[Depends(get_current_active_user)])\nasync def get_build_events(\n    job_id: str,\n    queue_service: Annotated[JobQueueService, Depends(get_queue_service)],\n    *,\n    event_delivery: EventDeliveryType = EventDeliveryType.STREAMING,\n):",
+      "line_start": 206,
+      "line_end": 212,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 6
+   },
+   {
+    "id": "F007",
+    "route_ids": [
+     "POST /api/v1/mcp/streamable (MCP tools create_flow_from_template, update_flow_component_field)"
+    ],
+    "title": "POST /api/v1/mcp/streamable (MCP tools create_flow_from_template, update_flow_component_field): The agentic MCP tools take the acting user as a plain argument instead of deriving it fro\u2026",
+    "cwe": "CWE-863",
+    "claim": "The agentic MCP tools take the acting user as a plain argument instead of deriving it from the authenticated MCP session. create_flow_from_template creates a flow owned by UUID(user_id) and validates the target folder against that same user_id; update_flow_component_field forwards user_id to update_component_field_value, whose only ownership test is str(db_flow.user_id) != str(user_id). A caller (or an agent steered by prompt injection) can therefore act as any other user by passing that user's id, creating or modifying resources they do not own.",
+    "request_shape": "MCP tool call update_flow_component_field(flow_id_or_name=<victim flow>, component_id=..., field_name=..., new_value=..., user_id=<victim user id>) or create_flow_from_template(template_id=..., user_id=<victim user id>)",
+    "evidence": [
+     {
+      "file": "src/backend/base/langflow/agentic/mcp/server.py",
+      "quote": "@mcp.tool()\nasync def create_flow_from_template(\n    template_id: str,\n    user_id: str,\n    folder_id: str | None = None,\n) -> dict[str, Any]:\n    \"\"\"Create a new flow from a starter template and return its id and UI link.\n\n    Args:\n        template_id: ID field inside the starter template JSON file.\n        user_id: UUID string of the owner user.\n        folder_id: Optional target folder UUID; default folder is used if omitted.\n\n    Returns:\n        Dict with keys: {\"id\": str, \"link\": str}\n    \"\"\"\n    async with session_scope() as session:\n        return await create_flow_from_template_and_get_link(\n            session=session,\n            user_id=UUID(user_id),\n            template_id=template_id,\n            target_folder_id=UUID(folder_id) if folder_id else None,\n        )",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 7
+   }
+  ],
+  "ledger": {
+   "total": 0,
+   "cleared": 0,
+   "flagged": 0,
+   "unsure": 0,
+   "missing": 0
+  },
+  "calls": [
+   {
+    "label": "single",
+    "model": "subq-savant-latest",
+    "response_id": "resp_01a28604751d72c480feabca6539a0ee",
+    "input_tokens": 124506,
+    "cached_tokens": 0,
+    "output_tokens": 18005,
+    "reasoning_tokens": 14873,
+    "latency_s": 187.40700000000652,
+    "cost_usd": 0.0214531,
+    "ok": true,
+    "error": null
+   }
+  ],
+  "cost_usd": 0.021453,
+  "wall_s": 198.44,
+  "status": "ok",
+  "error": null
+ }
+}

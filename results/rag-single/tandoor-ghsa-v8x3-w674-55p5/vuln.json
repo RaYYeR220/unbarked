@@ -1,0 +1,104 @@
+{
+ "case": {
+  "id": "tandoor-ghsa-v8x3-w674-55p5",
+  "repo": "https://github.com/TandoorRecipes/recipes",
+  "language": "python",
+  "framework": "django-rest-framework",
+  "vulnerable_commit": "0b363fb6100e0c5d0044f60f64c0c285f86c786b",
+  "fixed_commit": "84fa837c5412d50758ce32965b49a041517ce28d",
+  "advisory_url": "https://github.com/TandoorRecipes/recipes/security/advisories/GHSA-v8x3-w674-55p5",
+  "fix_url": "https://github.com/TandoorRecipes/recipes/commit/84fa837c5412d50758ce32965b49a041517ce28d",
+  "affected_routes": [
+   "PUT /api/recipe/batch_update/"
+  ],
+  "root_files": [
+   "cookbook/views/api.py",
+   "cookbook/helper/permission_helper.py",
+   "cookbook/urls.py"
+  ],
+  "expected_cwes": [
+   "CWE-639",
+   "CWE-862"
+  ]
+ },
+ "kind": "vuln",
+ "run": {
+  "run_id": "tandoor-ghsa-v8x3-w674-55p5-vuln",
+  "arm": "rag-single",
+  "repo": "https://github.com/TandoorRecipes/recipes",
+  "commit": "0b363fb6100e0c5d0044f60f64c0c285f86c786b",
+  "pack": {
+   "repo": "https://github.com/TandoorRecipes/recipes",
+   "commit": "0b363fb6100e0c5d0044f60f64c0c285f86c786b",
+   "tier": 1,
+   "files": 393,
+   "total_tokens": 624639,
+   "dropped": {
+    "ext": 952,
+    "migration": 244,
+    "vendored": 11,
+    "test": 67,
+    "docs": 1
+   },
+   "over_budget": false,
+   "unmatched_files": [],
+   "unmatched_done": false,
+   "reverified": true
+  },
+  "auth_model": null,
+  "routes": [],
+  "verdicts": [],
+  "findings": [
+   {
+    "id": "F001",
+    "route_ids": [
+     "GET /api/share-link/{pk}"
+    ],
+    "title": "GET /api/share-link/{pk}: Any member of the 'user' group can mint a share link for an arbitrary recipe id in the sp\u2026",
+    "cwe": "CWE-639",
+    "claim": "Any member of the 'user' group can mint a share link for an arbitrary recipe id in the space. The handler only checks `space=request.space`; it never checks the recipe's `private` flag or whether the requester can see it. The returned UUID is then accepted by CustomRecipePermission, whose has_object_permission returns True on a valid share before ever evaluating `obj.private`, so the attacker can read another user's private recipe via GET /api/recipe/{pk}/?share=<uuid>.",
+    "request_shape": "GET /api/share-link/123 HTTP/1.1 (session cookie or bearer token). Response: {\"pk\": 123, \"share\": \"<uuid>\", \"link\": \"...?share=<uuid>\"}, followed by GET /api/recipe/123/?share=<uuid>.",
+    "evidence": [
+     {
+      "file": "cookbook/views/api.py",
+      "quote": "@permission_classes([CustomIsUser & CustomTokenHasReadWriteScope])\ndef share_link(request, pk):\n    if request.space.allow_sharing and has_group_permission(request.user, ('user',)):\n        recipe = get_object_or_404(Recipe, pk=pk, space=request.space)\n        link = ShareLink.objects.create(recipe=recipe, created_by=request.user, space=request.space)\n        return JsonResponse({'pk': pk, 'share': link.uuid,\n                             'link': request.build_absolute_uri(reverse('index') + f'recipe/{pk}/?share={link.uuid}')})",
+      "line_start": 3360,
+      "line_end": 3366,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 1
+   }
+  ],
+  "ledger": {
+   "total": 0,
+   "cleared": 0,
+   "flagged": 0,
+   "unsure": 0,
+   "missing": 0
+  },
+  "calls": [
+   {
+    "label": "single",
+    "model": "subq-savant-latest",
+    "response_id": "resp_01a28659a8817e9a87a063411881c348",
+    "input_tokens": 125995,
+    "cached_tokens": 0,
+    "output_tokens": 42550,
+    "reasoning_tokens": 42114,
+    "latency_s": 480.59399999992456,
+    "cost_usd": 0.0338745,
+    "ok": true,
+    "error": null
+   }
+  ],
+  "cost_usd": 0.033875,
+  "wall_s": 490.44,
+  "status": "ok",
+  "error": null
+ }
+}

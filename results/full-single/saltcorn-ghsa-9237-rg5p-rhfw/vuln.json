@@ -1,0 +1,101 @@
+{
+ "case": {
+  "id": "saltcorn-ghsa-9237-rg5p-rhfw",
+  "repo": "https://github.com/saltcorn/saltcorn",
+  "language": "javascript",
+  "framework": "express",
+  "vulnerable_commit": "825136d5f998663c1c59a7c4193ac61161ab4b71",
+  "fixed_commit": "5ce43b88c48e04d0d91a83dda47c56cfa46c6efd",
+  "advisory_url": "https://github.com/saltcorn/saltcorn/security/advisories/GHSA-9237-rg5p-rhfw",
+  "fix_url": "https://github.com/saltcorn/saltcorn/commit/5ce43b88c48e",
+  "affected_routes": [
+   "POST /tenant/create",
+   "GET /tenant/create"
+  ],
+  "root_files": [
+   "packages/server/routes/tenant.js"
+  ],
+  "expected_cwes": [
+   "CWE-863",
+   "CWE-269"
+  ]
+ },
+ "kind": "vuln",
+ "run": {
+  "run_id": "saltcorn-ghsa-9237-rg5p-rhfw-vuln",
+  "arm": "full-single",
+  "repo": "https://github.com/saltcorn/saltcorn",
+  "commit": "825136d5f998663c1c59a7c4193ac61161ab4b71",
+  "pack": {
+   "repo": "https://github.com/saltcorn/saltcorn",
+   "commit": "825136d5f998663c1c59a7c4193ac61161ab4b71",
+   "tier": 1,
+   "files": 433,
+   "total_tokens": 1164609,
+   "dropped": {
+    "ext": 464,
+    "test": 137,
+    "vendored": 724,
+    "migration": 77
+   },
+   "over_budget": false,
+   "unmatched_files": [],
+   "unmatched_done": false
+  },
+  "auth_model": null,
+  "routes": [],
+  "verdicts": [],
+  "findings": [
+   {
+    "id": "F001",
+    "route_ids": [
+     "POST /sync/offline_changes"
+    ],
+    "title": "POST /sync/offline_changes: This route has no loggedIn/isAdmin middleware and no role check, unlike sibling routes su\u2026",
+    "cwe": "CWE-862",
+    "claim": "This route has no loggedIn/isAdmin middleware and no role check, unlike sibling routes such as /sync/push_subscribe. Any anonymous visitor can post a changes object; the server writes it to disk and spawns `saltcorn sync-upload-data`, which (packages/saltcorn-cli/src/commands/sync-upload-data.js) only sets its user from --userEmail when req.user exists. With no user, SyncHelper calls table.insertRow(row, undefined, ..., noTrigger=true)/updateRow/deleteRows, and Table.insertRow/updateRow in packages/saltcorn-data/models/table.ts only run their role/ownership checks inside `if (use_user && ...)`, so rows are inserted, updated or deleted in any table without authorization (e.g. setting an existing user's role_id to 1).",
+    "request_shape": "POST /sync/offline_changes (no cookie/JWT) with body {\"changes\": {\"users\": {\"updates\": [{\"id\": 5, \"role_id\": 1}]}}, \"newSyncTimestamp\": 0, \"oldSyncTimestamp\": 0}",
+    "evidence": [
+     {
+      "file": "packages/server/routes/sync.js",
+      "quote": "router.post(\n  \"/offline_changes\",\n  error_catcher(async (req, res) => {\n    const { changes, newSyncTimestamp, oldSyncTimestamp } = req.body || {};",
+      "line_start": 226,
+      "line_end": 229,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 1
+   }
+  ],
+  "ledger": {
+   "total": 0,
+   "cleared": 0,
+   "flagged": 0,
+   "unsure": 0,
+   "missing": 0
+  },
+  "calls": [
+   {
+    "label": "single",
+    "model": "subq-savant-latest",
+    "response_id": "resp_01a28b2ba74d7863a13d08d72e80241d",
+    "input_tokens": 1222580,
+    "cached_tokens": 0,
+    "output_tokens": 35857,
+    "reasoning_tokens": 35453,
+    "latency_s": 413.8279999999795,
+    "cost_usd": 0.1401865,
+    "ok": true,
+    "error": null
+   }
+  ],
+  "cost_usd": 0.140186,
+  "wall_s": 414.0,
+  "status": "ok",
+  "error": null
+ }
+}

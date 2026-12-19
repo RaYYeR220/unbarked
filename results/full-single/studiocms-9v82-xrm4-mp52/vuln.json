@@ -1,0 +1,337 @@
+{
+ "case": {
+  "id": "studiocms-9v82-xrm4-mp52",
+  "repo": "https://github.com/withstudiocms/studiocms",
+  "language": "typescript",
+  "framework": "astro",
+  "vulnerable_commit": "66b634c0b0ecbf501c948cc6b7aa1f584ea2561d",
+  "fixed_commit": "66b30b73e32af52ba4d72fbc994a073ae3397749",
+  "advisory_url": "https://github.com/withstudiocms/studiocms/security/advisories/GHSA-9v82-xrm4-mp52",
+  "fix_url": "https://github.com/withstudiocms/studiocms/commit/66b30b73e32af52ba4d72fbc994a073ae3397749",
+  "affected_routes": [
+   "POST /studiocms_api/dashboard/update-user-notifications"
+  ],
+  "root_files": [
+   "packages/studiocms/frontend/pages/studiocms_api/_handlers/dashboard/users.ts"
+  ],
+  "expected_cwes": [
+   "CWE-639"
+  ]
+ },
+ "kind": "vuln",
+ "run": {
+  "run_id": "studiocms-9v82-xrm4-mp52-vuln",
+  "arm": "full-single",
+  "repo": "https://github.com/withstudiocms/studiocms",
+  "commit": "66b634c0b0ecbf501c948cc6b7aa1f584ea2561d",
+  "pack": {
+   "repo": "https://github.com/withstudiocms/studiocms",
+   "commit": "66b634c0b0ecbf501c948cc6b7aa1f584ea2561d",
+   "tier": 1,
+   "files": 702,
+   "total_tokens": 771488,
+   "dropped": {
+    "symlink": 2,
+    "ext": 532,
+    "test": 167,
+    "vendored": 3,
+    "locale": 14,
+    "migration": 3,
+    "too_large": 1
+   },
+   "over_budget": false,
+   "unmatched_files": [],
+   "unmatched_done": false,
+   "reverified": true
+  },
+  "auth_model": null,
+  "routes": [],
+  "verdicts": [],
+  "findings": [
+   {
+    "id": "F001",
+    "route_ids": [
+     "POST /studiocms_api/dashboard/update-user-notifications"
+    ],
+    "title": "POST /studiocms_api/dashboard/update-user-notifications: updateUserNotifications only checks that the caller is logged in with at least visitor ra\u2026",
+    "cwe": "CWE-639",
+    "claim": "updateUserNotifications only checks that the caller is logged in with at least visitor rank, then loads and updates the user identified by the client-supplied `id`. Nothing compares `id` with `userData.user.id` (unlike the profile handler, which always uses the session user's id), so a visitor can overwrite any other user's notification preferences - and can distinguish existing from non-existing user ids via the 404 'User not found' branch.",
+    "request_shape": "POST /studiocms_api/dashboard/update-user-notifications with any authenticated session cookie (visitor rank is enough) and JSON body {\"id\":\"<victim user id>\",\"notifications\":\"new_page,user_deleted\"}",
+    "evidence": [
+     {
+      "file": "packages/studiocms/frontend/pages/studiocms_api/_handlers/dashboard/users.ts",
+      "quote": "\t\t.handle(\n\t\t\t'updateUserNotifications',\n\t\t\tEffect.fn(function* ({ payload: { id, notifications } }) {\n\t\t\t\tif (!dashboardAPIEnabled) {\n\t\t\t\t\treturn yield* new DashboardAPIError({\n\t\t\t\t\t\terror: 'Dashboard API is disabled',\n\t\t\t\t\t});\n\t\t\t\t}\n\n\t\t\t\tif (developerConfig.demoMode !== false) {\n\t\t\t\t\treturn yield* new DashboardAPIError({\n\t\t\t\t\t\terror: 'Demo mode is enabled, this action is not allowed.',\n\t\t\t\t\t});\n\t\t\t\t}\n\n\t\t\t\tconst [sdk, userData] = yield* Effect.all([SDKCore, CurrentUser]);\n\n\t\t\t\tif (!userData.isLoggedIn || !userData.userPermissionLevel.isVisitor) {\n\t\t\t\t\treturn yield* new DashboardAPIError({\n\t\t\t\t\t\terror: 'Unauthorized',\n\t\t\t\t\t});\n\t\t\t\t}\n\n\t\t\t\tconst existingUser = yield* sdk.GET.users.byId(id);",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     },
+     {
+      "file": "packages/studiocms/frontend/pages/studiocms_api/_handlers/dashboard/users.ts",
+      "quote": "\t\t\t\tconst updatedData = yield* sdk.AUTH.user.update({\n\t\t\t\t\tuserId: id,\n\t\t\t\t\tuserData: {\n\t\t\t\t\t\tid,\n\t\t\t\t\t\tname: existingUser.name,\n\t\t\t\t\t\tusername: existingUser.username,\n\t\t\t\t\t\tupdatedAt: new Date().toISOString(),\n\t\t\t\t\t\temailVerified: existingUser.emailVerified,\n\t\t\t\t\t\tcreatedAt: undefined,\n\t\t\t\t\t\tnotifications,\n\t\t\t\t\t},\n\t\t\t\t});",
+      "line_start": 288,
+      "line_end": 299,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 1
+   },
+   {
+    "id": "F002",
+    "route_ids": [
+     "POST /studiocms_api/dashboard/step-2"
+    ],
+    "title": "POST /studiocms_api/dashboard/step-2: step-2 creates a user and immediately grants it the owner rank, with no authentication an\u2026",
+    "cwe": "CWE-862",
+    "claim": "step-2 creates a user and immediately grants it the owner rank, with no authentication and no check that first-time setup is still required (it never verifies that an owner or any user already exists). While `dbStartPage` is true the route is live, so anyone who can reach the server can create their own owner account - even after the legitimate administrator finished setup but before dbStartPage is disabled.",
+    "request_shape": "POST /studiocms_api/dashboard/step-2 with JSON {\"username\":\"attacker\",\"displayname\":\"attacker\",\"email\":\"attacker@example.tld\",\"password\":\"<strong password>\",\"confirmPassword\":\"<same>\"} and no session cookie",
+    "evidence": [
+     {
+      "file": "packages/studiocms/frontend/setup-pages/studiocms_api/dashboard/step-2.ts",
+      "quote": "\t\tPOST: (ctx) =>\n\t\t\tgenLogger('studiocms:first-time-setup:step-2:POST')(function* () {\n\t\t\t\tconst [sdk, userUtils, passwordUtils, reqData] = yield* Effect.all([\n\t\t\t\t\tSDKCore,\n\t\t\t\t\tUser,\n\t\t\t\t\tPassword,",
+      "line_start": 16,
+      "line_end": 21,
+      "verified": true
+     },
+     {
+      "file": "packages/studiocms/frontend/setup-pages/studiocms_api/dashboard/step-2.ts",
+      "quote": "\t\t\t\tconst newUser = yield* userUtils.createLocalUser(displayname, username, email, password);\n\n\t\t\t\tyield* sdk.UPDATE.permissions({\n\t\t\t\t\tuser: newUser.id,\n\t\t\t\t\trank: 'owner',\n\t\t\t\t});",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 2
+   },
+   {
+    "id": "F003",
+    "route_ids": [
+     "GET /studiocms_api/dashboard/search-list"
+    ],
+    "title": "GET /studiocms_api/dashboard/search-list: searchList returns the complete folder list and every page including drafts (`sdk.GET.pag\u2026",
+    "cwe": "CWE-862",
+    "claim": "searchList returns the complete folder list and every page including drafts (`sdk.GET.pages(true)`) without ever consulting CurrentUser or a permission flag; the only gate is the global AstroLocalsMiddleware, which merely requires a session. Any visitor-rank account can therefore enumerate all content: page titles, slugs, draft status and folder structure.",
+    "request_shape": "GET /studiocms_api/dashboard/search-list with any authenticated session cookie (visitor rank); no parameters",
+    "evidence": [
+     {
+      "file": "packages/studiocms/frontend/pages/studiocms_api/_handlers/dashboard/search.ts",
+      "quote": "\t\thandlers.handle('searchList', () =>\n\t\t\t!dashboardAPIEnabled\n\t\t\t\t? Effect.fail(new DashboardAPIError({ error: 'Dashboard API is disabled' }))\n\t\t\t\t: SDKCore.pipe(\n\t\t\t\t\t\tEffect.flatMap((sdk) =>\n\t\t\t\t\t\t\tEffect.all([\n\t\t\t\t\t\t\t\tsdk.GET.folderList().pipe(\n\t\t\t\t\t\t\t\t\tEffect.map((f) => f.map(({ id, name }) => ({ id, name, type: 'folder' })))\n\t\t\t\t\t\t\t\t),",
+      "line_start": 32,
+      "line_end": 40,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 3
+   },
+   {
+    "id": "F004",
+    "route_ids": [
+     "POST /studiocms_api/integrations/db-studio/query"
+    ],
+    "title": "POST /studiocms_api/integrations/db-studio/query: The DB Studio handler skips all role verification when `import.meta.env.DEV` is true: the\u2026",
+    "cwe": "CWE-863",
+    "claim": "The DB Studio handler skips all role verification when `import.meta.env.DEV` is true: the guard is `if (!isDev && currentUser.permissionLevel !== 'owner')`. On a dev server any authenticated account - including a visitor - can run arbitrary SQL (single query or batch/transaction) against the CMS database, e.g. promote themselves to owner, read password hashes, or drop tables.",
+    "request_shape": "POST /studiocms_api/integrations/db-studio/query on a dev server with a visitor session cookie and JSON {\"type\":\"query\",\"id\":1,\"statement\":\"UPDATE StudioCMSPermissions SET rank='owner' WHERE user='<me>'\"} (or a transaction payload)",
+    "evidence": [
+     {
+      "file": "packages/studiocms/frontend/pages/studiocms_api/_handlers/integration/dbStudio.ts",
+      "quote": "\t\thandlers.handle(\n\t\t\t'dbStudioQuery',\n\t\t\tEffect.fn(function* ({ payload }) {\n\t\t\t\tconst isDev = import.meta.env.DEV;",
+      "line_start": 33,
+      "line_end": 36,
+      "verified": true
+     },
+     {
+      "file": "packages/studiocms/frontend/pages/studiocms_api/_handlers/integration/dbStudio.ts",
+      "quote": "\t\t\t\tconst currentUser = yield* CurrentUser;\n\n\t\t\t\t// Security check: only allow access in the following cases\n\t\t\t\t// 1. In development mode\n\t\t\t\t// 2. In production, only if the user is an owner\n\t\t\t\tif (!isDev && currentUser.permissionLevel !== 'owner') {\n\t\t\t\t\treturn yield* new Unauthorized();\n\t\t\t\t}",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 4
+   },
+   {
+    "id": "F005",
+    "route_ids": [
+     "POST /_studiocms-devapps/wp-api-importer"
+    ],
+    "title": "POST /_studiocms-devapps/wp-api-importer: The WordPress importer endpoint performs database writes (importing pages/posts, or overw\u2026",
+    "cwe": "CWE-862",
+    "claim": "The WordPress importer endpoint performs database writes (importing pages/posts, or overwriting the site settings when type=settings) with no session, role, or CSRF check whatsoever - the handler just runs WP.runPostEvent. The dev-only toolbar route is reachable by anyone who can reach the dev server, and `type=settings` overwrites the site configuration.",
+    "request_shape": "POST /_studiocms-devapps/wp-api-importer with multipart/form-data url=https://attacker.tld&type=pages (or posts/settings)&useBlogPlugin=false, no cookie",
+    "evidence": [
+     {
+      "file": "packages/@studiocms/devapps/src/routes/wp-importer.ts",
+      "quote": "export const POST: APIRoute = async (context: APIContext) =>\n\tawait runEffect(\n\t\tgenLogger('@studiocms/devapps/routes/wp-importer.POST')(function* () {\n\t\t\tconst WP = yield* WPImporter;\n\t\t\treturn yield* WP.runPostEvent.pipe(AstroAPIContextProvider.makeProvide(context));\n\t\t}).pipe(WPImporter.Provide)\n\t);",
+      "line_start": 6,
+      "line_end": 12,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 5
+   },
+   {
+    "id": "F006",
+    "route_ids": [
+     "POST /studiocms_api/integrations/storage/manager"
+    ],
+    "title": "POST /studiocms_api/integrations/storage/manager: The storage manager endpoint delegates to the S3 service, which only calls isAuthorized f\u2026",
+    "cwe": "CWE-862",
+    "claim": "The storage manager endpoint delegates to the S3 service, which only calls isAuthorized for actions listed in authRequiredActions; `download` (and `publicUrl`/`resolveUrl`) are absent from that list. Any logged-in account - a visitor included - can therefore obtain a presigned GET URL (or register a public URL) for an arbitrary object key in the bucket, bypassing the rank check that protects list/delete/rename.",
+    "request_shape": "POST /studiocms_api/integrations/storage/manager with a visitor session cookie and JSON {\"action\":\"download\",\"key\":\"<object key>\"} or {\"action\":\"publicUrl\",\"key\":\"<object key>\"}",
+    "evidence": [
+     {
+      "file": "packages/@studiocms/s3-storage/src/s3-storage-manager.ts",
+      "quote": "\t\t\t// Cases when authorization is required\n\t\t\tconst authRequiredActions = [\n\t\t\t\t'upload',\n\t\t\t\t'delete',\n\t\t\t\t'rename',\n\t\t\t\t'cleanup',\n\t\t\t\t'mappings',\n\t\t\t\t'test',\n\t\t\t\t'list',\n\t\t\t];\n\t\t\tif (authRequiredActions.includes(jsonBody.action) && !(await isAuthorized(type))) {\n\t\t\t\treturn { data: { error: 'Unauthorized' }, status: 401 };\n\t\t\t}",
+      "line_start": 190,
+      "line_end": 202,
+      "verified": true
+     },
+     {
+      "file": "packages/@studiocms/s3-storage/src/s3-storage-manager.ts",
+      "quote": "\t\t\t\tcase 'download': {\n\t\t\t\t\t// Generate presigned URL for download\n\t\t\t\t\tconst command = new GetObjectCommand({\n\t\t\t\t\t\tBucket: BUCKET_NAME,\n\t\t\t\t\t\tKey: jsonBody.key,\n\t\t\t\t\t});\n\t\t\t\t\tconst url = await getSignedUrl(s3Client, command, { expiresIn: 3600 });\n\t\t\t\t\treturn { data: { url }, status: 200 };\n\t\t\t\t}",
+      "line_start": 315,
+      "line_end": 323,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 6
+   },
+   {
+    "id": "F007",
+    "route_ids": [
+     "GET /studiocms_api/dashboard/taxonomy-search"
+    ],
+    "title": "GET /studiocms_api/dashboard/taxonomy-search: taxonomySearch exposes every category and tag (including their meta JSON) to any logged-i\u2026",
+    "cwe": "CWE-862",
+    "claim": "taxonomySearch exposes every category and tag (including their meta JSON) to any logged-in account without a permission check - the handler never yields CurrentUser, unlike the sibling taxonomy mutation handlers which require editor/admin. A visitor can read data the dashboard only presents to editors.",
+    "request_shape": "GET /studiocms_api/dashboard/taxonomy-search with any authenticated session cookie (visitor rank); no parameters",
+    "evidence": [
+     {
+      "file": "packages/studiocms/frontend/pages/studiocms_api/_handlers/dashboard/taxonomy.ts",
+      "quote": "\t\t\t.handle('taxonomySearch', () =>\n\t\t\t\t!dashboardAPIEnabled\n\t\t\t\t\t? Effect.fail(new DashboardAPIError({ error: 'Dashboard API is disabled' }))\n\t\t\t\t\t: SDKCore.pipe(\n\t\t\t\t\t\t\tEffect.flatMap((sdk) =>\n\t\t\t\t\t\t\t\tEffect.all([\n\t\t\t\t\t\t\t\t\tsdk.GET.categories.getAll().pipe(Effect.map(categoriesToTaxonomyNodes)),\n\t\t\t\t\t\t\t\t\tsdk.GET.tags.getAll().pipe(Effect.map(tagsToTaxonomyNodes)),\n\t\t\t\t\t\t\t\t])\n\t\t\t\t\t\t\t),",
+      "line_start": 271,
+      "line_end": 280,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 7
+   },
+   {
+    "id": "F008",
+    "route_ids": [
+     "POST /studiocms_api/dashboard/step-1"
+    ],
+    "title": "POST /studiocms_api/dashboard/step-1: step-1 initializes the persisted site configuration and the ghost user for anyone; its on\u2026",
+    "cwe": "CWE-862",
+    "claim": "step-1 initializes the persisted site configuration and the ghost user for anyone; its only check is whether a config row already exists. An anonymous attacker can therefore pre-seed the configuration (and, combined with step-2, take ownership) before the administrator runs setup, after which the legitimate setup is rejected with 'Config already exists'.",
+    "request_shape": "POST /studiocms_api/dashboard/step-1 with JSON {title, description, defaultOgImage, siteIcon, enableDiffs, diffPerPage, loginPageBackground, loginPageCustomImage} and no session cookie",
+    "evidence": [
+     {
+      "file": "packages/studiocms/frontend/setup-pages/studiocms_api/dashboard/step-1.ts",
+      "quote": "\t\tPOST: (ctx) =>\n\t\t\tgenLogger('studiocms:first-time-setup:step-1:POST')(function* () {\n\t\t\t\tconst [sdk, reqData] = yield* Effect.all([",
+      "line_start": 17,
+      "line_end": 19,
+      "verified": true
+     },
+     {
+      "file": "packages/studiocms/frontend/setup-pages/studiocms_api/dashboard/step-1.ts",
+      "quote": "\t\t\t\tconst Config = yield* sdk.GET.siteConfig();\n\n\t\t\t\tif (Config) {\n\t\t\t\t\treturn createJsonResponse(\n\t\t\t\t\t\t{\n\t\t\t\t\t\t\terror:\n\t\t\t\t\t\t\t\t'Config already exists, please delete the existing config to run setup again. Or create a new database.',\n\t\t\t\t\t\t},\n\t\t\t\t\t\t{\n\t\t\t\t\t\t\tstatus: 400,\n\t\t\t\t\t\t}\n\t\t\t\t\t);\n\t\t\t\t}",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     },
+     {
+      "file": "packages/studiocms/frontend/setup-pages/studiocms_api/dashboard/step-1.ts",
+      "quote": "\t\t\t\tyield* sdk.INIT.siteConfig({\n\t\t\t\t\ttitle,\n\t\t\t\t\tdescription,\n\t\t\t\t\tdefaultOgImage: DefaultHeroOrUserSetOgImage,\n\t\t\t\t\tdiffPerPage,\n\t\t\t\t\tenableDiffs,\n\t\t\t\t\tloginPageBackground,\n\t\t\t\t\tloginPageCustomImage,\n\t\t\t\t\tsiteIcon,\n\t\t\t\t\tenableMailer: false,\n\t\t\t\t\tgridItems: [],\n\t\t\t\t});\n\n\t\t\t\tyield* sdk.INIT.ghostUser();",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 8
+   },
+   {
+    "id": "F009",
+    "route_ids": [
+     "ALL /dashboard/** (role gate applied by middleware router)"
+    ],
+    "title": "ALL /dashboard/** (role gate applied by middleware router): The dashboard authorization middleware treats the required role as an opt-in header: it r\u2026",
+    "cwe": "CWE-862",
+    "claim": "The dashboard authorization middleware treats the required role as an opt-in header: it reads `x-required-role` from the page's response (default 'none') and returns okResponse() when it is 'none', skipping the login and rank checks entirely. Any dashboard page that does not set the header is served to anonymous visitors, and the default for a forgotten header is 'no check' rather than 'deny'.",
+    "request_shape": "ANY request to /dashboard/** (e.g. GET /dashboard/user-management) for a page that does not set the x-required-role response header, made anonymously",
+    "evidence": [
+     {
+      "file": "packages/studiocms/frontend/middleware/index.ts",
+      "quote": "\t\t\t\t\t// Get the required role from the headers, defaulting to 'none' if not provided\n\t\t\t\t\t// This is an 'Opt-in' Middleware\n\t\t\t\t\tconst requiredRole = data['x-required-role'] ?? 'none';\n\t\t\t\t\tconst redirectUrl = data['x-redirect-url'] ?? `/${dashboardRoute}`;\n\n\t\t\t\t\t// If the required role is 'none', allow access without checking user data\n\t\t\t\t\tif (requiredRole === 'none') {\n\t\t\t\t\t\tyield* Effect.logDebug(\n\t\t\t\t\t\t\t'No required role specified, allowing access without authentication'\n\t\t\t\t\t\t);\n\t\t\t\t\t\treturn okResponse();\n\t\t\t\t\t}",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 9
+   }
+  ],
+  "ledger": {
+   "total": 0,
+   "cleared": 0,
+   "flagged": 0,
+   "unsure": 0,
+   "missing": 0
+  },
+  "calls": [
+   {
+    "label": "single",
+    "model": "subq-savant-latest",
+    "response_id": "resp_01a28642fc51770db109173553eec8dd",
+    "input_tokens": 801640,
+    "cached_tokens": 0,
+    "output_tokens": 33485,
+    "reasoning_tokens": 28717,
+    "latency_s": 389.25,
+    "cost_usd": 0.0969065,
+    "ok": true,
+    "error": null
+   }
+  ],
+  "cost_usd": 0.096907,
+  "wall_s": 389.34,
+  "status": "ok",
+  "error": null
+ }
+}

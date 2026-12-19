@@ -1,0 +1,248 @@
+{
+ "case": {
+  "id": "wger-ghsa-g8gc-6c4h-jg86",
+  "repo": "https://github.com/wger-project/wger",
+  "language": "python",
+  "framework": "django-rest-framework",
+  "vulnerable_commit": "a912c313b8fec21469ff47e6f51a1040d03c92e8",
+  "fixed_commit": "29876a1954fe959e4b58ef070170e81703dab60e",
+  "advisory_url": "https://github.com/wger-project/wger/security/advisories/GHSA-g8gc-6c4h-jg86",
+  "fix_url": "https://github.com/wger-project/wger/commit/29876a1954fe959e4b58ef070170e81703dab60e",
+  "affected_routes": [
+   "/api/v2/nutritionplan/{pk}/nutritional_values/",
+   "/api/v2/nutritionplaninfo/{pk}/nutritional_values/",
+   "/api/v2/meal/{pk}/nutritional_values/",
+   "/api/v2/mealitem/{pk}/nutritional_values/"
+  ],
+  "root_files": [
+   "wger/nutrition/api/views.py"
+  ],
+  "expected_cwes": [
+   "CWE-639"
+  ]
+ },
+ "kind": "fixed",
+ "run": {
+  "run_id": "wger-ghsa-g8gc-6c4h-jg86-fixed",
+  "arm": "full-single",
+  "repo": "https://github.com/wger-project/wger",
+  "commit": "29876a1954fe959e4b58ef070170e81703dab60e",
+  "pack": {
+   "repo": "https://github.com/wger-project/wger",
+   "commit": "29876a1954fe959e4b58ef070170e81703dab60e",
+   "tier": 1,
+   "files": 351,
+   "total_tokens": 261272,
+   "dropped": {
+    "ext": 513,
+    "vendored": 4,
+    "fixture": 7,
+    "migration": 136,
+    "test": 133
+   },
+   "over_budget": false,
+   "unmatched_files": [],
+   "unmatched_done": false,
+   "reverified": true
+  },
+  "auth_model": null,
+  "routes": [],
+  "verdicts": [],
+  "findings": [
+   {
+    "id": "F001",
+    "route_ids": [
+     "POST /config/gym-config/edit"
+    ],
+    "title": "POST /config/gym-config/edit: GymConfigUpdateView declares permission_required = 'config.change_gymconfig' but inherits\u2026",
+    "cwe": "CWE-862",
+    "claim": "GymConfigUpdateView declares permission_required = 'config.change_gymconfig' but inherits only WgerFormMixin and UpdateView - neither LoginRequiredMixin nor PermissionRequiredMixin is present, so the attribute is never enforced. WgerFormMixin.dispatch only rejects when get_object().get_owner_object().user != request.user, and GymConfig has no get_owner_object() at all (AttributeError is swallowed and owner_object becomes False). An anonymous visitor or any ordinary user can therefore GET and POST this form and change the installation-wide default gym; GymConfig.save() then reassigns every user without a gym and creates GymUserConfig rows for them.",
+    "request_shape": "POST /config/gym-config/edit with form field default_gym=<gym id>, no session or credentials required; GET on the same path renders the form.",
+    "evidence": [
+     {
+      "file": "wger/config/views/gym_config.py",
+      "quote": "class GymConfigUpdateView(WgerFormMixin, UpdateView):\n    \"\"\"\n    Generic view to edit the gym config table\n    \"\"\"\n\n    model = GymConfig\n    fields = ('default_gym',)\n    permission_required = 'config.change_gymconfig'\n    success_url = reverse_lazy('gym:gym:list')\n    title = gettext_lazy('Edit')\n\n    def get_object(self):\n        \"\"\"\n        Return the only gym config object\n        \"\"\"\n        return GymConfig.objects.get(pk=1)",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 1
+   },
+   {
+    "id": "F002",
+    "route_ids": [
+     "POST /api/v2/workoutsession/"
+    ],
+    "title": "POST /api/v2/workoutsession/: WorkoutSessionViewSet.get_owner_objects() returns (Routine, 'workout'), but the FK is exp\u2026",
+    "cwe": "CWE-639",
+    "claim": "WorkoutSessionViewSet.get_owner_objects() returns (Routine, 'workout'), but the FK is exposed by WorkoutSessionSerializer as 'routine', and 'day' is never listed at all. WgerOwnerObjectModelViewSet.create/update only look up request.data.get(entry[1]) for each listed name, so the ownership check silently does nothing. An ordinary authenticated user can create (or PATCH their own) WorkoutSession rows pointing at another user's routine and day; perform_create only sets user=request.user. The injected sessions show up in the victim's routine.sessions / logs_display and in Day.workoutsession_set, which drives need_logs_to_advance in Routine.date_sequence.",
+    "request_shape": "POST /api/v2/workoutsession/ with body {\"routine\": <victim routine id>, \"day\": <victim day id>, \"date\": \"2024-01-01\"} using the attacker's own token; the attacker-owned session is stored against the victim's routine/day.",
+    "evidence": [
+     {
+      "file": "wger/manager/api/views.py",
+      "quote": "    def get_owner_objects(self):\n        \"\"\"\n        Return objects to check for ownership permission\n        \"\"\"\n        return [(Routine, 'workout')]",
+      "line_start": 279,
+      "line_end": 283,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 2
+   },
+   {
+    "id": "F003",
+    "route_ids": [
+     "POST /api/v2/measurement/"
+    ],
+    "title": "POST /api/v2/measurement/: MeasurementViewSet restricts reads to category__user=self.request.user but has no perform\u2026",
+    "cwe": "CWE-639",
+    "claim": "MeasurementViewSet restricts reads to category__user=self.request.user but has no perform_create and no owner validation: MeasurementSerializer exposes 'category' as a plain PrimaryKeyRelatedField over all Category rows. Any authenticated user can POST a measurement into a Category owned by someone else, writing rows into another user's measurement history (which the victim then sees in their own filtered list). CategoryViewSet does set the owner on create; MeasurementViewSet does not.",
+    "request_shape": "POST /api/v2/measurement/ with {\"category\": <victim category id>, \"date\": \"2024-01-01\", \"value\": 12.5, \"notes\": \"x\"} using the attacker's token.",
+    "evidence": [
+     {
+      "file": "wger/measurements/api/views.py",
+      "quote": "class MeasurementViewSet(viewsets.ModelViewSet):\n    \"\"\"\n    API endpoint for measurements\n    \"\"\"\n\n    permission_classes = [IsAuthenticated]\n    serializer_class = MeasurementSerializer\n    is_private = True\n    ordering_fields = '__all__'\n    filterset_class = MeasurementEntryFilterSet\n\n    def get_queryset(self):\n        \"\"\"\n        Only allow access to appropriate objects\n        \"\"\"\n        # REST API generation\n        if getattr(self, 'swagger_fake_view', False):\n            return Measurement.objects.none()\n\n        return Measurement.objects.filter(category__user=self.request.user)",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 3
+   },
+   {
+    "id": "F004",
+    "route_ids": [
+     "POST /api/v2/register/"
+    ],
+    "title": "POST /api/v2/register/: The AllowRegisterUser permission (which requires request.user.userprofile.can_add_user) i\u2026",
+    "cwe": "CWE-862",
+    "claim": "The AllowRegisterUser permission (which requires request.user.userprofile.can_add_user) is commented out, and no is_private flag is set, so the default WgerPermission.has_permission returns True for everyone. An anonymous visitor - or any logged-in user whose profile has can_add_user=False - can create new accounts through this endpoint, receive a DRF token for them, and trigger a verification email, bypassing both the can_add_user restriction and the ALLOW_REGISTRATION setting used by the web registration view.",
+    "request_shape": "POST /api/v2/register/ with {\"username\": \"newuser\", \"email\": \"a@b.c\", \"password\": \"...\"}, no authentication header; response contains a token.",
+    "evidence": [
+     {
+      "file": "wger/core/api/views.py",
+      "quote": "class UserAPIRegistrationViewSet(viewsets.ViewSet):\n    \"\"\"\n    API endpoint\n    \"\"\"\n\n    # permission_classes = (AllowRegisterUser,)\n    serializer_class = UserRegistrationSerializer\n    throttle_scope = 'registration'",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 4
+   },
+   {
+    "id": "F005",
+    "route_ids": [
+     "GET /api/v2/routine/{pk}/logs"
+    ],
+    "title": "GET /api/v2/routine/{pk}/logs: RoutineViewSet.get_queryset() exposes every routine with is_public=True, and RoutinePermi\u2026",
+    "cwe": "CWE-639",
+    "claim": "RoutineViewSet.get_queryset() exposes every routine with is_public=True, and RoutinePermission.has_object_permission returns True for any SAFE method when obj.is_template (is_public can only be set on templates). The detail actions 'logs' and 'stats' are GETs that call self.get_object() and serialize the owner's WorkoutSession/WorkoutLog history (logs_display) and computed statistics. A lower-privileged user can therefore read another user's workout logs by iterating routine IDs of public templates, even though the routine is only meant to be shared as a template.",
+    "request_shape": "GET /api/v2/routine/<public template id>/logs and .../stats with the attacker's token.",
+    "evidence": [
+     {
+      "file": "wger/manager/api/views.py",
+      "quote": "    @action(detail=True, url_path='logs')\n    def logs(self, request, pk):\n        \"\"\"\n        Returns the logs for the routine\n        \"\"\"\n        cache_key = CacheKeyMapper.routine_api_logs(pk, request.user.id)\n        cached_data = cache.get(cache_key)\n        if cached_data is not None:\n            return Response(cached_data)\n\n        out = LogDisplaySerializer(self.get_object().logs_display(), many=True).data\n        cache.set(cache_key, out, settings.WGER_SETTINGS['ROUTINE_CACHE_TTL'])\n        return Response(out)",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 5
+   },
+   {
+    "id": "F006",
+    "route_ids": [
+     "POST /api/v2/workoutlog/"
+    ],
+    "title": "POST /api/v2/workoutlog/: WorkoutLogViewSet.get_owner_objects() only validates the 'routine' and 'session' keys of \u2026",
+    "cwe": "CWE-639",
+    "claim": "WorkoutLogViewSet.get_owner_objects() only validates the 'routine' and 'session' keys of the request body. The serializer also accepts 'slot_entry' (and 'exercise'), and WorkoutLog.save() only checks self.routine.user == self.user when a routine is given - it never checks slot_entry. A user can therefore create a log attached to another user's SlotEntry; SlotEntry.get_config_data() reads self.workoutlog_set.all() when computing that user's progression, so the attacker's injected log (weight/reps/rir) feeds into the victim's set calculations.",
+    "request_shape": "POST /api/v2/workoutlog/ with {\"slot_entry\": <victim slot entry id>, \"exercise\": <id>, \"weight\": 100, \"repetitions\": 10} and no routine/session, using the attacker's token.",
+    "evidence": [
+     {
+      "file": "wger/manager/api/views.py",
+      "quote": "class WorkoutLogViewSet(WgerOwnerObjectModelViewSet):\n    \"\"\"\n    API endpoint for workout log objects\n    \"\"\"\n\n    serializer_class = WorkoutLogSerializer\n    is_private = True\n    ordering_fields = '__all__'\n    filterset_class = WorkoutLogFilterSet",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 6
+   },
+   {
+    "id": "F007",
+    "route_ids": [
+     "POST /gym/admin-config/{pk}/edit"
+    ],
+    "title": "POST /gym/admin-config/{pk}/edit: ConfigUpdateView sets permission_required = 'gym.change_gymadminconfig' but inherits Wger\u2026",
+    "cwe": "CWE-862",
+    "claim": "ConfigUpdateView sets permission_required = 'gym.change_gymadminconfig' but inherits WgerFormMixin and UpdateView without PermissionRequiredMixin (and without LoginRequiredMixin). The only remaining gate is WgerFormMixin's owner check against GymAdminConfig.get_owner_object() (itself), so a user who owns a GymAdminConfig row can edit it regardless of whether they hold the gym permission, and there is no gym-scope check in dispatch at all - unlike the sibling wger/gym/views/user_config.py ConfigUpdateView, which explicitly compares request.user.userprofile.gym_id with config.gym.pk.",
+    "request_shape": "POST /gym/admin-config/<pk>/edit with {\"overview_inactive\": \"on\"} as a logged-in user who owns config <pk> but lacks gym.change_gymadminconfig.",
+    "evidence": [
+     {
+      "file": "wger/gym/views/admin_config.py",
+      "quote": "class ConfigUpdateView(WgerFormMixin, UpdateView):\n    \"\"\"\n    View to update an existing admin gym configuration\n    \"\"\"\n\n    model = GymAdminConfig\n    fields = ('overview_inactive',)\n    permission_required = 'gym.change_gymadminconfig'\n    title = gettext_lazy('Configuration')",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 7
+   }
+  ],
+  "ledger": {
+   "total": 0,
+   "cleared": 0,
+   "flagged": 0,
+   "unsure": 0,
+   "missing": 0
+  },
+  "calls": [
+   {
+    "label": "single",
+    "model": "subq-savant-latest",
+    "response_id": "resp_01a2860167c5781c8f3b60da7c8e7d3a",
+    "input_tokens": 274781,
+    "cached_tokens": 0,
+    "output_tokens": 24689,
+    "reasoning_tokens": 22044,
+    "latency_s": 220.9220000000205,
+    "cost_usd": 0.03982260000000001,
+    "ok": true,
+    "error": null
+   }
+  ],
+  "cost_usd": 0.039823,
+  "wall_s": 221.0,
+  "status": "ok",
+  "error": null
+ }
+}

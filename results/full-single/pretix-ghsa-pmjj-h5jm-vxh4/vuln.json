@@ -1,0 +1,111 @@
+{
+ "case": {
+  "id": "pretix-ghsa-pmjj-h5jm-vxh4",
+  "repo": "https://github.com/pretix/pretix",
+  "language": "python",
+  "framework": "django",
+  "vulnerable_commit": "703be2ebb82c0d1cacb41fc76e55ba30561414d6",
+  "fixed_commit": "4b5651862c57c6e384822d1d23292342126c479a",
+  "advisory_url": "https://github.com/advisories/GHSA-pmjj-h5jm-vxh4",
+  "fix_url": "https://github.com/pretix/pretix/commit/4b5651862c57c6e384822d1d23292342126c479a",
+  "affected_routes": [
+   "GET /api/v1/organizers/{organizer}/events/{event}/exporters/{pk}/download/{asyncid}/{cfid}/",
+   "GET /api/v1/organizers/{organizer}/exporters/{pk}/download/{asyncid}/{cfid}/",
+   "GET /download/{id}/",
+   "GET /control/event/{organizer}/{event}/orders/import/{file}/",
+   "GET /control/event/{organizer}/{event}/vouchers/import/{file}/",
+   "GET /control/event/{organizer}/{event}/shredder/download/{file}/"
+  ],
+  "root_files": [
+   "src/pretix/api/views/exporters.py",
+   "src/pretix/base/views/cachedfiles.py",
+   "src/pretix/control/views/modelimport.py",
+   "src/pretix/control/views/shredder.py",
+   "src/pretix/control/views/pdf.py",
+   "src/pretix/base/models/base.py"
+  ],
+  "expected_cwes": [
+   "CWE-639"
+  ]
+ },
+ "kind": "vuln",
+ "run": {
+  "run_id": "pretix-ghsa-pmjj-h5jm-vxh4-vuln",
+  "arm": "full-single",
+  "repo": "https://github.com/pretix/pretix",
+  "commit": "703be2ebb82c0d1cacb41fc76e55ba30561414d6",
+  "pack": {
+   "repo": "https://github.com/pretix/pretix",
+   "commit": "703be2ebb82c0d1cacb41fc76e55ba30561414d6",
+   "tier": 1,
+   "files": 541,
+   "total_tokens": 1397203,
+   "dropped": {
+    "ext": 1277,
+    "docs": 3,
+    "vendored": 104,
+    "migration": 425,
+    "locale": 61,
+    "test": 217
+   },
+   "over_budget": false,
+   "unmatched_files": [],
+   "unmatched_done": false
+  },
+  "auth_model": null,
+  "routes": [],
+  "verdicts": [],
+  "findings": [
+   {
+    "id": "F001",
+    "route_ids": [
+     "GET /api/v1/organizers/{organizer}/events/{event}/checkins/"
+    ],
+    "title": "GET /api/v1/organizers/{organizer}/events/{event}/checkins/: CheckinViewSet is mounted on the event-scoped router, and EventPermission only verifies t\u2026",
+    "cwe": "CWE-639",
+    "claim": "CheckinViewSet is mounted on the event-scoped router, and EventPermission only verifies that the caller holds can_view_orders for the event in the URL. However, get_queryset() reads Checkin.all (a ScopedManager that is scoped to list__event__organizer) and calls .filter() with no event condition, so a team member, team API token, or device that is limited to event A can list and retrieve check-in records (order position IDs, check-in list, device, gate, error reasons/explanations, timestamps) for every other event of the same organizer, including events it has no permission for. The empty .filter() is exactly where the per-event restriction should be.",
+    "request_shape": "GET /api/v1/organizers/{organizer}/events/{event}/checkins/ (also /checkins/{id}/) using a TeamAPIToken or Device whose limit_events contains only one event of the organizer; no query parameters are required, and optional filters such as ?list=<id> make targeting a specific other event easy.",
+    "evidence": [
+     {
+      "file": "src/pretix/api/views/checkin.py",
+      "quote": "",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 1
+   }
+  ],
+  "ledger": {
+   "total": 0,
+   "cleared": 0,
+   "flagged": 0,
+   "unsure": 0,
+   "missing": 0
+  },
+  "calls": [
+   {
+    "label": "single",
+    "model": "subq-savant-latest",
+    "response_id": "resp_01a28ae19f2c7f76afd5c6ee150f1be2",
+    "input_tokens": 1506198,
+    "cached_tokens": 0,
+    "output_tokens": 47961,
+    "reasoning_tokens": 47671,
+    "latency_s": 496.31299999996554,
+    "cost_usd": 0.1746003,
+    "ok": true,
+    "error": null
+   }
+  ],
+  "cost_usd": 0.1746,
+  "wall_s": 496.34,
+  "status": "ok",
+  "error": null
+ }
+}

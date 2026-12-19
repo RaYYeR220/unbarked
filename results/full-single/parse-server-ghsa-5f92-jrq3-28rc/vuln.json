@@ -1,0 +1,248 @@
+{
+ "case": {
+  "id": "parse-server-ghsa-5f92-jrq3-28rc",
+  "repo": "https://github.com/parse-community/parse-server",
+  "language": "javascript",
+  "framework": "express",
+  "vulnerable_commit": "efb6cfefc388db1fa908cf6c7589e1b29b3cfbc3",
+  "fixed_commit": "1c58ef787894dcb67623c0fb889820ee1d2ddf1b",
+  "advisory_url": "https://github.com/advisories/GHSA-5f92-jrq3-28rc",
+  "fix_url": "https://github.com/parse-community/parse-server/commit/1c58ef787894dcb67623c0fb889820ee1d2ddf1b",
+  "affected_routes": [
+   "POST /parse/classes/:className",
+   "GET /parse/classes/:className",
+   "GET /parse/classes/:className/:objectId",
+   "PUT /parse/classes/:className/:objectId",
+   "DELETE /parse/classes/:className/:objectId"
+  ],
+  "root_files": [
+   "src/SharedRest.js"
+  ],
+  "expected_cwes": [
+   "CWE-862",
+   "CWE-284"
+  ]
+ },
+ "kind": "vuln",
+ "run": {
+  "run_id": "parse-server-ghsa-5f92-jrq3-28rc-vuln",
+  "arm": "full-single",
+  "repo": "https://github.com/parse-community/parse-server",
+  "commit": "efb6cfefc388db1fa908cf6c7589e1b29b3cfbc3",
+  "pack": {
+   "repo": "https://github.com/parse-community/parse-server",
+   "commit": "efb6cfefc388db1fa908cf6c7589e1b29b3cfbc3",
+   "tier": 1,
+   "files": 216,
+   "total_tokens": 372739,
+   "dropped": {
+    "ext": 105,
+    "vendored": 2,
+    "test": 161
+   },
+   "over_budget": false,
+   "unmatched_files": [],
+   "unmatched_done": false,
+   "reverified": true
+  },
+  "auth_model": null,
+  "routes": [],
+  "verdicts": [],
+  "findings": [
+   {
+    "id": "F001",
+    "route_ids": [
+     "POST /validate_purchase"
+    ],
+    "title": "POST /validate_purchase: The route has no auth middleware and the Apple receipt that is verified is never tied to \u2026",
+    "cwe": "CWE-639",
+    "claim": "The route has no auth middleware and the Apple receipt that is verified is never tied to the `productIdentifier` the caller asks for. Any client that holds one valid receipt (e.g. from the cheapest product) can pass an arbitrary `productIdentifier` and receive that product's `download` file; the handler only asks the App Store whether *some* receipt is valid, then resolves the product purely from client input.",
+    "request_shape": "POST /parse/validate_purchase  body: {\"receipt\":\"<base64 receipt from any valid purchase>\",\"productIdentifier\":\"<id of an expensive product>\"}",
+    "evidence": [
+     {
+      "file": "src/Routers/IAPValidationRouter.js",
+      "quote": "",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 1
+   },
+   {
+    "id": "F002",
+    "route_ids": [
+     "GET /playground"
+    ],
+    "title": "GET /playground: The GraphQL playground page is served to anyone with no authentication, and the generated\u2026",
+    "cwe": "CWE-284",
+    "claim": "The GraphQL playground page is served to anyone with no authentication, and the generated HTML embeds the server's application id and *master key* in plaintext, so an anonymous visitor can read the master key and then use it against the REST/GraphQL API with full privileges.",
+    "request_shape": "GET /playground   (no headers, no session)",
+    "evidence": [
+     {
+      "file": "src/GraphQL/ParseGraphQLServer.js",
+      "quote": "",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 2
+   },
+   {
+    "id": "F003",
+    "route_ids": [
+     "POST /installations & PUT /installations/:objectId"
+    ],
+    "title": "POST /installations & PUT /installations/:objectId: `handleInstallation` looks up `_Installation` records with a master-level query (no auth \u2026",
+    "cwe": "CWE-639",
+    "claim": "`handleInstallation` looks up `_Installation` records with a master-level query (no auth argument, so ACLs are ignored) keyed on client-supplied `installationId`/`deviceToken`, then deletes matching installations with master-level `destroy`. A low-privileged caller can therefore force deletion/merging of another user's installation record by supplying that user's `installationId` (or device token) in the body; the ownership of the matched object is never checked against `this.auth`.",
+    "request_shape": "PUT /parse/installations/<objectId>  body: {\"installationId\":\"<victim installation id>\",\"deviceToken\":\"<token>\"}  (or POST /parse/installations)",
+    "evidence": [
+     {
+      "file": "src/RestWrite.js",
+      "quote": "",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 3
+   },
+   {
+    "id": "F004",
+    "route_ids": [
+     "GET /files/:appId/:filename"
+    ],
+    "title": "GET /files/:appId/:filename: The file download and metadata routes are registered without `handleParseHeaders`/`handle\u2026",
+    "cwe": "CWE-862",
+    "claim": "The file download and metadata routes are registered without `handleParseHeaders`/`handleParseSession`, so `req.auth` is undefined and no principal is ever checked against the file. Any anonymous visitor who knows or can guess a filename (e.g. when `preserveFileName` is enabled) can read the file content and its metadata/tags, and file triggers (`beforeFind`/`afterFind`) receive no user so per-file authorization cannot be enforced.",
+    "request_shape": "GET /parse/files/<appId>/<filename>   and   GET /parse/files/<appId>/metadata/<filename>",
+    "evidence": [
+     {
+      "file": "src/Routers/FilesRouter.js",
+      "quote": "",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 4
+   },
+   {
+    "id": "F005",
+    "route_ids": [
+     "GET /roles, POST /roles, GET /roles/:objectId, PUT /roles/:objectId, DELETE /roles/:objectId"
+    ],
+    "title": "GET /roles, POST /roles, GET /roles/:objectId, PUT /roles/:objectId, DELETE /roles/:objectId: `_Role` is exposed through ordinary class routes and `enforceRoleSecurity` never blocks i\u2026",
+    "cwe": "CWE-862",
+    "claim": "`_Role` is exposed through ordinary class routes and `enforceRoleSecurity` never blocks it, although its own comment says `_Role` should only be accessible with the master key (`_Role` is absent from `classesWithMasterOnlyAccess`). A normal user therefore reaches the role collection with only ACL/CLP checks: with default (public) class permissions they can create a role, set its ACL to themselves and populate its `users`/`roles` relations, which can then satisfy `role:<name>` checks elsewhere.",
+    "request_shape": "POST /parse/roles  body: {\"name\":\"x\",\"ACL\":{\"<myUserId>\":{\"read\":true,\"write\":true}}}  then PUT /parse/roles/<id> with {\"users\":{\"__op\":\"AddRelation\",\"objects\":[{\"__type\":\"Pointer\",\"className\":\"_User\",\"objectId\":\"<myUserId>\"}]}}",
+    "evidence": [
+     {
+      "file": "src/Routers/RolesRouter.js",
+      "quote": "",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 5
+   },
+   {
+    "id": "F006",
+    "route_ids": [
+     "POST /events/AppOpened & POST /events/:eventName"
+    ],
+    "title": "POST /events/AppOpened & POST /events/:eventName: Both analytics routes are mounted with no authentication or authorization at all, so an a\u2026",
+    "cwe": "CWE-862",
+    "claim": "Both analytics routes are mounted with no authentication or authorization at all, so an anonymous caller can invoke the configured analytics adapter with arbitrary event names and bodies (e.g. to spoof analytics or drive privileged side effects/cost in the adapter).",
+    "request_shape": "POST /parse/events/AppOpened  body: {...}   /   POST /parse/events/anything  body: {...}",
+    "evidence": [
+     {
+      "file": "src/Routers/AnalyticsRouter.js",
+      "quote": "",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 6
+   },
+   {
+    "id": "F007",
+    "route_ids": [
+     "GET /config"
+    ],
+    "title": "GET /config: The global config is returned to unauthenticated callers; the only protection is dropping\u2026",
+    "cwe": "CWE-284",
+    "claim": "The global config is returned to unauthenticated callers; the only protection is dropping parameters that the developer explicitly flagged in `masterKeyOnly`. Any value stored in `_GlobalConfig` without that flag (or when the map is absent) is disclosed to anonymous visitors, whereas the write side and the GraphQL `cloudConfig` query both require the master key.",
+    "request_shape": "GET /parse/config   (no headers)",
+    "evidence": [
+     {
+      "file": "src/Routers/GlobalConfigRouter.js",
+      "quote": "",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 7
+   }
+  ],
+  "ledger": {
+   "total": 0,
+   "cleared": 0,
+   "flagged": 0,
+   "unsure": 0,
+   "missing": 0
+  },
+  "calls": [
+   {
+    "label": "single",
+    "model": "subq-savant-latest",
+    "response_id": "resp_01a28614d67e7dbdacdf865875671f56",
+    "input_tokens": 391268,
+    "cached_tokens": 391168,
+    "output_tokens": 29058,
+    "reasoning_tokens": 27913,
+    "latency_s": 276.0779999999795,
+    "cost_usd": 0.01845068,
+    "ok": true,
+    "error": null
+   }
+  ],
+  "cost_usd": 0.018451,
+  "wall_s": 877.66,
+  "status": "ok",
+  "error": null
+ }
+}

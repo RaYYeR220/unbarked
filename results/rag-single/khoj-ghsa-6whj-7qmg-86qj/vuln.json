@@ -1,0 +1,102 @@
+{
+ "case": {
+  "id": "khoj-ghsa-6whj-7qmg-86qj",
+  "repo": "https://github.com/khoj-ai/khoj",
+  "language": "python",
+  "framework": "fastapi",
+  "vulnerable_commit": "b8eeefa0b1e8795e21ded99f2ffb7b34c6ab063c",
+  "fixed_commit": "1b7ccd141d47f365edeccc57d7316cb0913d748b",
+  "advisory_url": "https://github.com/khoj-ai/khoj/security/advisories/GHSA-6whj-7qmg-86qj",
+  "fix_url": "https://github.com/khoj-ai/khoj/commit/1b7ccd141d47f365edeccc57d7316cb0913d748b",
+  "affected_routes": [
+   "GET /api/notion/auth/callback"
+  ],
+  "root_files": [
+   "src/khoj/routers/notion.py"
+  ],
+  "expected_cwes": [
+   "CWE-639",
+   "CWE-862"
+  ]
+ },
+ "kind": "vuln",
+ "run": {
+  "run_id": "khoj-ghsa-6whj-7qmg-86qj-vuln",
+  "arm": "rag-single",
+  "repo": "https://github.com/khoj-ai/khoj",
+  "commit": "b8eeefa0b1e8795e21ded99f2ffb7b34c6ab063c",
+  "pack": {
+   "repo": "https://github.com/khoj-ai/khoj",
+   "commit": "b8eeefa0b1e8795e21ded99f2ffb7b34c6ab063c",
+   "tier": 1,
+   "files": 225,
+   "total_tokens": 517948,
+   "dropped": {
+    "ext": 318,
+    "vendored": 8,
+    "generated": 1,
+    "migration": 113,
+    "test": 28
+   },
+   "over_budget": false,
+   "unmatched_files": [],
+   "unmatched_done": false,
+   "reverified": true
+  },
+  "auth_model": null,
+  "routes": [],
+  "verdicts": [],
+  "findings": [
+   {
+    "id": "F001",
+    "route_ids": [
+     "GET /api/notion/auth/callback"
+    ],
+    "title": "GET /api/notion/auth/callback: notion_auth_callback has no @requires([\"authenticated\"]) and never checks that the caller\u2026",
+    "cwe": "CWE-639",
+    "claim": "notion_auth_callback has no @requires([\"authenticated\"]) and never checks that the caller is the user it acts on: the acting principal is resolved from the 'state' query parameter via aget_user_by_uuid(state), that user's NotionConfig is deleted immediately, and the OAuth access token obtained from the supplied 'code' is later stored under the same user with NotionConfig.objects.acreate(token=access_token, user=user). An unauthenticated attacker who supplies another user's UUID as state can wipe that user's Notion integration and bind their own Notion workspace token to the victim's account (which is then indexed into the victim's account by the background configure_content task). The identity should come from the session, not from a request parameter.",
+    "request_shape": "GET /api/notion/auth/callback?code=<attacker-held Notion OAuth code>&state=<victim user UUID>  (no cookie/session required)",
+    "evidence": [
+     {
+      "file": "src/khoj/routers/notion.py",
+      "quote": "@notion_router.get(\"/auth/callback\")\nasync def notion_auth_callback(request: Request, background_tasks: BackgroundTasks):\n    code = request.query_params.get(\"code\")\n    state = request.query_params.get(\"state\")\n    if not code or not state:\n        return Response(\"Missing code or state\", status_code=400)\n\n    user: KhojUser = await aget_user_by_uuid(state)\n\n    await NotionConfig.objects.filter(user=user).adelete()",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 1
+   }
+  ],
+  "ledger": {
+   "total": 0,
+   "cleared": 0,
+   "flagged": 0,
+   "unsure": 0,
+   "missing": 0
+  },
+  "calls": [
+   {
+    "label": "single",
+    "model": "subq-savant-latest",
+    "response_id": "resp_01a285ff6d0071d6ae5bc5dc32c60e4b",
+    "input_tokens": 126501,
+    "cached_tokens": 0,
+    "output_tokens": 23926,
+    "reasoning_tokens": 23483,
+    "latency_s": 222.06199999991804,
+    "cost_usd": 0.0246131,
+    "ok": true,
+    "error": null
+   }
+  ],
+  "cost_usd": 0.024613,
+  "wall_s": 231.17,
+  "status": "ok",
+  "error": null
+ }
+}

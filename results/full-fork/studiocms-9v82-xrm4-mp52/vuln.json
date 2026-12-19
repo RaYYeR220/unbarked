@@ -1,0 +1,4414 @@
+{
+ "case": {
+  "id": "studiocms-9v82-xrm4-mp52",
+  "repo": "https://github.com/withstudiocms/studiocms",
+  "language": "typescript",
+  "framework": "astro",
+  "vulnerable_commit": "66b634c0b0ecbf501c948cc6b7aa1f584ea2561d",
+  "fixed_commit": "66b30b73e32af52ba4d72fbc994a073ae3397749",
+  "advisory_url": "https://github.com/withstudiocms/studiocms/security/advisories/GHSA-9v82-xrm4-mp52",
+  "fix_url": "https://github.com/withstudiocms/studiocms/commit/66b30b73e32af52ba4d72fbc994a073ae3397749",
+  "affected_routes": [
+   "POST /studiocms_api/dashboard/update-user-notifications"
+  ],
+  "root_files": [
+   "packages/studiocms/frontend/pages/studiocms_api/_handlers/dashboard/users.ts"
+  ],
+  "expected_cwes": [
+   "CWE-639"
+  ]
+ },
+ "kind": "vuln",
+ "run": {
+  "run_id": "studiocms-9v82-xrm4-mp52-vuln",
+  "arm": "full-fork",
+  "repo": "https://github.com/withstudiocms/studiocms",
+  "commit": "66b634c0b0ecbf501c948cc6b7aa1f584ea2561d",
+  "pack": {
+   "repo": "https://github.com/withstudiocms/studiocms",
+   "commit": "66b634c0b0ecbf501c948cc6b7aa1f584ea2561d",
+   "tier": 1,
+   "files": 702,
+   "total_tokens": 771488,
+   "dropped": {
+    "symlink": 2,
+    "ext": 532,
+    "test": 167,
+    "vendored": 3,
+    "locale": 14,
+    "migration": 3,
+    "too_large": 1
+   },
+   "over_budget": false,
+   "unmatched_files": [
+    "packages/@studiocms/wysiwyg/src/routes/store.ts",
+    "packages/@studiocms/wysiwyg/src/routes/grapes.css.ts",
+    "packages/@studiocms/blog/src/routes/rss.xml.ts",
+    "packages/@studiocms/blog/src/routes/sitemap-md.xml.ts",
+    "packages/@studiocms/blog/src/routes/sitemap-posts.xml.ts",
+    "packages/@studiocms/auth0/src/endpoint.ts",
+    "packages/@studiocms/discord/src/endpoint.ts",
+    "packages/@studiocms/github/src/endpoint.ts",
+    "packages/@studiocms/google/src/endpoint.ts",
+    "packages/effectify/src/static.ts"
+   ],
+   "unmatched_done": true,
+   "reverified": true
+  },
+  "auth_model": {
+   "principals": [
+    "anonymous visitor",
+    "authenticated user (session cookie `auth_session`)",
+    "ranked user: visitor",
+    "ranked user: editor",
+    "ranked user: admin",
+    "ranked user: owner",
+    "REST API bearer-token user (API key mapped to a user rank)",
+    "plugin/service (server-side SDK/plugin hooks, trusted code)",
+    "client-side dashboard user (browser menus/quick tools)"
+   ],
+   "roles": [
+    "owner",
+    "admin",
+    "editor",
+    "visitor",
+    "unknown",
+    "UserPermissionLevel enum (visitor=1, editor=2, admin=3, owner=4, unknown=0)"
+   ],
+   "ownership": "There is no workspace, organization or tenant concept: one StudioCMS deployment is one security domain. A caller's identity comes either from the `auth_session` cookie (resolved to a user plus a rank from the StudioCMSPermissions table by getUserData) or, for the REST/storage APIs, from a Bearer API key looked up in StudioCMSAPIKeys and joined to that user's permission rank. Roles are stored per user in StudioCMSPermissions, so every record is effectively owned by the whole instance rather than by a workspace. Individual rows carry loose user links rather than ACLs: pages have `authorId` and `contributorIds`, folders are global, sessions, API keys, reset tokens, OAuth accounts and permissions are keyed by `userId`/`user`, and diff-tracking rows record the editing `userId`. Deleted users have their references reassigned to a configured 'ghost' user. There is no sharing model; visibility is decided by rank checks in each handler plus a `draft` flag on pages (public REST by-id hides drafts). Plugin data and WYSIWYG project data are keyed by arbitrary string ids supplied by the caller, with no owner column.",
+   "guards": [],
+   "route_patterns": [
+    {
+     "regex": "HttpApiEndpoint\\.(?P<method>get|post|put|patch|del)\\(\\s*\\n?\\s*'[^']*',\\s*\\n?\\s*'(?P<path>[^']+)'",
+     "globs": [
+      "packages/@withstudiocms/api-spec/src/**/*.ts"
+     ],
+     "method_group": 1,
+     "path_group": 2,
+     "note": "Effect HttpApi endpoint declarations; each binds an operation name to an HTTP method and a URL path. Handles both single-line and multi-line forms."
+    },
+    {
+     "regex": "\\{\\s*\\n\\s*pattern:\\s*(?P<path>'[^']+'|`[^`]+`|\\w+\\([^)]*\\)),\\s*\\n\\s*entrypoint:\\s*'[^']+'",
+     "globs": [
+      "packages/studiocms/src/handlers/frontend/routes.ts"
+     ],
+     "method_group": null,
+     "path_group": 1,
+     "note": "Astro injected-route objects of the form { pattern, entrypoint }. Patterns may be literals, template strings or expressions such as dashboardRoute(pattern); the object map at the end of the array is not matched to avoid double counting."
+    },
+    {
+     "regex": "(?:injectRoute|injectDevRoute)\\(\\s*(?:params,)?\\s*\\{\\s*\\n\\s*entrypoint:\\s*[^,\\n]+,\\s*\\n\\s*pattern:\\s*(?P<path>[^,\\n]+),",
+     "globs": [
+      "packages/@studiocms/blog/src/index.ts",
+      "packages/@studiocms/devapps/src/index.ts"
+     ],
+     "method_group": null,
+     "path_group": 1,
+     "note": "Direct injectRoute(...) / injectDevRoute(...) calls with an object literal listing entrypoint before pattern."
+    },
+    {
+     "regex": "export const (?P<method>GET|POST|PUT|PATCH|DELETE|ALL|OPTIONS)\\s*:\\s*APIRoute",
+     "globs": [
+      "packages/**/*.ts"
+     ],
+     "method_group": 1,
+     "path_group": null,
+     "note": "File-based Astro endpoint exports (`export const ALL: APIRoute = ...`, `export const POST: APIRoute = ...`). The URL is derived from the file path, not from the declaration."
+    },
+    {
+     "regex": "export const \\{(?P<methods>[^}]+)\\}\\s*=\\s*createEffectAPIRoutes\\(",
+     "globs": [
+      "packages/studiocms/frontend/setup-pages/**/*.ts",
+      "packages/@studiocms/wysiwyg/src/routes/**/*.ts"
+     ],
+     "method_group": 1,
+     "path_group": null,
+     "note": "Destructured Effect API route sets: `export const { GET, POST, OPTIONS, ALL } = createEffectAPIRoutes(`. The method group holds the whole destructured method list."
+    },
+    {
+     "regex": "export const (?P<method>GET|POST|PUT|PATCH|DELETE|ALL)\\s*=\\s*withEffectAPI\\(",
+     "globs": [
+      "packages/@studiocms/blog/src/routes/**/*.ts"
+     ],
+     "method_group": 1,
+     "path_group": null,
+     "note": "Blog RSS/sitemap routes exported as `export const GET = withEffectAPI(...)`."
+    },
+    {
+     "regex": "router\\.(?P<method>get|post|put|patch|delete|all)\\((?P<path>[^,]+),",
+     "globs": [
+      "packages/effectify/src/scalar.ts",
+      "packages/studiocms/frontend/pages/studiocms_api/[...all].ts"
+     ],
+     "method_group": 1,
+     "path_group": 2,
+     "note": "Direct calls on an Effect HttpApi router instance, e.g. `router.get(options?.path ?? '/docs', handler)` for the Scalar docs route and `router.get('*', ...)` for the API catch-all."
+    }
+   ],
+   "route_files": [
+    "packages/studiocms/src/handlers/frontend/routes.ts",
+    "packages/@withstudiocms/api-spec/src/auth/routes/basePaths.ts",
+    "packages/@withstudiocms/api-spec/src/auth/routes/oAuthPaths.ts",
+    "packages/@withstudiocms/api-spec/src/dashboard/routes/api-tokens.ts",
+    "packages/@withstudiocms/api-spec/src/dashboard/routes/config.ts",
+    "packages/@withstudiocms/api-spec/src/dashboard/routes/content.ts",
+    "packages/@withstudiocms/api-spec/src/dashboard/routes/create-endpoints.ts",
+    "packages/@withstudiocms/api-spec/src/dashboard/routes/email-notifications-settings.ts",
+    "packages/@withstudiocms/api-spec/src/dashboard/routes/mailer.ts",
+    "packages/@withstudiocms/api-spec/src/dashboard/routes/plugins.ts",
+    "packages/@withstudiocms/api-spec/src/dashboard/routes/profile.ts",
+    "packages/@withstudiocms/api-spec/src/dashboard/routes/reset-password.ts",
+    "packages/@withstudiocms/api-spec/src/dashboard/routes/search-list.ts",
+    "packages/@withstudiocms/api-spec/src/dashboard/routes/taxonomy.ts",
+    "packages/@withstudiocms/api-spec/src/dashboard/routes/templates.ts",
+    "packages/@withstudiocms/api-spec/src/dashboard/routes/users.ts",
+    "packages/@withstudiocms/api-spec/src/dashboard/routes/verify-email-endpoints.ts",
+    "packages/@withstudiocms/api-spec/src/dashboard/routes/verify-session.ts",
+    "packages/@withstudiocms/api-spec/src/integrations/routes/db-studio.ts",
+    "packages/@withstudiocms/api-spec/src/integrations/routes/storage.ts",
+    "packages/@withstudiocms/api-spec/src/rest-api/v1/public/categories.ts",
+    "packages/@withstudiocms/api-spec/src/rest-api/v1/public/folders.ts",
+    "packages/@withstudiocms/api-spec/src/rest-api/v1/public/pages.ts",
+    "packages/@withstudiocms/api-spec/src/rest-api/v1/public/tags.ts",
+    "packages/@withstudiocms/api-spec/src/rest-api/v1/secure/categories.ts",
+    "packages/@withstudiocms/api-spec/src/rest-api/v1/secure/folders.ts",
+    "packages/@withstudiocms/api-spec/src/rest-api/v1/secure/pages.ts",
+    "packages/@withstudiocms/api-spec/src/rest-api/v1/secure/settings.ts",
+    "packages/@withstudiocms/api-spec/src/rest-api/v1/secure/tags.ts",
+    "packages/@withstudiocms/api-spec/src/rest-api/v1/secure/users.ts",
+    "packages/@withstudiocms/api-spec/src/sdk/routes/index.ts",
+    "packages/studiocms/frontend/pages/studiocms_api/[...all].ts",
+    "packages/studiocms/frontend/pages/studiocms_api/integrations/[...all].ts",
+    "packages/studiocms/frontend/web-vitals/endpoint.ts",
+    "packages/studiocms/frontend/setup-pages/studiocms_api/dashboard/step-1.ts",
+    "packages/studiocms/frontend/setup-pages/studiocms_api/dashboard/step-2.ts",
+    "packages/@studiocms/wysiwyg/src/routes/store.ts",
+    "packages/@studiocms/wysiwyg/src/routes/grapes.css.ts",
+    "packages/@studiocms/blog/src/routes/rss.xml.ts",
+    "packages/@studiocms/blog/src/routes/sitemap-md.xml.ts",
+    "packages/@studiocms/blog/src/routes/sitemap-posts.xml.ts",
+    "packages/@studiocms/devapps/src/routes/wp-importer.ts",
+    "packages/@studiocms/auth0/src/endpoint.ts",
+    "packages/@studiocms/discord/src/endpoint.ts",
+    "packages/@studiocms/github/src/endpoint.ts",
+    "packages/@studiocms/google/src/endpoint.ts",
+    "packages/effectify/src/scalar.ts",
+    "packages/effectify/src/static.ts"
+   ],
+   "notes": "StudioCMS is a single-instance CMS, not multi-tenant, so there are no workspace/org scopes; authorization is global rank-based. Middleware order is significant: the error handler runs `pre`, the StudioCMS main middleware runs `post` (packages/studiocms/frontend/middleware/index.ts), and its internal router entries run by `priority` (1: general locals, 2: security/session locals for dashboard + /studiocms_api, 3: opt-in role gate, 4: editor CSRF cookie). The dashboard role gate is OPT-IN: it reads an `x-required-role` response header and defaults to `none`, which allows unauthenticated access to dashboard pages that do not set it. AstroLocalsAuthLive middleware is applied only to the Dashboard, DbStudio and Storage Manager API groups; the Auth group, SDK group and public REST v1 group do not use it. The public REST v1 group is intentionally anonymous: getPage by id rejects drafts, but getPages does NOT filter drafts (it returns all pages, including drafts, when no draft filter is supplied). API tokens are bound to a userId and inherit that user's current StudioCMSPermissions rank; revoke checks compare token owner to session user (admin revoke additionally compares ranks). Storage manager actions are split: resolveUrl/publicUrl perform no auth in the S3 service, all other POST actions and every PUT require an editor-level session or an editor-level bearer token. The WYSIWYG store endpoint authorizes any logged-in editor and then reads/writes plugin data keyed by a caller-supplied `projectId` with no ownership or per-record check. All `/studiocms_api/*` requests share one Astro catch-all route which mounts the Effect HttpApi stack and redirects unmatched paths to /404. OAuth provider endpoints (auth0/discord/github/google `endpoint.ts`) export initSession/initCallback APIRoutes but are wired through virtual modules into the Auth HttpApi group rather than being directly routed. Some file-based handlers are not covered by the patterns above, e.g. packages/@studiocms/wysiwyg/src/routes/grapes.css.ts (`export async function ALL()`). Astro pages under packages/studiocms/frontend/pages are registered through the route objects in packages/studiocms/src/handlers/frontend/routes.ts; page-level authorization lives in each page's frontmatter and is not visible as a route-registration declaration."
+  },
+  "routes": [
+   {
+    "id": "R0001",
+    "method": null,
+    "path": "pathWithBase('[...slug]')",
+    "file": "packages/@studiocms/blog/src/index.ts",
+    "line": 34,
+    "decl": "injectRoute({"
+   },
+   {
+    "id": "R0002",
+    "method": null,
+    "path": "`${route}`",
+    "file": "packages/@studiocms/blog/src/index.ts",
+    "line": 40,
+    "decl": "injectRoute({"
+   },
+   {
+    "id": "R0003",
+    "method": null,
+    "path": "`${route}/[...slug]`",
+    "file": "packages/@studiocms/blog/src/index.ts",
+    "line": 46,
+    "decl": "injectRoute({"
+   },
+   {
+    "id": "R0004",
+    "method": null,
+    "path": "pathWithBase('rss.xml')",
+    "file": "packages/@studiocms/blog/src/index.ts",
+    "line": 53,
+    "decl": "injectRoute({"
+   },
+   {
+    "id": "R0005",
+    "method": null,
+    "path": "wpAPIPath",
+    "file": "packages/@studiocms/devapps/src/index.ts",
+    "line": 87,
+    "decl": "injectDevRoute(params, {"
+   },
+   {
+    "id": "R0006",
+    "method": "POST",
+    "path": null,
+    "file": "packages/@studiocms/devapps/src/routes/wp-importer.ts",
+    "line": 6,
+    "decl": "export const POST: APIRoute = async (context: APIContext) =>"
+   },
+   {
+    "id": "R0007",
+    "method": "POST",
+    "path": "/forgot-password",
+    "file": "packages/@withstudiocms/api-spec/src/auth/routes/basePaths.ts",
+    "line": 24,
+    "decl": "export const forgotPasswordPost = HttpApiEndpoint.post('forgotPassword', '/forgot-password')"
+   },
+   {
+    "id": "R0008",
+    "method": "POST",
+    "path": "/login",
+    "file": "packages/@withstudiocms/api-spec/src/auth/routes/basePaths.ts",
+    "line": 47,
+    "decl": "export const loginPost = HttpApiEndpoint.post('login', '/login')"
+   },
+   {
+    "id": "R0009",
+    "method": "POST",
+    "path": "/logout",
+    "file": "packages/@withstudiocms/api-spec/src/auth/routes/basePaths.ts",
+    "line": 72,
+    "decl": "export const logoutPost = HttpApiEndpoint.post('logout', '/logout')"
+   },
+   {
+    "id": "R0010",
+    "method": "POST",
+    "path": "/register",
+    "file": "packages/@withstudiocms/api-spec/src/auth/routes/basePaths.ts",
+    "line": 96,
+    "decl": "export const registerPost = HttpApiEndpoint.post('register', '/register')"
+   },
+   {
+    "id": "R0011",
+    "method": "GET",
+    "path": "/:provider",
+    "file": "packages/@withstudiocms/api-spec/src/auth/routes/oAuthPaths.ts",
+    "line": 23,
+    "decl": "export const oAuthIndexGet = HttpApiEndpoint.get('oAuthInit', '/:provider')"
+   },
+   {
+    "id": "R0012",
+    "method": "GET",
+    "path": "/:provider/callback",
+    "file": "packages/@withstudiocms/api-spec/src/auth/routes/oAuthPaths.ts",
+    "line": 54,
+    "decl": "export const oAuthCallbackGet = HttpApiEndpoint.get('oAuthCallback', '/:provider/callback')"
+   },
+   {
+    "id": "R0013",
+    "method": "POST",
+    "path": "/api-tokens",
+    "file": "packages/@withstudiocms/api-spec/src/dashboard/routes/api-tokens.ts",
+    "line": 22,
+    "decl": "export const apiTokensPost = HttpApiEndpoint.post('createApiToken', '/api-tokens')"
+   },
+   {
+    "id": "R0014",
+    "method": "DEL",
+    "path": "/api-tokens",
+    "file": "packages/@withstudiocms/api-spec/src/dashboard/routes/api-tokens.ts",
+    "line": 45,
+    "decl": "export const apiTokensDelete = HttpApiEndpoint.del('revokeApiToken', '/api-tokens')"
+   },
+   {
+    "id": "R0015",
+    "method": "DEL",
+    "path": "/api-tokens/admin",
+    "file": "packages/@withstudiocms/api-spec/src/dashboard/routes/api-tokens.ts",
+    "line": 64,
+    "decl": "export const adminApiTokensDelete = HttpApiEndpoint.del("
+   },
+   {
+    "id": "R0016",
+    "method": "POST",
+    "path": "/config",
+    "file": "packages/@withstudiocms/api-spec/src/dashboard/routes/config.ts",
+    "line": 16,
+    "decl": "export const configPost = HttpApiEndpoint.post('updateSiteConfig', '/config')"
+   },
+   {
+    "id": "R0017",
+    "method": "POST",
+    "path": "/content/page",
+    "file": "packages/@withstudiocms/api-spec/src/dashboard/routes/content.ts",
+    "line": 19,
+    "decl": "export const contentPagePost = HttpApiEndpoint.post('createPage', '/content/page')"
+   },
+   {
+    "id": "R0018",
+    "method": "PATCH",
+    "path": "/content/page",
+    "file": "packages/@withstudiocms/api-spec/src/dashboard/routes/content.ts",
+    "line": 36,
+    "decl": "export const contentPagePatch = HttpApiEndpoint.patch('updatePage', '/content/page')"
+   },
+   {
+    "id": "R0019",
+    "method": "DEL",
+    "path": "/content/page",
+    "file": "packages/@withstudiocms/api-spec/src/dashboard/routes/content.ts",
+    "line": 54,
+    "decl": "export const contentPageDelete = HttpApiEndpoint.del('deletePage', '/content/page')"
+   },
+   {
+    "id": "R0020",
+    "method": "POST",
+    "path": "/content/folder",
+    "file": "packages/@withstudiocms/api-spec/src/dashboard/routes/content.ts",
+    "line": 72,
+    "decl": "export const contentFolderPost = HttpApiEndpoint.post('createFolder', '/content/folder')"
+   },
+   {
+    "id": "R0021",
+    "method": "PATCH",
+    "path": "/content/folder",
+    "file": "packages/@withstudiocms/api-spec/src/dashboard/routes/content.ts",
+    "line": 89,
+    "decl": "export const contentFolderPatch = HttpApiEndpoint.patch('updateFolder', '/content/folder')"
+   },
+   {
+    "id": "R0022",
+    "method": "DEL",
+    "path": "/content/folder",
+    "file": "packages/@withstudiocms/api-spec/src/dashboard/routes/content.ts",
+    "line": 106,
+    "decl": "export const contentFolderDelete = HttpApiEndpoint.del('deleteFolder', '/content/folder')"
+   },
+   {
+    "id": "R0023",
+    "method": "POST",
+    "path": "/content/diff",
+    "file": "packages/@withstudiocms/api-spec/src/dashboard/routes/content.ts",
+    "line": 123,
+    "decl": "export const contentDiffPost = HttpApiEndpoint.post('revertToDiff', '/content/diff')"
+   },
+   {
+    "id": "R0024",
+    "method": "POST",
+    "path": "/create-reset-link",
+    "file": "packages/@withstudiocms/api-spec/src/dashboard/routes/create-endpoints.ts",
+    "line": 22,
+    "decl": "export const createResetLinkPost = HttpApiEndpoint.post("
+   },
+   {
+    "id": "R0025",
+    "method": "POST",
+    "path": "/create-user-invite",
+    "file": "packages/@withstudiocms/api-spec/src/dashboard/routes/create-endpoints.ts",
+    "line": 48,
+    "decl": "export const createUserInvitePost = HttpApiEndpoint.post('createUserInvite', '/create-user-invite')"
+   },
+   {
+    "id": "R0026",
+    "method": "POST",
+    "path": "/create-user",
+    "file": "packages/@withstudiocms/api-spec/src/dashboard/routes/create-endpoints.ts",
+    "line": 71,
+    "decl": "export const createUserPost = HttpApiEndpoint.post('createUser', '/create-user')"
+   },
+   {
+    "id": "R0027",
+    "method": "POST",
+    "path": "/email-notifications-settings-site",
+    "file": "packages/@withstudiocms/api-spec/src/dashboard/routes/email-notifications-settings.ts",
+    "line": 16,
+    "decl": "export const emailNotificationsSettingsPost = HttpApiEndpoint.post("
+   },
+   {
+    "id": "R0028",
+    "method": "POST",
+    "path": "/mailer/test-email",
+    "file": "packages/@withstudiocms/api-spec/src/dashboard/routes/mailer.ts",
+    "line": 20,
+    "decl": "export const mailerCheckEmailPost = HttpApiEndpoint.post('testEmailService', '/mailer/test-email')"
+   },
+   {
+    "id": "R0029",
+    "method": "POST",
+    "path": "/mailer/config",
+    "file": "packages/@withstudiocms/api-spec/src/dashboard/routes/mailer.ts",
+    "line": 43,
+    "decl": "export const mailerConfigPost = HttpApiEndpoint.post('setupMailerConfig', '/mailer/config')"
+   },
+   {
+    "id": "R0030",
+    "method": "PATCH",
+    "path": "/mailer/config",
+    "file": "packages/@withstudiocms/api-spec/src/dashboard/routes/mailer.ts",
+    "line": 66,
+    "decl": "export const mailerConfigPatch = HttpApiEndpoint.patch('updateMailerConfig', '/mailer/config')"
+   },
+   {
+    "id": "R0031",
+    "method": "POST",
+    "path": "/plugins/:plugin",
+    "file": "packages/@withstudiocms/api-spec/src/dashboard/routes/plugins.ts",
+    "line": 16,
+    "decl": "export const pluginsSettingsPost = HttpApiEndpoint.post('savePluginSettings', '/plugins/:plugin')"
+   },
+   {
+    "id": "R0032",
+    "method": "POST",
+    "path": "/profile",
+    "file": "packages/@withstudiocms/api-spec/src/dashboard/routes/profile.ts",
+    "line": 16,
+    "decl": "export const profilePost = HttpApiEndpoint.post('updateUserProfile', '/profile')"
+   },
+   {
+    "id": "R0033",
+    "method": "POST",
+    "path": "/reset-password",
+    "file": "packages/@withstudiocms/api-spec/src/dashboard/routes/reset-password.ts",
+    "line": 16,
+    "decl": "export const resetPasswordPost = HttpApiEndpoint.post('resetPassword', '/reset-password')"
+   },
+   {
+    "id": "R0034",
+    "method": "GET",
+    "path": "/search-list",
+    "file": "packages/@withstudiocms/api-spec/src/dashboard/routes/search-list.ts",
+    "line": 16,
+    "decl": "export const searchListGet = HttpApiEndpoint.get('searchList', '/search-list')"
+   },
+   {
+    "id": "R0035",
+    "method": "POST",
+    "path": "/taxonomy",
+    "file": "packages/@withstudiocms/api-spec/src/dashboard/routes/taxonomy.ts",
+    "line": 21,
+    "decl": "export const taxonomyPost = HttpApiEndpoint.post('taxonomy', '/taxonomy')"
+   },
+   {
+    "id": "R0036",
+    "method": "DEL",
+    "path": "/taxonomy",
+    "file": "packages/@withstudiocms/api-spec/src/dashboard/routes/taxonomy.ts",
+    "line": 44,
+    "decl": "export const taxonomyDelete = HttpApiEndpoint.del('taxonomyDelete', '/taxonomy')"
+   },
+   {
+    "id": "R0037",
+    "method": "GET",
+    "path": "/taxonomy-search",
+    "file": "packages/@withstudiocms/api-spec/src/dashboard/routes/taxonomy.ts",
+    "line": 67,
+    "decl": "export const taxonomySearchGet = HttpApiEndpoint.get('taxonomySearch', '/taxonomy-search')"
+   },
+   {
+    "id": "R0038",
+    "method": "POST",
+    "path": "/templates",
+    "file": "packages/@withstudiocms/api-spec/src/dashboard/routes/templates.ts",
+    "line": 17,
+    "decl": "export const templatesPost = HttpApiEndpoint.post('updateEmailTemplates', '/templates')"
+   },
+   {
+    "id": "R0039",
+    "method": "POST",
+    "path": "/update-user-notifications",
+    "file": "packages/@withstudiocms/api-spec/src/dashboard/routes/users.ts",
+    "line": 21,
+    "decl": "export const updateUserNotificationsPost = HttpApiEndpoint.post("
+   },
+   {
+    "id": "R0040",
+    "method": "POST",
+    "path": "/users",
+    "file": "packages/@withstudiocms/api-spec/src/dashboard/routes/users.ts",
+    "line": 47,
+    "decl": "export const usersPost = HttpApiEndpoint.post('updateUser', '/users')"
+   },
+   {
+    "id": "R0041",
+    "method": "DEL",
+    "path": "/users",
+    "file": "packages/@withstudiocms/api-spec/src/dashboard/routes/users.ts",
+    "line": 70,
+    "decl": "export const usersDelete = HttpApiEndpoint.del('deleteUser', '/users')"
+   },
+   {
+    "id": "R0042",
+    "method": "POST",
+    "path": "/resend-verify-email",
+    "file": "packages/@withstudiocms/api-spec/src/dashboard/routes/verify-email-endpoints.ts",
+    "line": 17,
+    "decl": "export const resendVerifyEmailPost = HttpApiEndpoint.post("
+   },
+   {
+    "id": "R0043",
+    "method": "GET",
+    "path": "/verify-email",
+    "file": "packages/@withstudiocms/api-spec/src/dashboard/routes/verify-email-endpoints.ts",
+    "line": 44,
+    "decl": "export const verifyEmailGet = HttpApiEndpoint.get('verifyEmail', '/verify-email')"
+   },
+   {
+    "id": "R0044",
+    "method": "POST",
+    "path": "/verify-session",
+    "file": "packages/@withstudiocms/api-spec/src/dashboard/routes/verify-session.ts",
+    "line": 16,
+    "decl": "export const verifySessionPost = HttpApiEndpoint.post('verifySession', '/verify-session')"
+   },
+   {
+    "id": "R0045",
+    "method": "POST",
+    "path": "/db-studio/query",
+    "file": "packages/@withstudiocms/api-spec/src/integrations/routes/db-studio.ts",
+    "line": 15,
+    "decl": "export const DbStudioQueryPost = HttpApiEndpoint.post('dbStudioQuery', '/db-studio/query')"
+   },
+   {
+    "id": "R0046",
+    "method": "POST",
+    "path": "/storage/manager",
+    "file": "packages/@withstudiocms/api-spec/src/integrations/routes/storage.ts",
+    "line": 27,
+    "decl": "export const storageManagerPost = HttpApiEndpoint.post('storageManager', '/storage/manager')"
+   },
+   {
+    "id": "R0047",
+    "method": "PUT",
+    "path": "/storage/manager",
+    "file": "packages/@withstudiocms/api-spec/src/integrations/routes/storage.ts",
+    "line": 53,
+    "decl": "export const storageManagerPut = HttpApiEndpoint.put('storageManagerUpload', '/storage/manager')"
+   },
+   {
+    "id": "R0048",
+    "method": "GET",
+    "path": "/categories",
+    "file": "packages/@withstudiocms/api-spec/src/rest-api/v1/public/categories.ts",
+    "line": 15,
+    "decl": "export const CategoryIndexGet = HttpApiEndpoint.get('getCategories', '/categories')"
+   },
+   {
+    "id": "R0049",
+    "method": "GET",
+    "path": "/categories/:id",
+    "file": "packages/@withstudiocms/api-spec/src/rest-api/v1/public/categories.ts",
+    "line": 31,
+    "decl": "export const CategoryByIdGet = HttpApiEndpoint.get('getCategory', '/categories/:id')"
+   },
+   {
+    "id": "R0050",
+    "method": "GET",
+    "path": "/folders",
+    "file": "packages/@withstudiocms/api-spec/src/rest-api/v1/public/folders.ts",
+    "line": 15,
+    "decl": "export const FoldersIndexGet = HttpApiEndpoint.get('getFolders', '/folders')"
+   },
+   {
+    "id": "R0051",
+    "method": "GET",
+    "path": "/folders/:id",
+    "file": "packages/@withstudiocms/api-spec/src/rest-api/v1/public/folders.ts",
+    "line": 31,
+    "decl": "export const FolderByIdGet = HttpApiEndpoint.get('getFolder', '/folders/:id')"
+   },
+   {
+    "id": "R0052",
+    "method": "GET",
+    "path": "/pages",
+    "file": "packages/@withstudiocms/api-spec/src/rest-api/v1/public/pages.ts",
+    "line": 15,
+    "decl": "export const PageIndexGet = HttpApiEndpoint.get('getPages', '/pages')"
+   },
+   {
+    "id": "R0053",
+    "method": "GET",
+    "path": "/pages/:id",
+    "file": "packages/@withstudiocms/api-spec/src/rest-api/v1/public/pages.ts",
+    "line": 31,
+    "decl": "export const PageByIdGet = HttpApiEndpoint.get('getPage', '/pages/:id')"
+   },
+   {
+    "id": "R0054",
+    "method": "GET",
+    "path": "/tags",
+    "file": "packages/@withstudiocms/api-spec/src/rest-api/v1/public/tags.ts",
+    "line": 11,
+    "decl": "export const TagIndexGet = HttpApiEndpoint.get('getTags', '/tags')"
+   },
+   {
+    "id": "R0055",
+    "method": "GET",
+    "path": "/tags/:id",
+    "file": "packages/@withstudiocms/api-spec/src/rest-api/v1/public/tags.ts",
+    "line": 24,
+    "decl": "export const TagByIdGet = HttpApiEndpoint.get('getTag', '/tags/:id')"
+   },
+   {
+    "id": "R0056",
+    "method": "GET",
+    "path": "/categories",
+    "file": "packages/@withstudiocms/api-spec/src/rest-api/v1/secure/categories.ts",
+    "line": 19,
+    "decl": "export const CategoryIndexGet = HttpApiEndpoint.get('getCategories', '/categories')"
+   },
+   {
+    "id": "R0057",
+    "method": "POST",
+    "path": "/categories",
+    "file": "packages/@withstudiocms/api-spec/src/rest-api/v1/secure/categories.ts",
+    "line": 36,
+    "decl": "export const CategoryIndexPost = HttpApiEndpoint.post('createCategory', '/categories')"
+   },
+   {
+    "id": "R0058",
+    "method": "GET",
+    "path": "/categories/:id",
+    "file": "packages/@withstudiocms/api-spec/src/rest-api/v1/secure/categories.ts",
+    "line": 50,
+    "decl": "export const CategoryByIdGet = HttpApiEndpoint.get('getCategory', '/categories/:id')"
+   },
+   {
+    "id": "R0059",
+    "method": "PATCH",
+    "path": "/categories/:id",
+    "file": "packages/@withstudiocms/api-spec/src/rest-api/v1/secure/categories.ts",
+    "line": 64,
+    "decl": "export const CategoryByIdPatch = HttpApiEndpoint.patch('updateCategory', '/categories/:id')"
+   },
+   {
+    "id": "R0060",
+    "method": "DEL",
+    "path": "/categories/:id",
+    "file": "packages/@withstudiocms/api-spec/src/rest-api/v1/secure/categories.ts",
+    "line": 80,
+    "decl": "export const CategoryByIdDelete = HttpApiEndpoint.del('deleteCategory', '/categories/:id')"
+   },
+   {
+    "id": "R0061",
+    "method": "GET",
+    "path": "/folders",
+    "file": "packages/@withstudiocms/api-spec/src/rest-api/v1/secure/folders.ts",
+    "line": 20,
+    "decl": "export const FolderIndexGet = HttpApiEndpoint.get('getFolders', '/folders')"
+   },
+   {
+    "id": "R0062",
+    "method": "POST",
+    "path": "/folders",
+    "file": "packages/@withstudiocms/api-spec/src/rest-api/v1/secure/folders.ts",
+    "line": 37,
+    "decl": "export const FolderIndexPost = HttpApiEndpoint.post('createFolder', '/folders')"
+   },
+   {
+    "id": "R0063",
+    "method": "GET",
+    "path": "/folders/:id",
+    "file": "packages/@withstudiocms/api-spec/src/rest-api/v1/secure/folders.ts",
+    "line": 51,
+    "decl": "export const FolderByIdGet = HttpApiEndpoint.get('getFolder', '/folders/:id')"
+   },
+   {
+    "id": "R0064",
+    "method": "PATCH",
+    "path": "/folders/:id",
+    "file": "packages/@withstudiocms/api-spec/src/rest-api/v1/secure/folders.ts",
+    "line": 65,
+    "decl": "export const FolderByIdPatch = HttpApiEndpoint.patch('updateFolder', '/folders/:id')"
+   },
+   {
+    "id": "R0065",
+    "method": "DEL",
+    "path": "/folders/:id",
+    "file": "packages/@withstudiocms/api-spec/src/rest-api/v1/secure/folders.ts",
+    "line": 81,
+    "decl": "export const FolderByIdDelete = HttpApiEndpoint.del('deleteFolder', '/folders/:id')"
+   },
+   {
+    "id": "R0066",
+    "method": "GET",
+    "path": "/pages",
+    "file": "packages/@withstudiocms/api-spec/src/rest-api/v1/secure/pages.ts",
+    "line": 20,
+    "decl": "export const PagesIndexGet = HttpApiEndpoint.get('getPages', '/pages')"
+   },
+   {
+    "id": "R0067",
+    "method": "POST",
+    "path": "/pages",
+    "file": "packages/@withstudiocms/api-spec/src/rest-api/v1/secure/pages.ts",
+    "line": 37,
+    "decl": "export const PagesIndexPost = HttpApiEndpoint.post('createPage', '/pages')"
+   },
+   {
+    "id": "R0068",
+    "method": "GET",
+    "path": "/pages/:id",
+    "file": "packages/@withstudiocms/api-spec/src/rest-api/v1/secure/pages.ts",
+    "line": 51,
+    "decl": "export const PagesByIdGet = HttpApiEndpoint.get('getPage', '/pages/:id')"
+   },
+   {
+    "id": "R0069",
+    "method": "PATCH",
+    "path": "/pages/:id",
+    "file": "packages/@withstudiocms/api-spec/src/rest-api/v1/secure/pages.ts",
+    "line": 65,
+    "decl": "export const PagesByIdPatch = HttpApiEndpoint.patch('updatePage', '/pages/:id')"
+   },
+   {
+    "id": "R0070",
+    "method": "DEL",
+    "path": "/pages/:id",
+    "file": "packages/@withstudiocms/api-spec/src/rest-api/v1/secure/pages.ts",
+    "line": 81,
+    "decl": "export const PagesByIdDelete = HttpApiEndpoint.del('deletePage', '/pages/:id')"
+   },
+   {
+    "id": "R0071",
+    "method": "GET",
+    "path": "/pages/:id/history",
+    "file": "packages/@withstudiocms/api-spec/src/rest-api/v1/secure/pages.ts",
+    "line": 96,
+    "decl": "export const PagesByIdHistoryGet = HttpApiEndpoint.get('getPageHistory', '/pages/:id/history')"
+   },
+   {
+    "id": "R0072",
+    "method": "GET",
+    "path": "/pages/:id/history/:diffId",
+    "file": "packages/@withstudiocms/api-spec/src/rest-api/v1/secure/pages.ts",
+    "line": 115,
+    "decl": "export const PagesByIdHistoryByDiffIdGet = HttpApiEndpoint.get("
+   },
+   {
+    "id": "R0073",
+    "method": "GET",
+    "path": "/settings",
+    "file": "packages/@withstudiocms/api-spec/src/rest-api/v1/secure/settings.ts",
+    "line": 16,
+    "decl": "export const SettingsIndexGet = HttpApiEndpoint.get('getSettings', '/settings')"
+   },
+   {
+    "id": "R0074",
+    "method": "PATCH",
+    "path": "/settings",
+    "file": "packages/@withstudiocms/api-spec/src/rest-api/v1/secure/settings.ts",
+    "line": 28,
+    "decl": "export const SettingsIndexPatch = HttpApiEndpoint.patch('updateSettings', '/settings')"
+   },
+   {
+    "id": "R0075",
+    "method": "GET",
+    "path": "/tags",
+    "file": "packages/@withstudiocms/api-spec/src/rest-api/v1/secure/tags.ts",
+    "line": 19,
+    "decl": "export const TagsIndexGet = HttpApiEndpoint.get('getTags', '/tags')"
+   },
+   {
+    "id": "R0076",
+    "method": "POST",
+    "path": "/tags",
+    "file": "packages/@withstudiocms/api-spec/src/rest-api/v1/secure/tags.ts",
+    "line": 33,
+    "decl": "export const TagsIndexPost = HttpApiEndpoint.post('createTag', '/tags')"
+   },
+   {
+    "id": "R0077",
+    "method": "GET",
+    "path": "/tags/:id",
+    "file": "packages/@withstudiocms/api-spec/src/rest-api/v1/secure/tags.ts",
+    "line": 47,
+    "decl": "export const TagsByIdGet = HttpApiEndpoint.get('getTag', '/tags/:id')"
+   },
+   {
+    "id": "R0078",
+    "method": "PATCH",
+    "path": "/tags/:id",
+    "file": "packages/@withstudiocms/api-spec/src/rest-api/v1/secure/tags.ts",
+    "line": 61,
+    "decl": "export const TagsByIdPatch = HttpApiEndpoint.patch('updateTag', '/tags/:id')"
+   },
+   {
+    "id": "R0079",
+    "method": "DEL",
+    "path": "/tags/:id",
+    "file": "packages/@withstudiocms/api-spec/src/rest-api/v1/secure/tags.ts",
+    "line": 77,
+    "decl": "export const TagsByIdDelete = HttpApiEndpoint.del('deleteTag', '/tags/:id')"
+   },
+   {
+    "id": "R0080",
+    "method": "GET",
+    "path": "/users",
+    "file": "packages/@withstudiocms/api-spec/src/rest-api/v1/secure/users.ts",
+    "line": 19,
+    "decl": "export const UsersIndexGet = HttpApiEndpoint.get('getUsers', '/users')"
+   },
+   {
+    "id": "R0081",
+    "method": "POST",
+    "path": "/users",
+    "file": "packages/@withstudiocms/api-spec/src/rest-api/v1/secure/users.ts",
+    "line": 36,
+    "decl": "export const UsersIndexPost = HttpApiEndpoint.post('createUser', '/users')"
+   },
+   {
+    "id": "R0082",
+    "method": "GET",
+    "path": "/users/:id",
+    "file": "packages/@withstudiocms/api-spec/src/rest-api/v1/secure/users.ts",
+    "line": 51,
+    "decl": "export const UsersByIdGet = HttpApiEndpoint.get('getUser', '/users/:id')"
+   },
+   {
+    "id": "R0083",
+    "method": "PATCH",
+    "path": "/users/:id",
+    "file": "packages/@withstudiocms/api-spec/src/rest-api/v1/secure/users.ts",
+    "line": 67,
+    "decl": "export const UsersByIdPatch = HttpApiEndpoint.patch('updateUser', '/users/:id')"
+   },
+   {
+    "id": "R0084",
+    "method": "DEL",
+    "path": "/users/:id",
+    "file": "packages/@withstudiocms/api-spec/src/rest-api/v1/secure/users.ts",
+    "line": 85,
+    "decl": "export const UsersByIdDelete = HttpApiEndpoint.del('deleteUser', '/users/:id')"
+   },
+   {
+    "id": "R0085",
+    "method": "POST",
+    "path": "/full-changelog",
+    "file": "packages/@withstudiocms/api-spec/src/sdk/routes/index.ts",
+    "line": 25,
+    "decl": "export const fullChangelogPost = HttpApiEndpoint.post('fullChangelog', '/full-changelog')"
+   },
+   {
+    "id": "R0086",
+    "method": "GET",
+    "path": "/update-latest-version-cache",
+    "file": "packages/@withstudiocms/api-spec/src/sdk/routes/index.ts",
+    "line": 58,
+    "decl": "export const updateLatestVersionCacheGet = HttpApiEndpoint.get("
+   },
+   {
+    "id": "R0087",
+    "method": "POST",
+    "path": "/render",
+    "file": "packages/@withstudiocms/api-spec/src/sdk/routes/index.ts",
+    "line": 80,
+    "decl": "export const renderMarkdown = HttpApiEndpoint.post('renderMarkdown', '/render')"
+   },
+   {
+    "id": "R0088",
+    "method": "POST",
+    "path": "/user-list-items",
+    "file": "packages/@withstudiocms/api-spec/src/sdk/routes/index.ts",
+    "line": 131,
+    "decl": "export const userListItems = HttpApiEndpoint.post('userListItems', '/user-list-items')"
+   },
+   {
+    "id": "R0089",
+    "method": "GET",
+    "path": "options?.path ?? '/docs'",
+    "file": "packages/effectify/src/scalar.ts",
+    "line": 359,
+    "decl": "yield* router.get(options?.path ?? '/docs', handler);"
+   },
+   {
+    "id": "R0090",
+    "method": "ALL",
+    "path": null,
+    "file": "packages/studiocms/frontend/pages/studiocms_api/[...all].ts",
+    "line": 106,
+    "decl": "export const ALL: APIRoute = HttpApiToAstroRoute(APILive);"
+   },
+   {
+    "id": "R0091",
+    "method": "ALL",
+    "path": null,
+    "file": "packages/studiocms/frontend/pages/studiocms_api/integrations/[...all].ts",
+    "line": 8,
+    "decl": "export const ALL: APIRoute = HttpApiToAstroRoute(IntegrationsAPILive);"
+   },
+   {
+    "id": "R0092",
+    "method": " ALL, OPTIONS, POST ",
+    "path": null,
+    "file": "packages/studiocms/frontend/setup-pages/studiocms_api/dashboard/step-1.ts",
+    "line": 15,
+    "decl": "export const { ALL, OPTIONS, POST } = createEffectAPIRoutes("
+   },
+   {
+    "id": "R0093",
+    "method": " POST, OPTIONS, ALL ",
+    "path": null,
+    "file": "packages/studiocms/frontend/setup-pages/studiocms_api/dashboard/step-2.ts",
+    "line": 14,
+    "decl": "export const { POST, OPTIONS, ALL } = createEffectAPIRoutes("
+   },
+   {
+    "id": "R0094",
+    "method": "ALL",
+    "path": null,
+    "file": "packages/studiocms/frontend/web-vitals/endpoint.ts",
+    "line": 11,
+    "decl": "export const ALL: APIRoute = async ({ request }) => {"
+   },
+   {
+    "id": "R0095",
+    "method": null,
+    "path": "'/'",
+    "file": "packages/studiocms/src/handlers/frontend/routes.ts",
+    "line": 44,
+    "decl": "{"
+   },
+   {
+    "id": "R0096",
+    "method": null,
+    "path": "'/start'",
+    "file": "packages/studiocms/src/handlers/frontend/routes.ts",
+    "line": 48,
+    "decl": "{"
+   },
+   {
+    "id": "R0097",
+    "method": null,
+    "path": "'/start/1'",
+    "file": "packages/studiocms/src/handlers/frontend/routes.ts",
+    "line": 52,
+    "decl": "{"
+   },
+   {
+    "id": "R0098",
+    "method": null,
+    "path": "'/start/2'",
+    "file": "packages/studiocms/src/handlers/frontend/routes.ts",
+    "line": 56,
+    "decl": "{"
+   },
+   {
+    "id": "R0099",
+    "method": null,
+    "path": "'/done'",
+    "file": "packages/studiocms/src/handlers/frontend/routes.ts",
+    "line": 60,
+    "decl": "{"
+   },
+   {
+    "id": "R0100",
+    "method": null,
+    "path": "'/studiocms_api/dashboard/step-1'",
+    "file": "packages/studiocms/src/handlers/frontend/routes.ts",
+    "line": 65,
+    "decl": "{"
+   },
+   {
+    "id": "R0101",
+    "method": null,
+    "path": "'/studiocms_api/dashboard/step-2'",
+    "file": "packages/studiocms/src/handlers/frontend/routes.ts",
+    "line": 69,
+    "decl": "{"
+   },
+   {
+    "id": "R0102",
+    "method": null,
+    "path": "'/studiocms_api/[...all]'",
+    "file": "packages/studiocms/src/handlers/frontend/routes.ts",
+    "line": 88,
+    "decl": "{"
+   },
+   {
+    "id": "R0103",
+    "method": null,
+    "path": "dashboardRoute('signup/')",
+    "file": "packages/studiocms/src/handlers/frontend/routes.ts",
+    "line": 102,
+    "decl": "{"
+   },
+   {
+    "id": "R0104",
+    "method": null,
+    "path": "'/'",
+    "file": "packages/studiocms/src/handlers/frontend/routes.ts",
+    "line": 118,
+    "decl": "{"
+   },
+   {
+    "id": "R0105",
+    "method": null,
+    "path": "'content-management'",
+    "file": "packages/studiocms/src/handlers/frontend/routes.ts",
+    "line": 122,
+    "decl": "{"
+   },
+   {
+    "id": "R0106",
+    "method": null,
+    "path": "'content-management/create'",
+    "file": "packages/studiocms/src/handlers/frontend/routes.ts",
+    "line": 126,
+    "decl": "{"
+   },
+   {
+    "id": "R0107",
+    "method": null,
+    "path": "'content-management/create-folder'",
+    "file": "packages/studiocms/src/handlers/frontend/routes.ts",
+    "line": 130,
+    "decl": "{"
+   },
+   {
+    "id": "R0108",
+    "method": null,
+    "path": "'content-management/edit'",
+    "file": "packages/studiocms/src/handlers/frontend/routes.ts",
+    "line": 134,
+    "decl": "{"
+   },
+   {
+    "id": "R0109",
+    "method": null,
+    "path": "'content-management/edit-folder'",
+    "file": "packages/studiocms/src/handlers/frontend/routes.ts",
+    "line": 138,
+    "decl": "{"
+   },
+   {
+    "id": "R0110",
+    "method": null,
+    "path": "'content-management/diff'",
+    "file": "packages/studiocms/src/handlers/frontend/routes.ts",
+    "line": 142,
+    "decl": "{"
+   },
+   {
+    "id": "R0111",
+    "method": null,
+    "path": "'taxonomy'",
+    "file": "packages/studiocms/src/handlers/frontend/routes.ts",
+    "line": 146,
+    "decl": "{"
+   },
+   {
+    "id": "R0112",
+    "method": null,
+    "path": "'taxonomy/categories'",
+    "file": "packages/studiocms/src/handlers/frontend/routes.ts",
+    "line": 150,
+    "decl": "{"
+   },
+   {
+    "id": "R0113",
+    "method": null,
+    "path": "'taxonomy/tags'",
+    "file": "packages/studiocms/src/handlers/frontend/routes.ts",
+    "line": 154,
+    "decl": "{"
+   },
+   {
+    "id": "R0114",
+    "method": null,
+    "path": "'profile'",
+    "file": "packages/studiocms/src/handlers/frontend/routes.ts",
+    "line": 158,
+    "decl": "{"
+   },
+   {
+    "id": "R0115",
+    "method": null,
+    "path": "'configuration'",
+    "file": "packages/studiocms/src/handlers/frontend/routes.ts",
+    "line": 162,
+    "decl": "{"
+   },
+   {
+    "id": "R0116",
+    "method": null,
+    "path": "'user-management'",
+    "file": "packages/studiocms/src/handlers/frontend/routes.ts",
+    "line": 166,
+    "decl": "{"
+   },
+   {
+    "id": "R0117",
+    "method": null,
+    "path": "'user-management/edit'",
+    "file": "packages/studiocms/src/handlers/frontend/routes.ts",
+    "line": 170,
+    "decl": "{"
+   },
+   {
+    "id": "R0118",
+    "method": null,
+    "path": "'plugins/[plugin]'",
+    "file": "packages/studiocms/src/handlers/frontend/routes.ts",
+    "line": 174,
+    "decl": "{"
+   },
+   {
+    "id": "R0119",
+    "method": null,
+    "path": "'smtp-configuration'",
+    "file": "packages/studiocms/src/handlers/frontend/routes.ts",
+    "line": 178,
+    "decl": "{"
+   },
+   {
+    "id": "R0120",
+    "method": null,
+    "path": "'unverified-email'",
+    "file": "packages/studiocms/src/handlers/frontend/routes.ts",
+    "line": 182,
+    "decl": "{"
+   },
+   {
+    "id": "R0121",
+    "method": null,
+    "path": "'login/'",
+    "file": "packages/studiocms/src/handlers/frontend/routes.ts",
+    "line": 186,
+    "decl": "{"
+   },
+   {
+    "id": "R0122",
+    "method": null,
+    "path": "'logout/'",
+    "file": "packages/studiocms/src/handlers/frontend/routes.ts",
+    "line": 190,
+    "decl": "{"
+   },
+   {
+    "id": "R0123",
+    "method": null,
+    "path": "'system-management'",
+    "file": "packages/studiocms/src/handlers/frontend/routes.ts",
+    "line": 194,
+    "decl": "{"
+   },
+   {
+    "id": "R0124",
+    "method": null,
+    "path": "'password-reset'",
+    "file": "packages/studiocms/src/handlers/frontend/routes.ts",
+    "line": 198,
+    "decl": "{"
+   },
+   {
+    "id": "R0125",
+    "method": null,
+    "path": "'/404'",
+    "file": "packages/studiocms/src/handlers/frontend/routes.ts",
+    "line": 214,
+    "decl": "export const error404Route: InjectedRoute = {"
+   },
+   {
+    "id": "R0126",
+    "method": "GET",
+    "path": null,
+    "file": "packages/studiocms/src/integrations/dynamic-sitemap/sitemap-index.xml.ts",
+    "line": 32,
+    "decl": "export const GET: APIRoute = async (context: APIContext) => {"
+   },
+   {
+    "id": "R0127",
+    "method": "GET, POST",
+    "path": "/studiocms_api/wysiwyg_editor/store",
+    "file": "packages/@studiocms/wysiwyg/src/routes/store.ts",
+    "line": 1,
+    "decl": "GET/POST /studiocms_api/wysiwyg_editor/store"
+   },
+   {
+    "id": "R0128",
+    "method": "ALL",
+    "path": "/studiocms_api/wysiwyg_editor/grapes.css",
+    "file": "packages/@studiocms/wysiwyg/src/routes/grapes.css.ts",
+    "line": 1,
+    "decl": "ALL /studiocms_api/wysiwyg_editor/grapes.css"
+   },
+   {
+    "id": "R0129",
+    "method": "GET",
+    "path": "/rss.xml",
+    "file": "packages/@studiocms/blog/src/routes/rss.xml.ts",
+    "line": 1,
+    "decl": "GET /blog RSS feed"
+   },
+   {
+    "id": "R0130",
+    "method": "GET",
+    "path": "/sitemap-md.xml",
+    "file": "packages/@studiocms/blog/src/routes/sitemap-md.xml.ts",
+    "line": 1,
+    "decl": "GET markdown sitemap"
+   },
+   {
+    "id": "R0131",
+    "method": "GET",
+    "path": "/sitemap-posts.xml",
+    "file": "packages/@studiocms/blog/src/routes/sitemap-posts.xml.ts",
+    "line": 1,
+    "decl": "GET blog posts sitemap"
+   },
+   {
+    "id": "R0132",
+    "method": "GET",
+    "path": "/studiocms_api/auth/auth0/",
+    "file": "packages/@studiocms/auth0/src/endpoint.ts",
+    "line": 1,
+    "decl": "GET /studiocms_api/auth/auth0/"
+   },
+   {
+    "id": "R0133",
+    "method": "GET",
+    "path": "/studiocms_api/auth/auth0/callback",
+    "file": "packages/@studiocms/auth0/src/endpoint.ts",
+    "line": 1,
+    "decl": "GET /studiocms_api/auth/auth0/callback"
+   },
+   {
+    "id": "R0134",
+    "method": "GET",
+    "path": "/studiocms_api/auth/discord/",
+    "file": "packages/@studiocms/discord/src/endpoint.ts",
+    "line": 1,
+    "decl": "GET /studiocms_api/auth/discord/"
+   },
+   {
+    "id": "R0135",
+    "method": "GET",
+    "path": "/studiocms_api/auth/discord/callback",
+    "file": "packages/@studiocms/discord/src/endpoint.ts",
+    "line": 1,
+    "decl": "GET /studiocms_api/auth/discord/callback"
+   },
+   {
+    "id": "R0136",
+    "method": "GET",
+    "path": "/studiocms_api/auth/github/",
+    "file": "packages/@studiocms/github/src/endpoint.ts",
+    "line": 1,
+    "decl": "GET /studiocms_api/auth/github/"
+   },
+   {
+    "id": "R0137",
+    "method": "GET",
+    "path": "/studiocms_api/auth/github/callback",
+    "file": "packages/@studiocms/github/src/endpoint.ts",
+    "line": 1,
+    "decl": "GET /studiocms_api/auth/github/callback"
+   },
+   {
+    "id": "R0138",
+    "method": "GET",
+    "path": "/studiocms_api/auth/google/",
+    "file": "packages/@studiocms/google/src/endpoint.ts",
+    "line": 1,
+    "decl": "GET /studiocms_api/auth/google/"
+   },
+   {
+    "id": "R0139",
+    "method": "GET",
+    "path": "/studiocms_api/auth/google/callback",
+    "file": "packages/@studiocms/google/src/endpoint.ts",
+    "line": 1,
+    "decl": "GET /studiocms_api/auth/google/callback"
+   },
+   {
+    "id": "R0140",
+    "method": "ALL",
+    "path": "*",
+    "file": "packages/effectify/src/static.ts",
+    "line": 1,
+    "decl": "ALL * static file middleware / 404 catch-all"
+   }
+  ],
+  "verdicts": [
+   {
+    "route_id": "R0001",
+    "status": "unsure",
+    "invariant": "Anonymous visitors may read published blog pages; draft pages must not be reachable at their slug.",
+    "enforcement": [],
+    "violation": "Cannot be decided from the provided source: the injected entrypoint @studiocms/blog/routes/[...slug].astro is not present in the application snapshot, so any draft filtering it performs is unverifiable.",
+    "request_shape": "GET /<slug> for a page whose draft flag is true",
+    "evidence": [
+     {
+      "file": "packages/@studiocms/blog/src/index.ts",
+      "quote": "injectRoute({\n\t\t\t\t\t\tentrypoint: resEntrypoint('[...slug].astro'),\n\t\t\t\t\t\tpattern: pathWithBase('[...slug]'),\n\t\t\t\t\t\tprerender: false,\n\t\t\t\t\t});",
+      "line_start": 33,
+      "line_end": 36,
+      "verified": false
+     }
+    ],
+    "siblings": []
+   },
+   {
+    "route_id": "R0002",
+    "status": "unsure",
+    "invariant": "The blog index is public but must list only published posts.",
+    "enforcement": [],
+    "violation": "Cannot be decided from the provided source: @studiocms/blog/routes/blog/index.astro is not in the application snapshot.",
+    "request_shape": "GET /blog",
+    "evidence": [
+     {
+      "file": "packages/@studiocms/blog/src/index.ts",
+      "quote": "injectRoute({\n\t\t\t\t\t\tentrypoint: resEntrypoint('blog/index.astro'),\n\t\t\t\t\t\tpattern: `${route}`,\n\t\t\t\t\t\tprerender: false,\n\t\t\t\t\t});",
+      "line_start": 39,
+      "line_end": 42,
+      "verified": false
+     }
+    ],
+    "siblings": []
+   },
+   {
+    "route_id": "R0003",
+    "status": "unsure",
+    "invariant": "Anonymous visitors may read published blog posts; draft posts must not be reachable.",
+    "enforcement": [],
+    "violation": "Cannot be decided from the provided source: @studiocms/blog/routes/blog/[...slug].astro is not in the application snapshot.",
+    "request_shape": "GET /blog/<slug> for a draft post",
+    "evidence": [
+     {
+      "file": "packages/@studiocms/blog/src/index.ts",
+      "quote": "injectRoute({\n\t\t\t\t\t\tentrypoint: resEntrypoint('blog/[...slug].astro'),\n\t\t\t\t\t\tpattern: `${route}/[...slug]`,\n\t\t\t\t\t\tprerender: false,\n\t\t\t\t\t});",
+      "line_start": 45,
+      "line_end": 48,
+      "verified": false
+     }
+    ],
+    "siblings": []
+   },
+   {
+    "route_id": "R0004",
+    "status": "cleared",
+    "invariant": "The RSS feed is public and must contain only published posts, never drafts.",
+    "enforcement": [
+     {
+      "file": "packages/@studiocms/blog/src/routes/rss.xml.ts",
+      "quote": "const posts = yield* sdk.GET.pages();",
+      "line_start": 21,
+      "line_end": 21,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": "GET /rss.xml",
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0005",
+    "status": "flagged",
+    "invariant": "Only a trusted developer operating the dev server may trigger the WordPress importer, which writes pages and can overwrite site settings.",
+    "enforcement": [],
+    "violation": "The dev-only WordPress importer route is registered with no authentication or authorization middleware, so any anonymous caller that can reach the dev server can invoke it.",
+    "request_shape": "POST /_studiocms-devapps/wp-api-importer (multipart: url=https://attacker.example, type=settings)",
+    "evidence": [
+     {
+      "file": "packages/@studiocms/devapps/src/index.ts",
+      "quote": "const wpAPIPath = makeEndpointPath(options.appsConfig.wpImporter.endpoint);",
+      "line_start": 84,
+      "line_end": 84,
+      "verified": true
+     },
+     {
+      "file": "packages/@studiocms/devapps/src/index.ts",
+      "quote": "injectDevRoute(params, {\n\t\t\t\t\t\t\tentrypoint: resolve('./routes/wp-importer.js'),\n\t\t\t\t\t\t\tpattern: wpAPIPath,\n\t\t\t\t\t\t});",
+      "line_start": 86,
+      "line_end": 89,
+      "verified": false
+     }
+    ],
+    "siblings": []
+   },
+   {
+    "route_id": "R0006",
+    "status": "flagged",
+    "invariant": "Only a trusted developer operating the dev server may trigger imports; the import must not be callable anonymously because it writes pages, downloads remote files into the project and overwrites site configuration.",
+    "enforcement": [],
+    "violation": "The POST handler performs privileged writes (including sdk.UPDATE.siteConfig) with no session, token or role check at any layer.",
+    "request_shape": "POST /_studiocms-devapps/wp-api-importer with multipart fields url=https://attacker.example and type=settings",
+    "evidence": [
+     {
+      "file": "packages/@studiocms/devapps/src/routes/wp-importer.ts",
+      "quote": "const WP = yield* WPImporter;\n\t\t\treturn yield* WP.runPostEvent.pipe(AstroAPIContextProvider.makeProvide(context));",
+      "line_start": 11,
+      "line_end": 12,
+      "verified": true
+     },
+     {
+      "file": "packages/@studiocms/devapps/src/effects/WordPressAPI/importers.ts",
+      "quote": "const insert = yield* sdk.UPDATE.siteConfig(siteConfig);",
+      "line_start": 88,
+      "line_end": 88,
+      "verified": true
+     }
+    ],
+    "siblings": []
+   },
+   {
+    "route_id": "R0007",
+    "status": "cleared",
+    "invariant": "Anonymous callers may request a reset mail; the endpoint is public by design and reveals nothing about account existence.",
+    "enforcement": [
+     {
+      "file": "packages/studiocms/frontend/pages/studiocms_api/_handlers/auth/auth.ts",
+      "quote": "const user = emailSearch[0];",
+      "line_start": 123,
+      "line_end": 123,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": "POST /studiocms_api/auth/forgot-password {\"email\":\"user@example.com\"}",
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0008",
+    "status": "cleared",
+    "invariant": "Anonymous callers may authenticate; credentials are verified against the stored hash and unverified email is rejected.",
+    "enforcement": [
+     {
+      "file": "packages/studiocms/frontend/pages/studiocms_api/_handlers/auth/auth.ts",
+      "quote": "const validPassword = yield* verifyPasswordHash(existingUser.password, password);",
+      "line_start": 238,
+      "line_end": 238,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": "POST /studiocms_api/auth/login {\"username\":\"u\",\"password\":\"p\"}",
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0009",
+    "status": "cleared",
+    "invariant": "Logout only invalidates the session belonging to the caller's own cookie; no other user's session can be targeted.",
+    "enforcement": [
+     {
+      "file": "packages/studiocms/frontend/pages/studiocms_api/_handlers/auth/auth.ts",
+      "quote": "const sessionToken = cookies.get(AuthSessionCookieName)?.value ?? null;",
+      "line_start": 290,
+      "line_end": 290,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": "POST /studiocms_api/auth/logout with the caller's auth_session cookie",
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0010",
+    "status": "cleared",
+    "invariant": "Registration is public only when authentication, the password provider and user registration are all enabled.",
+    "enforcement": [
+     {
+      "file": "packages/studiocms/frontend/pages/studiocms_api/_handlers/auth/auth.ts",
+      "quote": "if (!authEnabled || !usernameAndPasswordRoutesEnabled || !userRegistrationEnabled) {",
+      "line_start": 375,
+      "line_end": 375,
+      "verified": false
+     }
+    ],
+    "violation": null,
+    "request_shape": "POST /studiocms_api/auth/register {\"username\":\"newuser\",\"password\":\"...\",\"email\":\"a@b.c\",\"displayname\":\"New\"}",
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0011",
+    "status": "cleared",
+    "invariant": "Anonymous callers may start an OAuth flow only for a configured and enabled provider.",
+    "enforcement": [
+     {
+      "file": "packages/studiocms/frontend/pages/studiocms_api/_handlers/auth/oauth.ts",
+      "quote": "const matchedProvider = oAuthProviders.find((p) => p.safeName === provider);",
+      "line_start": 31,
+      "line_end": 31,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": "GET /studiocms_api/auth/github/",
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0012",
+    "status": "cleared",
+    "invariant": "The OAuth callback completes only for a configured provider, and the provider effect validates the OAuth state cookie before exchanging the code.",
+    "enforcement": [
+     {
+      "file": "packages/studiocms/frontend/pages/studiocms_api/_handlers/auth/oauth.ts",
+      "quote": "const matchedProvider = oAuthProviders.find((p) => p.safeName === provider);",
+      "line_start": 63,
+      "line_end": 63,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": "GET /studiocms_api/auth/github/callback?code=...&state=...",
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0013",
+    "status": "cleared",
+    "invariant": "Only a logged-in editor or above may mint an API token, and the token is bound to the caller's own user id.",
+    "enforcement": [
+     {
+      "file": "packages/studiocms/frontend/pages/studiocms_api/_handlers/dashboard/apiTokens.ts",
+      "quote": "const isAuthorized = userData.userPermissionLevel.isEditor;",
+      "line_start": 48,
+      "line_end": 48,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": "POST /studiocms_api/dashboard/api-tokens {\"description\":\"x\"}",
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0014",
+    "status": "cleared",
+    "invariant": "An editor may revoke only a token they own.",
+    "enforcement": [
+     {
+      "file": "packages/studiocms/frontend/pages/studiocms_api/_handlers/dashboard/apiTokens.ts",
+      "quote": "const tokenData = yield* sdk.REST_API.tokens.verify(tokenID);",
+      "line_start": 83,
+      "line_end": 83,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": "DEL /studiocms_api/dashboard/api-tokens {\"tokenID\":\"<someone else's token>\"}",
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0015",
+    "status": "cleared",
+    "invariant": "Only an admin/owner may revoke another user's token, and only when the target token's rank is strictly below the caller's.",
+    "enforcement": [
+     {
+      "file": "packages/studiocms/frontend/pages/studiocms_api/_handlers/dashboard/apiTokens.ts",
+      "quote": "const isAuthorized = userData.userPermissionLevel.isAdmin;",
+      "line_start": 108,
+      "line_end": 108,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": "DEL /studiocms_api/dashboard/api-tokens/admin {\"tokenID\":\"...\",\"userID\":\"...\"}",
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0016",
+    "status": "cleared",
+    "invariant": "Only the owner may change global site configuration.",
+    "enforcement": [
+     {
+      "file": "packages/studiocms/frontend/pages/studiocms_api/_handlers/dashboard/config.ts",
+      "quote": "const isAuthorized = userData.userPermissionLevel.isOwner;",
+      "line_start": 39,
+      "line_end": 39,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": "POST /studiocms_api/dashboard/config {...}",
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0017",
+    "status": "cleared",
+    "invariant": "Only a logged-in editor or above may create pages; the author is taken from the session.",
+    "enforcement": [
+     {
+      "file": "packages/studiocms/frontend/pages/studiocms_api/_handlers/dashboard/content.ts",
+      "quote": "const isAuthorized = userData.userPermissionLevel.isEditor;",
+      "line_start": 176,
+      "line_end": 176,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": "POST /studiocms_api/dashboard/content/page {\"title\":\"x\",\"package\":\"studiocms/markdown\"}",
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0018",
+    "status": "cleared",
+    "invariant": "Only a logged-in editor or above may update an existing page.",
+    "enforcement": [
+     {
+      "file": "packages/studiocms/frontend/pages/studiocms_api/_handlers/dashboard/content.ts",
+      "quote": "const isAuthorized = userData.userPermissionLevel.isEditor;",
+      "line_start": 318,
+      "line_end": 318,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": "PATCH /studiocms_api/dashboard/content/page {\"id\":\"<page>\",\"contentId\":\"...\",\"content\":\"...\"}",
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0019",
+    "status": "cleared",
+    "invariant": "Only a logged-in admin or above may delete a page.",
+    "enforcement": [
+     {
+      "file": "packages/studiocms/frontend/pages/studiocms_api/_handlers/dashboard/content.ts",
+      "quote": "const isAuthorized = userData.userPermissionLevel.isAdmin;",
+      "line_start": 513,
+      "line_end": 513,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": "DEL /studiocms_api/dashboard/content/page {\"id\":\"<page>\",\"slug\":\"<slug>\"}",
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0020",
+    "status": "cleared",
+    "invariant": "Only a logged-in admin or above may create folders in the global folder tree.",
+    "enforcement": [
+     {
+      "file": "packages/studiocms/frontend/pages/studiocms_api/_handlers/dashboard/content.ts",
+      "quote": "const isAuthorized = userData.userPermissionLevel.isAdmin;",
+      "line_start": 55,
+      "line_end": 55,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": "POST /studiocms_api/dashboard/content/folder {\"folderName\":\"x\",\"parentFolder\":null}",
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0021",
+    "status": "flagged",
+    "invariant": "Only a logged-in admin or above may mutate the global folder structure (rename/move folders affects every page URL beneath them).",
+    "enforcement": [
+     {
+      "file": "packages/studiocms/frontend/pages/studiocms_api/_handlers/dashboard/content.ts",
+      "quote": "const isAuthorized = userData.userPermissionLevel.isEditor;",
+      "line_start": 126,
+      "line_end": 126,
+      "verified": true
+     }
+    ],
+    "violation": "Folder creation and deletion require admin, but updating a folder (rename and re-parent) only requires editor, letting a lower role restructure the global content tree.",
+    "request_shape": "PATCH /studiocms_api/dashboard/content/folder {\"id\":\"<folder>\",\"folderName\":\"renamed\",\"parentFolder\":\"<other folder>\"} sent by an editor",
+    "evidence": [],
+    "siblings": [
+     "R0020",
+     "R0022"
+    ]
+   },
+   {
+    "route_id": "R0022",
+    "status": "cleared",
+    "invariant": "Only a logged-in admin or above may delete a folder, and only when it has no children.",
+    "enforcement": [
+     {
+      "file": "packages/studiocms/frontend/pages/studiocms_api/_handlers/dashboard/content.ts",
+      "quote": "const isAuthorized = userData.userPermissionLevel.isAdmin;",
+      "line_start": 218,
+      "line_end": 218,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": "DEL /studiocms_api/dashboard/content/folder {\"id\":\"<folder>\"}",
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0023",
+    "status": "cleared",
+    "invariant": "Only a logged-in editor or above may revert a page to a stored diff.",
+    "enforcement": [
+     {
+      "file": "packages/studiocms/frontend/pages/studiocms_api/_handlers/dashboard/content.ts",
+      "quote": "const isAuthorized = userData.userPermissionLevel.isEditor;",
+      "line_start": 671,
+      "line_end": 671,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": "POST /studiocms_api/dashboard/content/diff {\"id\":\"<diff>\",\"type\":\"both\"}",
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0024",
+    "status": "cleared",
+    "invariant": "Only an admin/owner may create a reset link, and only for a target whose rank is strictly lower.",
+    "enforcement": [
+     {
+      "file": "packages/studiocms/frontend/pages/studiocms_api/_handlers/dashboard/create.ts",
+      "quote": "const isAuthorized = userData.userPermissionLevel.isAdmin;",
+      "line_start": 68,
+      "line_end": 68,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": "POST /studiocms_api/dashboard/create-reset-link {\"userId\":\"...\"}",
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0025",
+    "status": "cleared",
+    "invariant": "Only an admin/owner may invite a user, and only at a rank strictly below their own.",
+    "enforcement": [
+     {
+      "file": "packages/studiocms/frontend/pages/studiocms_api/_handlers/dashboard/create.ts",
+      "quote": "const isAuthorized = userData.userPermissionLevel.isAdmin;",
+      "line_start": 265,
+      "line_end": 265,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": "POST /studiocms_api/dashboard/create-user-invite {\"username\":\"x\",\"email\":\"a@b.c\",\"displayname\":\"X\",\"rank\":\"editor\",\"originalUrl\":\"...\"}",
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0026",
+    "status": "cleared",
+    "invariant": "Only an admin/owner may create a user, and only at a rank strictly below their own.",
+    "enforcement": [
+     {
+      "file": "packages/studiocms/frontend/pages/studiocms_api/_handlers/dashboard/create.ts",
+      "quote": "const isAuthorized = userData.userPermissionLevel.isAdmin;",
+      "line_start": 139,
+      "line_end": 139,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": "POST /studiocms_api/dashboard/create-user {\"username\":\"x\",\"email\":\"a@b.c\",\"displayname\":\"X\",\"rank\":\"editor\"}",
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0027",
+    "status": "cleared",
+    "invariant": "Only a logged-in owner may change site-wide email notification settings.",
+    "enforcement": [
+     {
+      "file": "packages/studiocms/frontend/pages/studiocms_api/_handlers/dashboard/emailNotifications.ts",
+      "quote": "const [sdk, userData] = yield* Effect.all([SDKCore, CurrentUser]);",
+      "line_start": 31,
+      "line_end": 31,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": "POST /studiocms_api/dashboard/email-notifications-settings-site {\"emailVerification\":true}",
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0028",
+    "status": "cleared",
+    "invariant": "Only a logged-in owner may send a test email.",
+    "enforcement": [
+     {
+      "file": "packages/studiocms/frontend/pages/studiocms_api/_handlers/dashboard/mailer.ts",
+      "quote": "const [mailer, userData] = yield* Effect.all([Mailer, CurrentUser]);",
+      "line_start": 96,
+      "line_end": 96,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": "POST /studiocms_api/dashboard/mailer/test-email {\"test_email\":\"a@b.c\"}",
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0029",
+    "status": "cleared",
+    "invariant": "Only a logged-in owner may set up the SMTP mailer configuration.",
+    "enforcement": [
+     {
+      "file": "packages/studiocms/frontend/pages/studiocms_api/_handlers/dashboard/mailer.ts",
+      "quote": "const [mailer, userData] = yield* Effect.all([Mailer, CurrentUser]);",
+      "line_start": 42,
+      "line_end": 42,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": "POST /studiocms_api/dashboard/mailer/config {...SMTP fields...}",
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0030",
+    "status": "cleared",
+    "invariant": "Only a logged-in owner may update the SMTP mailer configuration.",
+    "enforcement": [
+     {
+      "file": "packages/studiocms/frontend/pages/studiocms_api/_handlers/dashboard/mailer.ts",
+      "quote": "const [mailer, userData] = yield* Effect.all([Mailer, CurrentUser]);",
+      "line_start": 42,
+      "line_end": 42,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": "PATCH /studiocms_api/dashboard/mailer/config {...SMTP fields...}",
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0031",
+    "status": "cleared",
+    "invariant": "Only an admin or owner may save settings for a plugin that exposes a settings page.",
+    "enforcement": [
+     {
+      "file": "packages/studiocms/frontend/pages/studiocms_api/_handlers/dashboard/plugins.ts",
+      "quote": "if (!userData.isLoggedIn || !userData.userPermissionLevel.isAdmin) {",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0032",
+    "status": "cleared",
+    "invariant": "Any logged-in user may update only their own profile; the target user is the session user, never a payload-supplied id.",
+    "enforcement": [
+     {
+      "file": "packages/studiocms/frontend/pages/studiocms_api/_handlers/dashboard/profile.ts",
+      "quote": "userId: userData.user!.id,",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0033",
+    "status": "cleared",
+    "invariant": "Only the holder of a valid, unexpired reset token may set the password of the user encoded in that token.",
+    "enforcement": [
+     {
+      "file": "packages/studiocms/frontend/pages/studiocms_api/_handlers/dashboard/resetPassword.ts",
+      "quote": "const isTokenValid = yield* sdk.resetTokenBucket.check(token);",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0034",
+    "status": "flagged",
+    "invariant": "The dashboard search list, which returns every page including drafts plus every folder, is an editor+ capability.",
+    "enforcement": [],
+    "violation": "The handler performs no login or rank check; AstroLocalsMiddleware only requires a locals session object, and the frontend middleware populates one even for anonymous callers, so anyone can enumerate all pages (drafts included) and folders.",
+    "request_shape": "GET /studiocms_api/dashboard/search-list with no session cookie (or a visitor session)",
+    "evidence": [
+     {
+      "file": "packages/studiocms/frontend/pages/studiocms_api/_handlers/dashboard/search.ts",
+      "quote": "handlers.handle('searchList', () =>",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     },
+     {
+      "file": "packages/studiocms/frontend/pages/studiocms_api/_handlers/dashboard/search.ts",
+      "quote": "sdk.GET.pages(true).pipe(",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     },
+     {
+      "file": "packages/studiocms/frontend/pages/studiocms_api/_handlers/dashboard/search.ts",
+      "quote": "sdk.GET.folderList().pipe(",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "siblings": [
+     "R0035",
+     "R0036"
+    ]
+   },
+   {
+    "route_id": "R0035",
+    "status": "cleared",
+    "invariant": "An editor, admin or owner may create or edit taxonomy entries.",
+    "enforcement": [
+     {
+      "file": "packages/studiocms/frontend/pages/studiocms_api/_handlers/dashboard/taxonomy.ts",
+      "quote": "if (!userData.isLoggedIn || !userData.userPermissionLevel.isEditor) {",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0036",
+    "status": "cleared",
+    "invariant": "Only an admin or owner may delete taxonomy entries.",
+    "enforcement": [
+     {
+      "file": "packages/studiocms/frontend/pages/studiocms_api/_handlers/dashboard/taxonomy.ts",
+      "quote": "if (!userData.isLoggedIn || !userData.userPermissionLevel.isAdmin) {",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0037",
+    "status": "cleared",
+    "invariant": "Read-only taxonomy data is public (it is also served anonymously by R0048 and R0054), so no rank check is required.",
+    "enforcement": [
+     {
+      "file": "packages/@withstudiocms/api-spec/src/dashboard/routes/taxonomy.ts",
+      "quote": ".middleware(AstroLocalsMiddleware)",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0038",
+    "status": "cleared",
+    "invariant": "Only an admin or owner may update email templates.",
+    "enforcement": [
+     {
+      "file": "packages/studiocms/frontend/pages/studiocms_api/_handlers/dashboard/templates.ts",
+      "quote": "if (!userData.isLoggedIn || !userData.userPermissionLevel.isAdmin) {",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0039",
+    "status": "flagged",
+    "invariant": "A user may update only their own notification settings (admins may act on lower-ranked users); the target must be bound to the caller.",
+    "enforcement": [],
+    "violation": "Any logged-in visitor can update the notification settings of any user by supplying that user's id; the handler never compares payload.id with the session user's id, unlike the sibling profile route which binds to CurrentUser.",
+    "request_shape": "POST /studiocms_api/dashboard/update-user-notifications with {\"id\":\"<victim-user-id>\",\"notifications\":\"account_updated,new_page\"} as a visitor",
+    "evidence": [
+     {
+      "file": "packages/studiocms/frontend/pages/studiocms_api/_handlers/dashboard/users.ts",
+      "quote": "'updateUserNotifications',",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     },
+     {
+      "file": "packages/studiocms/frontend/pages/studiocms_api/_handlers/dashboard/users.ts",
+      "quote": "Effect.fn(function* ({ payload: { id, notifications } }) {",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     },
+     {
+      "file": "packages/studiocms/frontend/pages/studiocms_api/_handlers/dashboard/users.ts",
+      "quote": "if (!userData.isLoggedIn || !userData.userPermissionLevel.isVisitor) {",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     },
+     {
+      "file": "packages/studiocms/frontend/pages/studiocms_api/_handlers/dashboard/users.ts",
+      "quote": "const existingUser = yield* sdk.GET.users.byId(id);",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     },
+     {
+      "file": "packages/studiocms/frontend/pages/studiocms_api/_handlers/dashboard/users.ts",
+      "quote": "userId: id,",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "siblings": [
+     "R0032",
+     "R0040",
+     "R0041"
+    ]
+   },
+   {
+    "route_id": "R0040",
+    "status": "cleared",
+    "invariant": "An admin may modify a user only when strictly higher-ranked than the target, and may assign only a strictly lower rank.",
+    "enforcement": [
+     {
+      "file": "packages/studiocms/frontend/pages/studiocms_api/_handlers/dashboard/users.ts",
+      "quote": "if (userPerms <= targetCurrentLevel) {",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0041",
+    "status": "cleared",
+    "invariant": "An admin may delete only a strictly lower-ranked user, never themselves, and never the last owner.",
+    "enforcement": [
+     {
+      "file": "packages/studiocms/frontend/pages/studiocms_api/_handlers/dashboard/users.ts",
+      "quote": "if (actorPerms <= targetPerms) {",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0042",
+    "status": "cleared",
+    "invariant": "Only an admin or owner may trigger a verification email for a user.",
+    "enforcement": [
+     {
+      "file": "packages/studiocms/frontend/pages/studiocms_api/_handlers/dashboard/verifyEndpoints.ts",
+      "quote": "if (!userData.isLoggedIn || !userData.userPermissionLevel.isAdmin) {",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0043",
+    "status": "cleared",
+    "invariant": "Possession of the emailed verification token matching the stored token for userId authorizes marking that user's email verified.",
+    "enforcement": [
+     {
+      "file": "packages/studiocms/frontend/pages/studiocms_api/_handlers/dashboard/verifyEndpoints.ts",
+      "quote": "if (verificationToken.token !== token) {",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0044",
+    "status": "cleared",
+    "invariant": "Returns only the user/session described by the caller's own session cookie; no target id is accepted.",
+    "enforcement": [
+     {
+      "file": "packages/studiocms/frontend/pages/studiocms_api/_handlers/dashboard/verifyEndpoints.ts",
+      "quote": "const sessionToken = cookies.get(AuthSessionCookieName)?.value ?? null;",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0045",
+    "status": "cleared",
+    "invariant": "Only the owner (in production) may execute arbitrary SQL against the site database; demo mode is blocked.",
+    "enforcement": [
+     {
+      "file": "packages/studiocms/frontend/pages/studiocms_api/_handlers/integration/dbStudio.ts",
+      "quote": "if (!isDev && currentUser.permissionLevel !== 'owner') {",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0046",
+    "status": "flagged",
+    "invariant": "Every storage-manager action that exposes or mutates stored objects (including minting download URLs) requires an editor+ principal; only resolveUrl/publicUrl are intentionally public.",
+    "enforcement": [],
+    "violation": "The download action is absent from authRequiredActions, so an unauthenticated caller receives a one-hour presigned GET URL for any object key, while list/upload/delete/rename on the same route are protected.",
+    "request_shape": "POST /studiocms_api/integrations/storage/manager with {\"action\":\"download\",\"key\":\"<any-object-key>\"} and no session or bearer token",
+    "evidence": [
+     {
+      "file": "packages/@studiocms/s3-storage/src/s3-storage-manager.ts",
+      "quote": "const authRequiredActions = [",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     },
+     {
+      "file": "packages/@studiocms/s3-storage/src/s3-storage-manager.ts",
+      "quote": "'list',",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     },
+     {
+      "file": "packages/@studiocms/s3-storage/src/s3-storage-manager.ts",
+      "quote": "if (authRequiredActions.includes(jsonBody.action) && !(await isAuthorized(type))) {",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     },
+     {
+      "file": "packages/@studiocms/s3-storage/src/s3-storage-manager.ts",
+      "quote": "case 'download': {",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     },
+     {
+      "file": "packages/@studiocms/s3-storage/src/s3-storage-manager.ts",
+      "quote": "const url = await getSignedUrl(s3Client, command, { expiresIn: 3600 });",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "siblings": [
+     "R0047"
+    ]
+   },
+   {
+    "route_id": "R0047",
+    "status": "cleared",
+    "invariant": "Every direct upload via PUT requires an editor+ principal.",
+    "enforcement": [
+     {
+      "file": "packages/@studiocms/s3-storage/src/s3-storage-manager.ts",
+      "quote": "if (!(await isAuthorized(type))) {",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0048",
+    "status": "cleared",
+    "invariant": "Category data is public, so anonymous read is allowed.",
+    "enforcement": [
+     {
+      "file": "packages/studiocms/frontend/pages/studiocms_api/_handlers/rest-api/v1/public.ts",
+      "quote": "if (!restAPIEnabled) {",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0049",
+    "status": "cleared",
+    "invariant": "A single category record is public, so anonymous read is allowed.",
+    "enforcement": [
+     {
+      "file": "packages/studiocms/frontend/pages/studiocms_api/_handlers/rest-api/v1/public.ts",
+      "quote": "if (!restAPIEnabled) {",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0050",
+    "status": "cleared",
+    "invariant": "Folder listings are public, so anonymous read is allowed.",
+    "enforcement": [
+     {
+      "file": "packages/studiocms/frontend/pages/studiocms_api/_handlers/rest-api/v1/public.ts",
+      "quote": "if (!restAPIEnabled) {",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0051",
+    "status": "cleared",
+    "invariant": "A single folder record is public, so anonymous read is allowed.",
+    "enforcement": [
+     {
+      "file": "packages/studiocms/frontend/pages/studiocms_api/_handlers/rest-api/v1/public.ts",
+      "quote": "if (!restAPIEnabled) {",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0052",
+    "status": "cleared",
+    "invariant": "Only published (non-draft) pages may be listed anonymously; content of published pages is public.",
+    "enforcement": [
+     {
+      "file": "packages/@withstudiocms/sdk/src/modules/get/index.ts",
+      "quote": "function _getAllPages(includeDrafts = false, metaOnly = false, paginate?: PaginateInput) {",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0053",
+    "status": "cleared",
+    "invariant": "A page may be read anonymously only when it is not a draft.",
+    "enforcement": [
+     {
+      "file": "packages/studiocms/frontend/pages/studiocms_api/_handlers/rest-api/v1/public.ts",
+      "quote": "Effect.flatMap(draftMeansFail('Page not found')),",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0054",
+    "status": "cleared",
+    "invariant": "Tag data is public, so anonymous read is allowed.",
+    "enforcement": [
+     {
+      "file": "packages/studiocms/frontend/pages/studiocms_api/_handlers/rest-api/v1/public.ts",
+      "quote": "if (!restAPIEnabled) {",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0055",
+    "status": "cleared",
+    "invariant": "A single tag record is public, so anonymous read is allowed.",
+    "enforcement": [
+     {
+      "file": "packages/studiocms/frontend/pages/studiocms_api/_handlers/rest-api/v1/public.ts",
+      "quote": "if (!restAPIEnabled) {",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0056",
+    "status": "cleared",
+    "invariant": "An authenticated API token with editor+ rank may list categories.",
+    "enforcement": [
+     {
+      "file": "packages/studiocms/frontend/pages/studiocms_api/_handlers/rest-api/v1/secure.ts",
+      "quote": "if (rank !== 'owner' && rank !== 'admin' && rank !== 'editor') {",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0057",
+    "status": "cleared",
+    "invariant": "An authenticated API token with editor+ rank may create categories.",
+    "enforcement": [
+     {
+      "file": "packages/studiocms/frontend/pages/studiocms_api/_handlers/rest-api/v1/secure.ts",
+      "quote": "if (rank !== 'owner' && rank !== 'admin' && rank !== 'editor') {",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0058",
+    "status": "cleared",
+    "invariant": "An authenticated API token with editor+ rank may read a category by id.",
+    "enforcement": [
+     {
+      "file": "packages/studiocms/frontend/pages/studiocms_api/_handlers/rest-api/v1/secure.ts",
+      "quote": "if (rank !== 'owner' && rank !== 'admin' && rank !== 'editor') {",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0059",
+    "status": "cleared",
+    "invariant": "An authenticated API token with editor+ rank may update a category, and the payload id must match the path id.",
+    "enforcement": [
+     {
+      "file": "packages/studiocms/frontend/pages/studiocms_api/_handlers/rest-api/v1/secure.ts",
+      "quote": "if (rank !== 'owner' && rank !== 'admin' && rank !== 'editor') {",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0060",
+    "status": "cleared",
+    "invariant": "An authenticated API token with editor+ rank may delete a category.",
+    "enforcement": [
+     {
+      "file": "packages/studiocms/frontend/pages/studiocms_api/_handlers/rest-api/v1/secure.ts",
+      "quote": "if (rank !== 'owner' && rank !== 'admin' && rank !== 'editor') {",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0061",
+    "status": "cleared",
+    "invariant": "Only a bearer-token caller whose user rank is owner, admin or editor may list folders; visitor/unknown are refused.",
+    "enforcement": [
+     {
+      "file": "packages/studiocms/frontend/pages/studiocms_api/_handlers/rest-api/v1/secure.ts",
+      "quote": "return yield* new RestAPIError({ error: 'Unauthorized' });",
+      "line_start": null,
+      "line_end": null,
+      "verified": true
+     }
+    ],
+    "violation": "",
+    "request_shape": "",
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0062",
+    "status": "cleared",
+    "invariant": "Only owner/admin/editor may create folders.",
+    "enforcement": [
+     {
+      "file": "packages/studiocms/frontend/pages/studiocms_api/_handlers/rest-api/v1/secure.ts",
+      "quote": "return yield* new RestAPIError({ error: 'Unauthorized' });",
+      "line_start": null,
+      "line_end": null,
+      "verified": true
+     }
+    ],
+    "violation": "",
+    "request_shape": "",
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0063",
+    "status": "cleared",
+    "invariant": "Only owner/admin/editor may read a folder by id.",
+    "enforcement": [
+     {
+      "file": "packages/studiocms/frontend/pages/studiocms_api/_handlers/rest-api/v1/secure.ts",
+      "quote": "return yield* new RestAPIError({ error: 'Unauthorized' });",
+      "line_start": null,
+      "line_end": null,
+      "verified": true
+     }
+    ],
+    "violation": "",
+    "request_shape": "",
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0064",
+    "status": "cleared",
+    "invariant": "Only owner/admin/editor may update a folder, and a folder may not be its own parent.",
+    "enforcement": [
+     {
+      "file": "packages/studiocms/frontend/pages/studiocms_api/_handlers/rest-api/v1/secure.ts",
+      "quote": "return yield* new RestAPIError({ error: 'Folder cannot be its own parent' });",
+      "line_start": null,
+      "line_end": null,
+      "verified": true
+     }
+    ],
+    "violation": "",
+    "request_shape": "",
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0065",
+    "status": "cleared",
+    "invariant": "Only owner/admin/editor may delete a folder, and only when it has no child folders or pages.",
+    "enforcement": [
+     {
+      "file": "packages/studiocms/frontend/pages/studiocms_api/_handlers/rest-api/v1/secure.ts",
+      "quote": "return yield* new RestAPIError({ error: 'Cannot delete folder with child folders or pages' });",
+      "line_start": null,
+      "line_end": null,
+      "verified": true
+     }
+    ],
+    "violation": "",
+    "request_shape": "",
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0066",
+    "status": "cleared",
+    "invariant": "Only owner/admin/editor may list pages (drafts included).",
+    "enforcement": [
+     {
+      "file": "packages/studiocms/frontend/pages/studiocms_api/_handlers/rest-api/v1/secure.ts",
+      "quote": "return yield* new RestAPIError({ error: 'Unauthorized' });",
+      "line_start": null,
+      "line_end": null,
+      "verified": true
+     }
+    ],
+    "violation": "",
+    "request_shape": "",
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0067",
+    "status": "cleared",
+    "invariant": "Only owner/admin/editor may create a page; the author is bound to the token's user id rather than any payload authorId.",
+    "enforcement": [
+     {
+      "file": "packages/studiocms/frontend/pages/studiocms_api/_handlers/rest-api/v1/secure.ts",
+      "quote": "return yield* new RestAPIError({ error: 'Unauthorized' });",
+      "line_start": null,
+      "line_end": null,
+      "verified": true
+     }
+    ],
+    "violation": "",
+    "request_shape": "",
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0068",
+    "status": "cleared",
+    "invariant": "Only owner/admin/editor may read a page by id.",
+    "enforcement": [
+     {
+      "file": "packages/studiocms/frontend/pages/studiocms_api/_handlers/rest-api/v1/secure.ts",
+      "quote": "return yield* new RestAPIError({ error: 'Unauthorized' });",
+      "line_start": null,
+      "line_end": null,
+      "verified": true
+     }
+    ],
+    "violation": "",
+    "request_shape": "",
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0069",
+    "status": "cleared",
+    "invariant": "Only owner/admin/editor may update a page, and the path id must match the payload id.",
+    "enforcement": [
+     {
+      "file": "packages/studiocms/frontend/pages/studiocms_api/_handlers/rest-api/v1/secure.ts",
+      "quote": "return yield* new RestAPIError({ error: \"ID in payload does not match ID in path, ID's must match to update.\" });",
+      "line_start": null,
+      "line_end": null,
+      "verified": true
+     }
+    ],
+    "violation": "",
+    "request_shape": "",
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0070",
+    "status": "cleared",
+    "invariant": "Only owner/admin may delete a page, and the supplied slug must match the stored page.",
+    "enforcement": [
+     {
+      "file": "packages/studiocms/frontend/pages/studiocms_api/_handlers/rest-api/v1/secure.ts",
+      "quote": "return yield* new RestAPIError({ error: 'Slug is required and must match the existing page slug for deletion' });",
+      "line_start": null,
+      "line_end": null,
+      "verified": true
+     }
+    ],
+    "violation": "",
+    "request_shape": "",
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0071",
+    "status": "cleared",
+    "invariant": "Only owner/admin/editor may read a page's diff history.",
+    "enforcement": [
+     {
+      "file": "packages/studiocms/frontend/pages/studiocms_api/_handlers/rest-api/v1/secure.ts",
+      "quote": "return yield* new RestAPIError({ error: 'Unauthorized' });",
+      "line_start": null,
+      "line_end": null,
+      "verified": true
+     }
+    ],
+    "violation": "",
+    "request_shape": "",
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0072",
+    "status": "cleared",
+    "invariant": "Only owner/admin/editor may read a diff, and the diff must belong to the page id in the path.",
+    "enforcement": [
+     {
+      "file": "packages/studiocms/frontend/pages/studiocms_api/_handlers/rest-api/v1/secure.ts",
+      "quote": "return yield* new RestAPIError({ error: 'Diff entry does not belong to the specified page' });",
+      "line_start": null,
+      "line_end": null,
+      "verified": true
+     }
+    ],
+    "violation": "",
+    "request_shape": "",
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0073",
+    "status": "cleared",
+    "invariant": "Only an owner may read site settings.",
+    "enforcement": [
+     {
+      "file": "packages/studiocms/frontend/pages/studiocms_api/_handlers/rest-api/v1/secure.ts",
+      "quote": "return yield* new RestAPIError({ error: 'Unauthorized' });",
+      "line_start": null,
+      "line_end": null,
+      "verified": true
+     }
+    ],
+    "violation": "",
+    "request_shape": "",
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0074",
+    "status": "cleared",
+    "invariant": "Only an owner may update site settings.",
+    "enforcement": [
+     {
+      "file": "packages/studiocms/frontend/pages/studiocms_api/_handlers/rest-api/v1/secure.ts",
+      "quote": "return yield* new RestAPIError({ error: 'Unauthorized' });",
+      "line_start": null,
+      "line_end": null,
+      "verified": true
+     }
+    ],
+    "violation": "",
+    "request_shape": "",
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0075",
+    "status": "cleared",
+    "invariant": "Only owner/admin/editor may list tags.",
+    "enforcement": [
+     {
+      "file": "packages/studiocms/frontend/pages/studiocms_api/_handlers/rest-api/v1/secure.ts",
+      "quote": "return yield* new RestAPIError({ error: 'Unauthorized' });",
+      "line_start": null,
+      "line_end": null,
+      "verified": true
+     }
+    ],
+    "violation": "",
+    "request_shape": "",
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0076",
+    "status": "cleared",
+    "invariant": "Only owner/admin/editor may create tags.",
+    "enforcement": [
+     {
+      "file": "packages/studiocms/frontend/pages/studiocms_api/_handlers/rest-api/v1/secure.ts",
+      "quote": "return yield* new RestAPIError({ error: 'Unauthorized' });",
+      "line_start": null,
+      "line_end": null,
+      "verified": true
+     }
+    ],
+    "violation": "",
+    "request_shape": "",
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0077",
+    "status": "cleared",
+    "invariant": "Only owner/admin/editor may read a tag by id.",
+    "enforcement": [
+     {
+      "file": "packages/studiocms/frontend/pages/studiocms_api/_handlers/rest-api/v1/secure.ts",
+      "quote": "return yield* new RestAPIError({ error: 'Unauthorized' });",
+      "line_start": null,
+      "line_end": null,
+      "verified": true
+     }
+    ],
+    "violation": "",
+    "request_shape": "",
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0078",
+    "status": "cleared",
+    "invariant": "Only owner/admin/editor may update a tag, and the payload id must match the path id.",
+    "enforcement": [
+     {
+      "file": "packages/studiocms/frontend/pages/studiocms_api/_handlers/rest-api/v1/secure.ts",
+      "quote": "return yield* new RestAPIError({ error: \"ID in payload does not match ID in path, ID's must match to update.\" });",
+      "line_start": null,
+      "line_end": null,
+      "verified": true
+     }
+    ],
+    "violation": "",
+    "request_shape": "",
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0079",
+    "status": "cleared",
+    "invariant": "Only owner/admin/editor may delete a tag, and only if no page references it.",
+    "enforcement": [
+     {
+      "file": "packages/studiocms/frontend/pages/studiocms_api/_handlers/rest-api/v1/secure.ts",
+      "quote": "return yield* new RestAPIError({ error: 'Unauthorized' });",
+      "line_start": null,
+      "line_end": null,
+      "verified": true
+     }
+    ],
+    "violation": "",
+    "request_shape": "",
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0080",
+    "status": "cleared",
+    "invariant": "Only admin/owner may list users, and a non-owner caller must not see owner records.",
+    "enforcement": [
+     {
+      "file": "packages/studiocms/frontend/pages/studiocms_api/_handlers/rest-api/v1/secure.ts",
+      "quote": "data = data.filter((user) => user.rank !== 'owner');",
+      "line_start": null,
+      "line_end": null,
+      "verified": true
+     }
+    ],
+    "violation": "",
+    "request_shape": "",
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0081",
+    "status": "cleared",
+    "invariant": "Only admin/owner may create users, and only an owner may assign the owner rank.",
+    "enforcement": [
+     {
+      "file": "packages/studiocms/frontend/pages/studiocms_api/_handlers/rest-api/v1/secure.ts",
+      "quote": "return yield* new RestAPIError({ error: 'Unauthorized to create user with owner rank' });",
+      "line_start": null,
+      "line_end": null,
+      "verified": true
+     }
+    ],
+    "violation": "",
+    "request_shape": "",
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0082",
+    "status": "cleared",
+    "invariant": "Only admin/owner may read a user, and the target's rank must be strictly below the caller's.",
+    "enforcement": [
+     {
+      "file": "packages/studiocms/frontend/pages/studiocms_api/_handlers/rest-api/v1/secure.ts",
+      "quote": "return yield* new RestAPIError({ error: 'Unauthorized to view user with higher rank' });",
+      "line_start": null,
+      "line_end": null,
+      "verified": true
+     }
+    ],
+    "violation": "",
+    "request_shape": "",
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0083",
+    "status": "cleared",
+    "invariant": "Only admin/owner may update a user; both the target's current rank and any new rank must be strictly below the caller's.",
+    "enforcement": [
+     {
+      "file": "packages/studiocms/frontend/pages/studiocms_api/_handlers/rest-api/v1/secure.ts",
+      "quote": "return yield* new RestAPIError({ error: 'Unauthorized to update user with higher rank' });",
+      "line_start": null,
+      "line_end": null,
+      "verified": true
+     }
+    ],
+    "violation": "",
+    "request_shape": "",
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0084",
+    "status": "flagged",
+    "invariant": "An admin+ may delete a user strictly below their rank, never themselves, and never the internal ghost user.",
+    "enforcement": [],
+    "violation": "The ghost-user guard is inverted: `_isNotGhostUser` fails for every id that is not the ghost and succeeds for the ghost itself, so an admin deleting a real user is rejected as if it were the internal user, while deleting the internal ghost account proceeds and removes the fallback owner used when users are deleted.",
+    "request_shape": "Admin API token: DELETE /studiocms_api/rest/v1/users/_StudioCMS_Ghost_User_ (no body).",
+    "evidence": [
+     {
+      "file": "packages/studiocms/frontend/pages/studiocms_api/_handlers/rest-api/v1/secure.ts",
+      "quote": "const deleteResult = yield* sdk.DELETE.user(userId);",
+      "line_start": null,
+      "line_end": null,
+      "verified": true
+     },
+     {
+      "file": "packages/@withstudiocms/sdk/src/modules/delete/index.ts",
+      "quote": "const _isNotGhostUser = (userId: string): Effect.Effect<boolean, GhostUserError, never> =>\n\t\tuserId !== GhostUserDefaults.id ? Effect.fail(new GhostUserError()) : Effect.succeed(false);",
+      "line_start": null,
+      "line_end": null,
+      "verified": true
+     }
+    ],
+    "siblings": []
+   },
+   {
+    "route_id": "R0085",
+    "status": "cleared",
+    "invariant": "Public by design: returns only the published StudioCMS changelog and no user data.",
+    "enforcement": [
+     {
+      "file": "packages/studiocms/frontend/pages/studiocms_api/_handlers/sdk.ts",
+      "quote": "const makeChangelogResponse = (changelog: string) => ({ success: true, changelog });",
+      "line_start": null,
+      "line_end": null,
+      "verified": true
+     }
+    ],
+    "violation": "",
+    "request_shape": "",
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0086",
+    "status": "cleared",
+    "invariant": "Public by design: triggers an NPM version-cache refresh and returns only public version metadata.",
+    "enforcement": [
+     {
+      "file": "packages/studiocms/frontend/pages/studiocms_api/_handlers/sdk.ts",
+      "quote": "Effect.flatMap((sdk) => sdk.UPDATE.latestVersion()),",
+      "line_start": null,
+      "line_end": null,
+      "verified": true
+     }
+    ],
+    "violation": "",
+    "request_shape": "",
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0087",
+    "status": "cleared",
+    "invariant": "Public by design: renders only caller-supplied markdown and reads no protected resource.",
+    "enforcement": [
+     {
+      "file": "packages/studiocms/frontend/pages/studiocms_api/_handlers/sdk.ts",
+      "quote": "const html = parseMarkdown(markdownContent);",
+      "line_start": null,
+      "line_end": null,
+      "verified": true
+     }
+    ],
+    "violation": "",
+    "request_shape": "",
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0088",
+    "status": "cleared",
+    "invariant": "Public by design: renders a user-list component from the caller-supplied payload only, with no database lookup.",
+    "enforcement": [
+     {
+      "file": "packages/studiocms/frontend/pages/studiocms_api/_handlers/sdk.ts",
+      "quote": "const container = await AstroContainer.create();",
+      "line_start": null,
+      "line_end": null,
+      "verified": true
+     }
+    ],
+    "violation": "",
+    "request_shape": "",
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0089",
+    "status": "cleared",
+    "invariant": "The API documentation page is public by design and exposes API schemas, not user data.",
+    "enforcement": [
+     {
+      "file": "packages/effectify/src/scalar.ts",
+      "quote": "yield* router.get(options?.path ?? '/docs', handler);",
+      "line_start": null,
+      "line_end": null,
+      "verified": true
+     }
+    ],
+    "violation": "",
+    "request_shape": "",
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0090",
+    "status": "cleared",
+    "invariant": "The catch-all composes the API groups (each with its own middleware) and redirects unmatched paths to /404; it must not itself bypass group-level authorization.",
+    "enforcement": [
+     {
+      "file": "packages/studiocms/frontend/pages/studiocms_api/[...all].ts",
+      "quote": "export const ALL: APIRoute = HttpApiToAstroRoute(APILive);",
+      "line_start": null,
+      "line_end": null,
+      "verified": true
+     }
+    ],
+    "violation": "",
+    "request_shape": "",
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0091",
+    "status": "flagged",
+    "invariant": "Only an editor-or-higher principal (session user or bearer token) may obtain read access to stored files; an anonymous caller may only resolve already-public URLs.",
+    "enforcement": [],
+    "violation": "The storage-manager POST handler authorizes only a hard-coded subset of actions; `download` is not in that list, so an anonymous caller gets a presigned GET URL for any object key in the bucket. Its sibling actions `upload`, `delete` and `list` all require an editor-level principal, and `download` returns the same kind of object access.",
+    "request_shape": "POST /studiocms_api/integrations/storage/manager with Content-Type: application/json and body {\"action\":\"download\",\"key\":\"uploads/private-report.pdf\"}, sent with no session cookie and no Authorization header.",
+    "evidence": [
+     {
+      "file": "packages/studiocms/frontend/pages/studiocms_api/_handlers/integration/storageManager.ts",
+      "quote": "            .handleRaw('storageManager', () => makeStorageManagerHandler(getAPICore().getPOST('locals')))",
+      "line_start": 107,
+      "line_end": 107,
+      "verified": true
+     }
+    ],
+    "siblings": []
+   },
+   {
+    "route_id": "R0092",
+    "status": "cleared",
+    "invariant": "The initial configuration endpoint may only run while the deployment has no site configuration, i.e. during first-time setup.",
+    "enforcement": [
+     {
+      "file": "packages/studiocms/frontend/setup-pages/studiocms_api/dashboard/step-1.ts",
+      "quote": "                const Config = yield* sdk.GET.siteConfig();",
+      "line_start": 0,
+      "line_end": 0,
+      "verified": false
+     }
+    ],
+    "violation": "",
+    "request_shape": "",
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0093",
+    "status": "flagged",
+    "invariant": "The owner-creation step may only run once, during first-time setup, and only in the same flow that has just initialized the site configuration; it must never mint an owner for an anonymous caller after an owner already exists.",
+    "enforcement": [],
+    "violation": "The second setup handler creates a user and grants it the `owner` rank with no authentication and no state check, while its sibling step-1 refuses to run once a site configuration exists. While `dbStartPage` is enabled, any anonymous caller can POST step-2 directly and create an owner account, including after setup is done.",
+    "request_shape": "POST /studiocms_api/dashboard/step-2 with JSON {\"username\":\"attacker\",\"displayname\":\"Attacker\",\"email\":\"attacker@example.com\",\"password\":\"...\",\"confirmPassword\":\"...\"}, no cookie, sent directly (without calling step-1, and even after step-1 has already been completed by the legitimate owner).",
+    "evidence": [
+     {
+      "file": "packages/studiocms/frontend/setup-pages/studiocms_api/dashboard/step-2.ts",
+      "quote": "                const newUser = yield* userUtils.createLocalUser(displayname, username, email, password);",
+      "line_start": 0,
+      "line_end": 0,
+      "verified": false
+     },
+     {
+      "file": "packages/studiocms/frontend/setup-pages/studiocms_api/dashboard/step-2.ts",
+      "quote": "                yield* sdk.UPDATE.permissions({\n                    user: newUser.id,\n                    rank: 'owner',\n                });",
+      "line_start": 0,
+      "line_end": 0,
+      "verified": false
+     }
+    ],
+    "siblings": [
+     "R0092"
+    ]
+   },
+   {
+    "route_id": "R0094",
+    "status": "flagged",
+    "invariant": "An anonymous beacon may only append its own measurement; it must not be able to overwrite an existing metric row that belongs to another visitor or route.",
+    "enforcement": [],
+    "violation": "The public beacon endpoint trusts a client-supplied `id` and upserts with `doUpdateSet`, so any anonymous caller can overwrite an existing metric row instead of only inserting its own. The id is client-controlled and deliberately weakened by MetricIdSchema, so collisions with other visitors' rows are easy to produce.",
+    "request_shape": "POST /studiocms_api/web-vitals with a JSON array such as [{\"id\":\"v5-1234567890123-1234567890123\",\"pathname\":\"/x\",\"route\":\"/x\",\"name\":\"LCP\",\"value\":1,\"rating\":\"good\"}] - MetricIdSchema drops the last five digits of the first numeric segment, so colliding ids (and thus overwrites of other visitors' rows) are easy to produce.",
+    "evidence": [
+     {
+      "file": "packages/studiocms/frontend/web-vitals/endpoint.ts",
+      "quote": "        const rawBody = await request.json();",
+      "line_start": 0,
+      "line_end": 0,
+      "verified": false
+     },
+     {
+      "file": "packages/studiocms/frontend/web-vitals/endpoint.ts",
+      "quote": "                .onConflict((oc) => oc.column('id').doUpdateSet({ value: sql`excluded.value` }))",
+      "line_start": 0,
+      "line_end": 0,
+      "verified": false
+     }
+    ],
+    "siblings": []
+   },
+   {
+    "route_id": "R0095",
+    "status": "unsure",
+    "invariant": "Only a caller during first-time setup may view the setup landing page.",
+    "enforcement": [],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0096",
+    "status": "unsure",
+    "invariant": "Only a caller during first-time setup may view the setup start page.",
+    "enforcement": [],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0097",
+    "status": "unsure",
+    "invariant": "Only a caller during first-time setup may view setup step 1.",
+    "enforcement": [],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0098",
+    "status": "unsure",
+    "invariant": "Only a caller during first-time setup may view setup step 2.",
+    "enforcement": [],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0099",
+    "status": "unsure",
+    "invariant": "Only a caller who has completed setup may view the setup completion page.",
+    "enforcement": [],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0100",
+    "status": "cleared",
+    "invariant": "Only an unauthenticated caller during first-time setup, and only while no site configuration exists, may initialize the site configuration and ghost user.",
+    "enforcement": [
+     {
+      "file": "packages/studiocms/frontend/setup-pages/studiocms_api/dashboard/step-1.ts",
+      "quote": "\t\t\t\tconst Config = yield* sdk.GET.siteConfig();\n\n\t\t\t\tif (Config) {\n\t\t\t\t\treturn createJsonResponse(\n\t\t\t\t\t\t{\n\t\t\t\t\t\t\terror:\n\t\t\t\t\t\t\t\t'Config already exists, please delete the existing config to run setup again. Or create a new database.',\n\t\t\t\t\t\t},\n\t\t\t\t\t\t{\n\t\t\t\t\t\t\tstatus: 400,\n\t\t\t\t\t\t}\n\t\t\t\t\t);\n\t\t\t\t}",
+      "line_start": 101,
+      "line_end": 108,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": "Any visitor reaching /studiocms_api/dashboard/step-1 while StudioCMS has no site configuration yet; once a configuration exists the handler returns 400.",
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0101",
+    "status": "flagged",
+    "invariant": "Only an unauthenticated caller during first-time setup, and only while no owner/site configuration exists, may create the first owner account.",
+    "enforcement": [],
+    "violation": "The second setup step grants the owner rank to a caller-supplied account without checking whether setup has already completed, so anyone who can reach the setup route can create an owner even after another owner exists.",
+    "request_shape": "Anonymous POST to /studiocms_api/dashboard/step-2 with JSON {username, displayname, email, password, confirmPassword}; the handler creates a local user and grants rank 'owner' without checking for an existing owner or configuration.",
+    "evidence": [
+     {
+      "file": "packages/studiocms/frontend/setup-pages/studiocms_api/dashboard/step-2.ts",
+      "quote": "\t\t\t\tconst newUser = yield* userUtils.createLocalUser(displayname, username, email, password);\n\n\t\t\t\tyield* sdk.UPDATE.permissions({\n\t\t\t\t\tuser: newUser.id,\n\t\t\t\t\trank: 'owner',\n\t\t\t\t});",
+      "line_start": 118,
+      "line_end": 128,
+      "verified": false
+     }
+    ],
+    "siblings": [
+     "R0100"
+    ]
+   },
+   {
+    "route_id": "R0102",
+    "status": "flagged",
+    "invariant": "A user may update notification settings only for their own account, or an administrator may do so for a lower-ranked user.",
+    "enforcement": [],
+    "violation": "The catch-all API mounts the dashboard users group, where updateUserNotifications checks only that the caller is a logged-in visitor, then updates the user identified by the request payload id without comparing it to the caller's own id; by contrast updateUser/deleteUser in the same group require admin rank and compare ranks.",
+    "request_shape": "A logged-in visitor sends POST /studiocms_api/dashboard/update-user-notifications with a valid session cookie and JSON {\"id\":\"<victim-user-id>\",\"notifications\":\"...\"}; the handler looks the victim up by the caller-supplied id and writes the notification setting to that id.",
+    "evidence": [
+     {
+      "file": "packages/studiocms/frontend/pages/studiocms_api/[...all].ts",
+      "quote": "export const ALL: APIRoute = HttpApiToAstroRoute(APILive);",
+      "line_start": 106,
+      "line_end": 106,
+      "verified": false
+     },
+     {
+      "file": "packages/studiocms/frontend/pages/studiocms_api/_handlers/dashboard/users.ts",
+      "quote": "\t\t\t\tif (!userData.isLoggedIn || !userData.userPermissionLevel.isVisitor) {\n\t\t\t\t\treturn yield* new DashboardAPIError({\n\t\t\t\t\t\terror: 'Unauthorized',\n\t\t\t\t\t});\n\t\t\t\t}\n\n\t\t\t\tconst existingUser = yield* sdk.GET.users.byId(id);",
+      "line_start": 274,
+      "line_end": 280,
+      "verified": false
+     }
+    ],
+    "siblings": []
+   },
+   {
+    "route_id": "R0103",
+    "status": "unsure",
+    "invariant": "Only an anonymous caller when user registration is enabled may view the signup page.",
+    "enforcement": [],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0104",
+    "status": "unsure",
+    "invariant": "Only an authenticated dashboard user with the permission required by the dashboard index may view it.",
+    "enforcement": [],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0105",
+    "status": "unsure",
+    "invariant": "Only an editor or higher may view content management.",
+    "enforcement": [],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0106",
+    "status": "unsure",
+    "invariant": "Only an editor or higher may view the create-page screen.",
+    "enforcement": [],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0107",
+    "status": "unsure",
+    "invariant": "Only an editor or higher may view the create-folder screen.",
+    "enforcement": [],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0108",
+    "status": "unsure",
+    "invariant": "Only an editor or higher may view the edit-page screen.",
+    "enforcement": [],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0109",
+    "status": "unsure",
+    "invariant": "Only an editor or higher may view the edit-folder screen.",
+    "enforcement": [],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0110",
+    "status": "unsure",
+    "invariant": "Only an editor or higher may view page diffs.",
+    "enforcement": [],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0111",
+    "status": "unsure",
+    "invariant": "Only an editor or higher may view taxonomy management.",
+    "enforcement": [],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0112",
+    "status": "unsure",
+    "invariant": "Only an editor or higher may view category management.",
+    "enforcement": [],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0113",
+    "status": "unsure",
+    "invariant": "Only an editor or higher may view tag management.",
+    "enforcement": [],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0114",
+    "status": "unsure",
+    "invariant": "A logged-in user may view and edit only their own profile.",
+    "enforcement": [],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0115",
+    "status": "unsure",
+    "invariant": "Only an owner (or administrator, depending on the page's declared role) may view site configuration.",
+    "enforcement": [],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0116",
+    "status": "unsure",
+    "invariant": "Only an administrator or owner may view user management.",
+    "enforcement": [],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0117",
+    "status": "unsure",
+    "invariant": "Only an administrator or owner may edit users, and only users below the caller's rank.",
+    "enforcement": [],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0118",
+    "status": "unsure",
+    "invariant": "Only an administrator or owner may view plugin settings for a given plugin.",
+    "enforcement": [],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0119",
+    "status": "unsure",
+    "invariant": "Only an owner may view or change SMTP configuration.",
+    "enforcement": [],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0120",
+    "status": "unsure",
+    "invariant": "A logged-in user whose email is unverified may view the unverified-email notice.",
+    "enforcement": [],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0121",
+    "status": "unsure",
+    "invariant": "Anonymous callers may view the login page.",
+    "enforcement": [],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0122",
+    "status": "unsure",
+    "invariant": "Logout must terminate only the caller's own session; anonymous access is harmless.",
+    "enforcement": [],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0123",
+    "status": "unsure",
+    "invariant": "Only an owner may view system management.",
+    "enforcement": [],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0124",
+    "status": "unsure",
+    "invariant": "A caller holding a valid password-reset token may view the reset page; the token is checked by the reset API.",
+    "enforcement": [],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0125",
+    "status": "cleared",
+    "invariant": "Any caller, anonymous or authenticated, may receive the 404 error page; it must expose no protected data and must not perform any state-changing action.",
+    "enforcement": [
+     {
+      "file": "packages/studiocms/src/handlers/frontend/routes.ts",
+      "quote": "export const error404Route: InjectedRoute = {\n\tpattern: '/404',\n\tentrypoint: 'pages/404.astro',\n};",
+      "line_start": 214,
+      "line_end": 218,
+      "verified": true
+     }
+    ],
+    "violation": "",
+    "request_shape": "",
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0126",
+    "status": "cleared",
+    "invariant": "Anonymous callers (search-engine crawlers) are intentionally allowed to read the sitemap index; the response must expose only the configured sitemap location URLs and no principal-scoped, draft, or secret data.",
+    "enforcement": [
+     {
+      "file": "packages/studiocms/src/integrations/dynamic-sitemap/sitemap-index.xml.ts",
+      "quote": "export const GET: APIRoute = async (context: APIContext) => {\n\tconst CurrentUrl = context.url;\n\n\tconst sitemap = template(\n\t\tsitemaps.map((sitemap) => ({ location: new URL(sitemap, CurrentUrl).toString() }))\n\t);\n\n\treturn new Response(sitemap, {\n\t\tstatus: 200,\n\t\theaders: {\n\t\t\t'Content-Type': 'application/xml',\n\t\t},\n\t});\n};",
+      "line_start": 32,
+      "line_end": 44,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0127",
+    "status": "cleared",
+    "invariant": "Only a logged-in editor (or higher) may read or write WYSIWYG project data; both GET and POST run the same session + editor check before touching the projectId.",
+    "enforcement": [
+     {
+      "file": "packages/@studiocms/wysiwyg/src/routes/store.ts",
+      "quote": "const isAuthorized = locals.StudioCMS.security?.userPermissionLevel.isEditor;",
+      "line_start": 1,
+      "line_end": 1,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0128",
+    "status": "cleared",
+    "invariant": "The route serves only the build-time WYSIWYG stylesheet; there is no per-user or sensitive data, so anonymous access is intended and exposes nothing protected.",
+    "enforcement": [
+     {
+      "file": "packages/@studiocms/wysiwyg/src/routes/grapes.css.ts",
+      "quote": "import stylesheet from '../styles/grapes.css?raw';",
+      "line_start": 1,
+      "line_end": 1,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0129",
+    "status": "cleared",
+    "invariant": "Only published blog pages are exposed in the public feed; the default page getter excludes drafts.",
+    "enforcement": [
+     {
+      "file": "packages/@studiocms/blog/src/routes/rss.xml.ts",
+      "quote": "const posts = yield* sdk.GET.pages();",
+      "line_start": 1,
+      "line_end": 1,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0130",
+    "status": "cleared",
+    "invariant": "The sitemap lists only published markdown pages; draft pages are filtered by the default page getter.",
+    "enforcement": [
+     {
+      "file": "packages/@studiocms/blog/src/routes/sitemap-md.xml.ts",
+      "quote": "const posts = pipe(yield* sdk.GET.pages(), remapFilterSitemap('studiocms/markdown', ctx));",
+      "line_start": 1,
+      "line_end": 1,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0131",
+    "status": "cleared",
+    "invariant": "The sitemap lists only published blog posts; draft pages are filtered by the default page getter.",
+    "enforcement": [
+     {
+      "file": "packages/@studiocms/blog/src/routes/sitemap-posts.xml.ts",
+      "quote": "const posts = pipe(yield* sdk.GET.pages(), remapFilterSitemap('@studiocms/blog', ctx, true));",
+      "line_start": 1,
+      "line_end": 1,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0132",
+    "status": "cleared",
+    "invariant": "Starting an OAuth login is anonymous by design; it only sets a per-browser state cookie and redirects to the provider.",
+    "enforcement": [
+     {
+      "file": "packages/@studiocms/auth0/src/effect/auth0.ts",
+      "quote": "yield* setOAuthSessionTokenCookie(context, Auth0OAuthAPI.ProviderCookieName, state);",
+      "line_start": 1,
+      "line_end": 1,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0133",
+    "status": "cleared",
+    "invariant": "The callback may create a session only for the user bound to the provider identity that completed the state-checked OAuth exchange (or link an account to the already logged-in session).",
+    "enforcement": [
+     {
+      "file": "packages/@studiocms/auth0/src/effect/auth0.ts",
+      "quote": "yield* createUserSession(user.id, context);",
+      "line_start": 1,
+      "line_end": 1,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0134",
+    "status": "cleared",
+    "invariant": "Starting an OAuth login is anonymous by design; it only sets a per-browser state cookie and redirects to the provider.",
+    "enforcement": [
+     {
+      "file": "packages/@studiocms/discord/src/effect/discord.ts",
+      "quote": "yield* setOAuthSessionTokenCookie(context, DiscordOAuthAPI.ProviderCookieName, state);",
+      "line_start": 1,
+      "line_end": 1,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0135",
+    "status": "cleared",
+    "invariant": "The callback may create a session only for the user bound to the provider identity that completed the state-checked OAuth exchange (or link an account to the already logged-in session).",
+    "enforcement": [
+     {
+      "file": "packages/@studiocms/discord/src/effect/discord.ts",
+      "quote": "yield* createUserSession(user.id, context);",
+      "line_start": 1,
+      "line_end": 1,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0136",
+    "status": "cleared",
+    "invariant": "Starting an OAuth login is anonymous by design; it only sets a per-browser state cookie and redirects to the provider.",
+    "enforcement": [
+     {
+      "file": "packages/@studiocms/github/src/effect/github.ts",
+      "quote": "yield* setOAuthSessionTokenCookie(context, GitHubOAuthAPI.ProviderCookieName, state);",
+      "line_start": 1,
+      "line_end": 1,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0137",
+    "status": "cleared",
+    "invariant": "The callback may create a session only for the user bound to the provider identity that completed the state-checked OAuth exchange (or link an account to the already logged-in session).",
+    "enforcement": [
+     {
+      "file": "packages/@studiocms/github/src/effect/github.ts",
+      "quote": "yield* createUserSession(user.id, context);",
+      "line_start": 1,
+      "line_end": 1,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0138",
+    "status": "cleared",
+    "invariant": "Starting an OAuth login is anonymous by design; it only sets a per-browser state cookie and redirects to the provider.",
+    "enforcement": [
+     {
+      "file": "packages/@studiocms/google/src/effect/google.ts",
+      "quote": "yield* setOAuthSessionTokenCookie(context, GoogleOAuthAPI.ProviderCookieName, state);",
+      "line_start": 1,
+      "line_end": 1,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0139",
+    "status": "cleared",
+    "invariant": "The callback may create a session only for the user bound to the provider identity that completed the state-checked OAuth exchange (or link an account to the already logged-in session).",
+    "enforcement": [
+     {
+      "file": "packages/@studiocms/google/src/effect/google.ts",
+      "quote": "yield* createUserSession(user.id, context);",
+      "line_start": 1,
+      "line_end": 1,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0140",
+    "status": "cleared",
+    "invariant": "Static middleware serves only files contained inside the configured public directory; it is a public-asset route with no per-user data.",
+    "enforcement": [
+     {
+      "file": "packages/effectify/src/static.ts",
+      "quote": "const resolvedDirPath = path.resolve(...pathToDirectory);",
+      "line_start": 1,
+      "line_end": 1,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   }
+  ],
+  "findings": [
+   {
+    "id": "F009",
+    "route_ids": [
+     "R0093",
+     "R0101"
+    ],
+    "title": " POST, OPTIONS, ALL : The second setup handler creates a user and grants it the `owner` rank with no authentica\u2026",
+    "cwe": "CWE-862",
+    "claim": "The second setup handler creates a user and grants it the `owner` rank with no authentication and no state check, while its sibling step-1 refuses to run once a site configuration exists. While `dbStartPage` is enabled, any anonymous caller can POST step-2 directly and create an owner account, including after setup is done.",
+    "request_shape": "POST /studiocms_api/dashboard/step-2 with JSON {\"username\":\"attacker\",\"displayname\":\"Attacker\",\"email\":\"attacker@example.com\",\"password\":\"...\",\"confirmPassword\":\"...\"}, no cookie, sent directly (without calling step-1, and even after step-1 has already been completed by the legitimate owner).",
+    "evidence": [
+     {
+      "file": "packages/studiocms/frontend/setup-pages/studiocms_api/dashboard/step-2.ts",
+      "quote": "                const newUser = yield* userUtils.createLocalUser(displayname, username, email, password);",
+      "line_start": 101,
+      "line_end": 101,
+      "verified": true
+     },
+     {
+      "file": "packages/studiocms/frontend/setup-pages/studiocms_api/dashboard/step-2.ts",
+      "quote": "                yield* sdk.UPDATE.permissions({\n                    user: newUser.id,\n                    rank: 'owner',\n                });",
+      "line_start": 103,
+      "line_end": 106,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "Checked .../setup-pages/studiocms_api/dashboard/step-2.ts: it has no site-config/existing-owner check (unlike step-1.ts, which rejects if `sdk.GET.siteConfig()` returns a Config) and no auth dependency. During dbStartPage the main StudioCMS auth middleware is not injected (see middleware(dbStartPage) in routes.ts), so the POST is anonymous; it creates the user and calls `sdk.UPDATE.permissions({ user: newUser.id, rank: 'owner' })`.",
+    "p_vuln": 0.9956490397453308,
+    "severity": 0.9954827129840851,
+    "rank": 1
+   },
+   {
+    "id": "F006",
+    "route_ids": [
+     "R0046"
+    ],
+    "title": "POST /storage/manager: The download action is absent from authRequiredActions, so an unauthenticated caller rece\u2026",
+    "cwe": "CWE-862",
+    "claim": "The download action is absent from authRequiredActions, so an unauthenticated caller receives a one-hour presigned GET URL for any object key, while list/upload/delete/rename on the same route are protected.",
+    "request_shape": "POST /studiocms_api/integrations/storage/manager with {\"action\":\"download\",\"key\":\"<any-object-key>\"} and no session or bearer token",
+    "evidence": [
+     {
+      "file": "packages/@studiocms/s3-storage/src/s3-storage-manager.ts",
+      "quote": "const authRequiredActions = [",
+      "line_start": 191,
+      "line_end": 191,
+      "verified": true
+     },
+     {
+      "file": "packages/@studiocms/s3-storage/src/s3-storage-manager.ts",
+      "quote": "'list',",
+      "line_start": 198,
+      "line_end": 198,
+      "verified": true
+     },
+     {
+      "file": "packages/@studiocms/s3-storage/src/s3-storage-manager.ts",
+      "quote": "if (authRequiredActions.includes(jsonBody.action) && !(await isAuthorized(type))) {",
+      "line_start": 200,
+      "line_end": 200,
+      "verified": true
+     },
+     {
+      "file": "packages/@studiocms/s3-storage/src/s3-storage-manager.ts",
+      "quote": "case 'download': {",
+      "line_start": 315,
+      "line_end": 315,
+      "verified": true
+     },
+     {
+      "file": "packages/@studiocms/s3-storage/src/s3-storage-manager.ts",
+      "quote": "const url = await getSignedUrl(s3Client, command, { expiresIn: 3600 });",
+      "line_start": 242,
+      "line_end": 242,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "Checked packages/@studiocms/s3-storage/src/s3-storage-manager.ts: `authRequiredActions` omits 'download', and the guard short-circuits before `isAuthorized` when the action is absent. The 'download' case builds a GetObjectCommand presigned URL. AstroLocalsMiddleware on the endpoint does not require login, so no middleware blocks it.",
+    "p_vuln": 0.9937406182289124,
+    "severity": 0.5002044700086117,
+    "rank": 2
+   },
+   {
+    "id": "F002",
+    "route_ids": [
+     "R0006"
+    ],
+    "title": "POST: The POST handler performs privileged writes (including sdk.UPDATE.siteConfig) with no ses\u2026",
+    "cwe": "CWE-862",
+    "claim": "The POST handler performs privileged writes (including sdk.UPDATE.siteConfig) with no session, token or role check at any layer.",
+    "request_shape": "POST /_studiocms-devapps/wp-api-importer with multipart fields url=https://attacker.example and type=settings",
+    "evidence": [
+     {
+      "file": "packages/@studiocms/devapps/src/routes/wp-importer.ts",
+      "quote": "const WP = yield* WPImporter;\n\t\t\treturn yield* WP.runPostEvent.pipe(AstroAPIContextProvider.makeProvide(context));",
+      "line_start": 9,
+      "line_end": 10,
+      "verified": true
+     },
+     {
+      "file": "packages/@studiocms/devapps/src/effects/WordPressAPI/importers.ts",
+      "quote": "const insert = yield* sdk.UPDATE.siteConfig(siteConfig);",
+      "line_start": 98,
+      "line_end": 98,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "Same route: packages/@studiocms/devapps/src/routes/wp-importer.ts only runs WPImporter.runPostEvent, which in effects/wpImporter.ts parses form data and calls importSettingsFromWPAPI/importPagesFromWPAPI/importPostsFromWPAPI. importSettingsFromWPAPI calls sdk.UPDATE.siteConfig(siteConfig). I found no principal check at the route, handler or SDK-write layer.",
+    "p_vuln": 0.9883208870887756,
+    "severity": 0.985527683980763,
+    "rank": 3
+   },
+   {
+    "id": "F004",
+    "route_ids": [
+     "R0034"
+    ],
+    "title": "GET /search-list: The handler performs no login or rank check; AstroLocalsMiddleware only requires a locals\u2026",
+    "cwe": "CWE-862",
+    "claim": "The handler performs no login or rank check; AstroLocalsMiddleware only requires a locals session object, and the frontend middleware populates one even for anonymous callers, so anyone can enumerate all pages (drafts included) and folders.",
+    "request_shape": "GET /studiocms_api/dashboard/search-list with no session cookie (or a visitor session)",
+    "evidence": [
+     {
+      "file": "packages/studiocms/frontend/pages/studiocms_api/_handlers/dashboard/search.ts",
+      "quote": "handlers.handle('searchList', () =>",
+      "line_start": 32,
+      "line_end": 32,
+      "verified": true
+     },
+     {
+      "file": "packages/studiocms/frontend/pages/studiocms_api/_handlers/dashboard/search.ts",
+      "quote": "sdk.GET.pages(true).pipe(",
+      "line_start": 41,
+      "line_end": 41,
+      "verified": true
+     },
+     {
+      "file": "packages/studiocms/frontend/pages/studiocms_api/_handlers/dashboard/search.ts",
+      "quote": "sdk.GET.folderList().pipe(",
+      "line_start": 38,
+      "line_end": 38,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "Checked SearchHandlers in packages/studiocms/frontend/pages/studiocms_api/_handlers/dashboard/search.ts: it never yields CurrentUser or checks isLoggedIn/rank, and calls `sdk.GET.pages(true)` (drafts included). AstroLocalsAuthLive in _middleware/astroLocals.ts only requires a `userSessionData` object; the frontend middleware populates one (isLoggedIn false) for every /studiocms_api request, so anonymous callers pass. dashboardAPIEnabled is a feature flag, not an auth check.",
+    "p_vuln": 0.9876219630241394,
+    "severity": 0.5018930956721306,
+    "rank": 4
+   },
+   {
+    "id": "F005",
+    "route_ids": [
+     "R0039"
+    ],
+    "title": "POST /update-user-notifications: Any logged-in visitor can update the notification settings of any user by supplying that \u2026",
+    "cwe": "CWE-639",
+    "claim": "Any logged-in visitor can update the notification settings of any user by supplying that user's id; the handler never compares payload.id with the session user's id, unlike the sibling profile route which binds to CurrentUser.",
+    "request_shape": "POST /studiocms_api/dashboard/update-user-notifications with {\"id\":\"<victim-user-id>\",\"notifications\":\"account_updated,new_page\"} as a visitor",
+    "evidence": [
+     {
+      "file": "packages/studiocms/frontend/pages/studiocms_api/_handlers/dashboard/users.ts",
+      "quote": "'updateUserNotifications',",
+      "line_start": 258,
+      "line_end": 258,
+      "verified": true
+     },
+     {
+      "file": "packages/studiocms/frontend/pages/studiocms_api/_handlers/dashboard/users.ts",
+      "quote": "Effect.fn(function* ({ payload: { id, notifications } }) {",
+      "line_start": 259,
+      "line_end": 259,
+      "verified": true
+     },
+     {
+      "file": "packages/studiocms/frontend/pages/studiocms_api/_handlers/dashboard/users.ts",
+      "quote": "if (!userData.isLoggedIn || !userData.userPermissionLevel.isVisitor) {",
+      "line_start": 274,
+      "line_end": 274,
+      "verified": true
+     },
+     {
+      "file": "packages/studiocms/frontend/pages/studiocms_api/_handlers/dashboard/users.ts",
+      "quote": "const existingUser = yield* sdk.GET.users.byId(id);",
+      "line_start": 280,
+      "line_end": 280,
+      "verified": true
+     },
+     {
+      "file": "packages/studiocms/frontend/pages/studiocms_api/_handlers/dashboard/users.ts",
+      "quote": "userId: id,",
+      "line_start": 106,
+      "line_end": 106,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "Checked .../dashboard/users.ts updateUserNotifications: it requires only `isLoggedIn` and `isVisitor`, then calls `sdk.GET.users.byId(id)` with the payload id and `sdk.AUTH.user.update({ userId: id, ... })`. Neither the handler nor SDKAuthModule's `_updateUserData` compares id to the caller. A visitor session satisfies the check.",
+    "p_vuln": 0.9588374495506287,
+    "severity": 0.6350924000144005,
+    "rank": 5
+   },
+   {
+    "id": "F001",
+    "route_ids": [
+     "R0005"
+    ],
+    "title": "wpAPIPath: The dev-only WordPress importer route is registered with no authentication or authorizati\u2026",
+    "cwe": "CWE-862",
+    "claim": "The dev-only WordPress importer route is registered with no authentication or authorization middleware, so any anonymous caller that can reach the dev server can invoke it.",
+    "request_shape": "POST /_studiocms-devapps/wp-api-importer (multipart: url=https://attacker.example, type=settings)",
+    "evidence": [
+     {
+      "file": "packages/@studiocms/devapps/src/index.ts",
+      "quote": "const wpAPIPath = makeEndpointPath(options.appsConfig.wpImporter.endpoint);",
+      "line_start": 66,
+      "line_end": 66,
+      "verified": true
+     },
+     {
+      "file": "packages/@studiocms/devapps/src/index.ts",
+      "quote": "injectDevRoute(params, {\n\t\t\t\t\t\t\tentrypoint: resolve('./routes/wp-importer.js'),\n\t\t\t\t\t\t\tpattern: wpAPIPath,\n\t\t\t\t\t\t});",
+      "line_start": 87,
+      "line_end": 90,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "Checked injectDevRoute in packages/@studiocms/devapps/src/index.ts (gated only by `command === 'dev'`), the StudioCMS middleware router (which explicitly excludes `/_studiocms-devapps/**`), and WPImporter.runPostEvent. No session, token or role check exists on the dev route or the importer service; dev-only registration does not block the described request to the dev server.",
+    "p_vuln": 0.9227294325828552,
+    "severity": 0.7494695335626602,
+    "rank": 6
+   },
+   {
+    "id": "F007",
+    "route_ids": [
+     "R0084"
+    ],
+    "title": "DEL /users/:id: The ghost-user guard is inverted: `_isNotGhostUser` fails for every id that is not the gh\u2026",
+    "cwe": "CWE-863",
+    "claim": "The ghost-user guard is inverted: `_isNotGhostUser` fails for every id that is not the ghost and succeeds for the ghost itself, so an admin deleting a real user is rejected as if it were the internal user, while deleting the internal ghost account proceeds and removes the fallback owner used when users are deleted.",
+    "request_shape": "Admin API token: DELETE /studiocms_api/rest/v1/users/_StudioCMS_Ghost_User_ (no body).",
+    "evidence": [
+     {
+      "file": "packages/studiocms/frontend/pages/studiocms_api/_handlers/dashboard/users.ts",
+      "quote": "const deleteResult = yield* sdk.DELETE.user(userId);",
+      "line_start": 223,
+      "line_end": 223,
+      "verified": true
+     },
+     {
+      "file": "packages/@withstudiocms/sdk/src/modules/delete/index.ts",
+      "quote": "const _isNotGhostUser = (userId: string): Effect.Effect<boolean, GhostUserError, never> =>\n\t\tuserId !== GhostUserDefaults.id ? Effect.fail(new GhostUserError()) : Effect.succeed(false);",
+      "line_start": 481,
+      "line_end": 482,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "Checked packages/@withstudiocms/sdk/src/modules/delete/index.ts: `_isNotGhostUser` is `userId !== GhostUserDefaults.id ? Effect.fail(new GhostUserError()) : Effect.succeed(false)`, so non-ghost ids fail while the ghost id proceeds to clearUserReferences and _deleteUserById. The REST handler's rank check (admin index 3 > ghost 'unknown' index 0) does not stop it. No other guard compares the target to the ghost.",
+    "p_vuln": 0.9226108193397522,
+    "severity": 0.9633258571848273,
+    "rank": 7
+   },
+   {
+    "id": "F011",
+    "route_ids": [
+     "R0102"
+    ],
+    "title": "'/studiocms_api/[...all]': The catch-all API mounts the dashboard users group, where updateUserNotifications checks \u2026",
+    "cwe": "CWE-639",
+    "claim": "The catch-all API mounts the dashboard users group, where updateUserNotifications checks only that the caller is a logged-in visitor, then updates the user identified by the request payload id without comparing it to the caller's own id; by contrast updateUser/deleteUser in the same group require admin rank and compare ranks.",
+    "request_shape": "A logged-in visitor sends POST /studiocms_api/dashboard/update-user-notifications with a valid session cookie and JSON {\"id\":\"<victim-user-id>\",\"notifications\":\"...\"}; the handler looks the victim up by the caller-supplied id and writes the notification setting to that id.",
+    "evidence": [
+     {
+      "file": "packages/studiocms/frontend/pages/studiocms_api/[...all].ts",
+      "quote": "export const ALL: APIRoute = HttpApiToAstroRoute(APILive);",
+      "line_start": 106,
+      "line_end": 106,
+      "verified": true
+     },
+     {
+      "file": "packages/studiocms/frontend/pages/studiocms_api/_handlers/dashboard/users.ts",
+      "quote": "\t\t\t\tif (!userData.isLoggedIn || !userData.userPermissionLevel.isVisitor) {\n\t\t\t\t\treturn yield* new DashboardAPIError({\n\t\t\t\t\t\terror: 'Unauthorized',\n\t\t\t\t\t});\n\t\t\t\t}\n\n\t\t\t\tconst existingUser = yield* sdk.GET.users.byId(id);",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "Same handler as F005 reached through the catch-all route: updateUserNotifications only checks `isLoggedIn`/`isVisitor` and then updates the user named by the payload id. updateUser and deleteUser in the same file do compare ranks, but that does not constrain this endpoint.",
+    "p_vuln": 0.8976626396179199,
+    "severity": 0.8058461165055633,
+    "rank": 8
+   },
+   {
+    "id": "F008",
+    "route_ids": [
+     "R0091"
+    ],
+    "title": "ALL: The storage-manager POST handler authorizes only a hard-coded subset of actions; `downloa\u2026",
+    "cwe": "CWE-862",
+    "claim": "The storage-manager POST handler authorizes only a hard-coded subset of actions; `download` is not in that list, so an anonymous caller gets a presigned GET URL for any object key in the bucket. Its sibling actions `upload`, `delete` and `list` all require an editor-level principal, and `download` returns the same kind of object access.",
+    "request_shape": "POST /studiocms_api/integrations/storage/manager with Content-Type: application/json and body {\"action\":\"download\",\"key\":\"uploads/private-report.pdf\"}, sent with no session cookie and no Authorization header.",
+    "evidence": [
+     {
+      "file": "packages/studiocms/frontend/pages/studiocms_api/_handlers/integration/storageManager.ts",
+      "quote": "            .handleRaw('storageManager', () => makeStorageManagerHandler(getAPICore().getPOST('locals')))",
+      "line_start": 103,
+      "line_end": 103,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "Same storage manager path through .../integration/storageManager.ts -> APICore.getPOST('locals') -> the configured storage driver's getPOST; the S3 driver's authRequiredActions list excludes 'download'. No other middleware or handler check runs for that action.",
+    "p_vuln": 0.8908005952835083,
+    "severity": 0.5299417153000832,
+    "rank": 9
+   },
+   {
+    "id": "F010",
+    "route_ids": [
+     "R0094"
+    ],
+    "title": "ALL: The public beacon endpoint trusts a client-supplied `id` and upserts with `doUpdateSet`, \u2026",
+    "cwe": "CWE-639",
+    "claim": "The public beacon endpoint trusts a client-supplied `id` and upserts with `doUpdateSet`, so any anonymous caller can overwrite an existing metric row instead of only inserting its own. The id is client-controlled and deliberately weakened by MetricIdSchema, so collisions with other visitors' rows are easy to produce.",
+    "request_shape": "POST /studiocms_api/web-vitals with a JSON array such as [{\"id\":\"v5-1234567890123-1234567890123\",\"pathname\":\"/x\",\"route\":\"/x\",\"name\":\"LCP\",\"value\":1,\"rating\":\"good\"}] - MetricIdSchema drops the last five digits of the first numeric segment, so colliding ids (and thus overwrites of other visitors' rows) are easy to produce.",
+    "evidence": [
+     {
+      "file": "packages/studiocms/frontend/web-vitals/endpoint.ts",
+      "quote": "        const rawBody = await request.json();",
+      "line_start": 13,
+      "line_end": 13,
+      "verified": true
+     },
+     {
+      "file": "packages/studiocms/frontend/web-vitals/endpoint.ts",
+      "quote": "                .onConflict((oc) => oc.column('id').doUpdateSet({ value: sql`excluded.value` }))",
+      "line_start": 25,
+      "line_end": 25,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "Checked .../web-vitals/endpoint.ts: it is intentionally anonymous, trusts the client-supplied id, and inserts with `onConflict(...).doUpdateSet({ value: sql`excluded.value` })`. MetricIdSchema in plugins/analytics/schemas.ts deliberately drops digits, so the client controls the primary key and can overwrite. No ownership check exists.",
+    "p_vuln": 0.8734902143478394,
+    "severity": 0.5675699785351753,
+    "rank": 10
+   },
+   {
+    "id": "F003",
+    "route_ids": [
+     "R0021"
+    ],
+    "title": "PATCH /content/folder: Folder creation and deletion require admin, but updating a folder (rename and re-parent) \u2026",
+    "cwe": "CWE-863",
+    "claim": "Folder creation and deletion require admin, but updating a folder (rename and re-parent) only requires editor, letting a lower role restructure the global content tree.",
+    "request_shape": "PATCH /studiocms_api/dashboard/content/folder {\"id\":\"<folder>\",\"folderName\":\"renamed\",\"parentFolder\":\"<other folder>\"} sent by an editor",
+    "evidence": [],
+    "refuted": false,
+    "refute_note": "Checked packages/studiocms/frontend/pages/studiocms_api/_handlers/dashboard/content.ts: createFolder and deleteFolder test `userData.userPermissionLevel.isAdmin`, while updateFolder tests only `isEditor`. No deeper role check exists in sdk.UPDATE.folder or sdk.UPDATE.folderList/folderTree, so the role difference is real.",
+    "p_vuln": 0.4475913643836975,
+    "severity": 0.9142989628016949,
+    "rank": 11
+   }
+  ],
+  "ledger": {
+   "total": 140,
+   "cleared": 98,
+   "flagged": 12,
+   "unsure": 30,
+   "missing": 0
+  },
+  "calls": [
+   {
+    "label": "scout",
+    "model": "subq-savant-1.4",
+    "response_id": "resp_01a2877615d27037ac52d3e83d180f3b",
+    "input_tokens": 803353,
+    "cached_tokens": 0,
+    "output_tokens": 12112,
+    "reasoning_tokens": 9092,
+    "latency_s": 163.23400000005495,
+    "cost_usd": 0.0863913,
+    "ok": true,
+    "error": null
+   },
+   {
+    "label": "fork-1",
+    "model": "subq-savant-1.4",
+    "response_id": "resp_01a2877890827c48a040f0c8fb4d8748",
+    "input_tokens": 817260,
+    "cached_tokens": 803328,
+    "output_tokens": 17923,
+    "reasoning_tokens": 12028,
+    "latency_s": 223.7029999999795,
+    "cost_usd": 0.018387979999999998,
+    "ok": true,
+    "error": null
+   },
+   {
+    "label": "fork-2",
+    "model": "subq-savant-1.4",
+    "response_id": "resp_01a287797b537698a772864e8fe4950a",
+    "input_tokens": 817396,
+    "cached_tokens": 815360,
+    "output_tokens": 20210,
+    "reasoning_tokens": 14898,
+    "latency_s": 247.375,
+    "cost_usd": 0.0184622,
+    "ok": true,
+    "error": null
+   },
+   {
+    "label": "fork-4",
+    "model": "subq-savant-1.4",
+    "response_id": "resp_01a2877d41bb7b5e81146485a01bf958",
+    "input_tokens": 816034,
+    "cached_tokens": 815360,
+    "output_tokens": 6620,
+    "reasoning_tokens": 5267,
+    "latency_s": 92.78200000000652,
+    "cost_usd": 0.011531,
+    "ok": true,
+    "error": null
+   },
+   {
+    "label": "fork-3",
+    "model": "subq-savant-1.4",
+    "response_id": "resp_01a2877bfaa87deead775bc6898c1366",
+    "input_tokens": 817429,
+    "cached_tokens": 815360,
+    "output_tokens": 24968,
+    "reasoning_tokens": 19994,
+    "latency_s": 311.530999999959,
+    "cost_usd": 0.0208445,
+    "ok": true,
+    "error": null
+   },
+   {
+    "label": "fork-6",
+    "model": "subq-savant-1.4",
+    "response_id": "resp_01a28780bb927221a46d9d9657c5cee2",
+    "input_tokens": 815861,
+    "cached_tokens": 815360,
+    "output_tokens": 1812,
+    "reasoning_tokens": 1607,
+    "latency_s": 30.25,
+    "cost_usd": 0.0091097,
+    "ok": true,
+    "error": null
+   },
+   {
+    "label": "fork-5",
+    "model": "subq-savant-1.4",
+    "response_id": "resp_01a2877eac407113a79ffd3e3bffaac5",
+    "input_tokens": 816763,
+    "cached_tokens": 815360,
+    "output_tokens": 12815,
+    "reasoning_tokens": 9734,
+    "latency_s": 169.68700000003446,
+    "cost_usd": 0.0147014,
+    "ok": true,
+    "error": null
+   },
+   {
+    "label": "fork-7",
+    "model": "subq-savant-1.4",
+    "response_id": "resp_01a28781a6327a7392acaebffa6ebfad",
+    "input_tokens": 815873,
+    "cached_tokens": 815360,
+    "output_tokens": 1411,
+    "reasoning_tokens": 1101,
+    "latency_s": 22.35999999998603,
+    "cost_usd": 0.008910399999999999,
+    "ok": true,
+    "error": null
+   },
+   {
+    "label": "fork-8",
+    "model": "subq-savant-1.4",
+    "response_id": "resp_01a28782911574c3a35fecdc6c763476",
+    "input_tokens": 816028,
+    "cached_tokens": 815360,
+    "output_tokens": 15958,
+    "reasoning_tokens": 12563,
+    "latency_s": 195.06200000003446,
+    "cost_usd": 0.0161994,
+    "ok": true,
+    "error": null
+   },
+   {
+    "label": "refute",
+    "model": "subq-savant-1.4",
+    "response_id": "resp_01a287858bd077069e722477a9f76ee6",
+    "input_tokens": 817334,
+    "cached_tokens": 815360,
+    "output_tokens": 5849,
+    "reasoning_tokens": 4612,
+    "latency_s": 80.10999999998603,
+    "cost_usd": 0.0112755,
+    "ok": true,
+    "error": null
+   },
+   {
+    "label": "snap-F002",
+    "model": "subq-snap-1.3",
+    "response_id": null,
+    "input_tokens": 804,
+    "cached_tokens": 0,
+    "output_tokens": 0,
+    "reasoning_tokens": 0,
+    "latency_s": 4.01500000001397,
+    "cost_usd": 3.2160000000000004e-05,
+    "ok": true,
+    "error": null
+   },
+   {
+    "label": "snap-F004",
+    "model": "subq-snap-1.3",
+    "response_id": null,
+    "input_tokens": 1017,
+    "cached_tokens": 0,
+    "output_tokens": 0,
+    "reasoning_tokens": 0,
+    "latency_s": 3.265999999945052,
+    "cost_usd": 4.068e-05,
+    "ok": true,
+    "error": null
+   },
+   {
+    "label": "snap-F005",
+    "model": "subq-snap-1.3",
+    "response_id": null,
+    "input_tokens": 1163,
+    "cached_tokens": 0,
+    "output_tokens": 0,
+    "reasoning_tokens": 0,
+    "latency_s": 2.9219999999040738,
+    "cost_usd": 4.652e-05,
+    "ok": true,
+    "error": null
+   },
+   {
+    "label": "snap-F007",
+    "model": "subq-snap-1.3",
+    "response_id": null,
+    "input_tokens": 895,
+    "cached_tokens": 0,
+    "output_tokens": 0,
+    "reasoning_tokens": 0,
+    "latency_s": 2.218999999924563,
+    "cost_usd": 3.58e-05,
+    "ok": true,
+    "error": null
+   },
+   {
+    "label": "snap-F001",
+    "model": "subq-snap-1.3",
+    "response_id": null,
+    "input_tokens": 808,
+    "cached_tokens": 0,
+    "output_tokens": 0,
+    "reasoning_tokens": 0,
+    "latency_s": 4.405999999959022,
+    "cost_usd": 3.232e-05,
+    "ok": true,
+    "error": null
+   },
+   {
+    "label": "snap-F011",
+    "model": "subq-snap-1.3",
+    "response_id": null,
+    "input_tokens": 862,
+    "cached_tokens": 0,
+    "output_tokens": 0,
+    "reasoning_tokens": 0,
+    "latency_s": 0.7349999999860302,
+    "cost_usd": 3.448e-05,
+    "ok": true,
+    "error": null
+   },
+   {
+    "label": "snap-F009",
+    "model": "subq-snap-1.3",
+    "response_id": null,
+    "input_tokens": 965,
+    "cached_tokens": 0,
+    "output_tokens": 0,
+    "reasoning_tokens": 0,
+    "latency_s": 1.4839999999385327,
+    "cost_usd": 3.86e-05,
+    "ok": true,
+    "error": null
+   },
+   {
+    "label": "snap-F010",
+    "model": "subq-snap-1.3",
+    "response_id": null,
+    "input_tokens": 912,
+    "cached_tokens": 0,
+    "output_tokens": 0,
+    "reasoning_tokens": 0,
+    "latency_s": 1.125,
+    "cost_usd": 3.648e-05,
+    "ok": true,
+    "error": null
+   },
+   {
+    "label": "snap-F006",
+    "model": "subq-snap-1.3",
+    "response_id": null,
+    "input_tokens": 1212,
+    "cached_tokens": 0,
+    "output_tokens": 0,
+    "reasoning_tokens": 0,
+    "latency_s": 2.5929999999934807,
+    "cost_usd": 4.8480000000000003e-05,
+    "ok": true,
+    "error": null
+   },
+   {
+    "label": "snap-F003",
+    "model": "subq-snap-1.3",
+    "response_id": null,
+    "input_tokens": 570,
+    "cached_tokens": 0,
+    "output_tokens": 0,
+    "reasoning_tokens": 0,
+    "latency_s": 3.672000000020489,
+    "cost_usd": 2.2800000000000002e-05,
+    "ok": true,
+    "error": null
+   },
+   {
+    "label": "snap-F008",
+    "model": "subq-snap-1.3",
+    "response_id": null,
+    "input_tokens": 747,
+    "cached_tokens": 0,
+    "output_tokens": 0,
+    "reasoning_tokens": 0,
+    "latency_s": 1.9060000000754371,
+    "cost_usd": 2.988e-05,
+    "ok": true,
+    "error": null
+   }
+  ],
+  "cost_usd": 0.216212,
+  "wall_s": 1098.53,
+  "status": "ok",
+  "error": null
+ }
+}

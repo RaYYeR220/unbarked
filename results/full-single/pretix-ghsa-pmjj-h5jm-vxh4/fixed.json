@@ -1,0 +1,111 @@
+{
+ "case": {
+  "id": "pretix-ghsa-pmjj-h5jm-vxh4",
+  "repo": "https://github.com/pretix/pretix",
+  "language": "python",
+  "framework": "django",
+  "vulnerable_commit": "703be2ebb82c0d1cacb41fc76e55ba30561414d6",
+  "fixed_commit": "4b5651862c57c6e384822d1d23292342126c479a",
+  "advisory_url": "https://github.com/advisories/GHSA-pmjj-h5jm-vxh4",
+  "fix_url": "https://github.com/pretix/pretix/commit/4b5651862c57c6e384822d1d23292342126c479a",
+  "affected_routes": [
+   "GET /api/v1/organizers/{organizer}/events/{event}/exporters/{pk}/download/{asyncid}/{cfid}/",
+   "GET /api/v1/organizers/{organizer}/exporters/{pk}/download/{asyncid}/{cfid}/",
+   "GET /download/{id}/",
+   "GET /control/event/{organizer}/{event}/orders/import/{file}/",
+   "GET /control/event/{organizer}/{event}/vouchers/import/{file}/",
+   "GET /control/event/{organizer}/{event}/shredder/download/{file}/"
+  ],
+  "root_files": [
+   "src/pretix/api/views/exporters.py",
+   "src/pretix/base/views/cachedfiles.py",
+   "src/pretix/control/views/modelimport.py",
+   "src/pretix/control/views/shredder.py",
+   "src/pretix/control/views/pdf.py",
+   "src/pretix/base/models/base.py"
+  ],
+  "expected_cwes": [
+   "CWE-639"
+  ]
+ },
+ "kind": "fixed",
+ "run": {
+  "run_id": "pretix-ghsa-pmjj-h5jm-vxh4-fixed",
+  "arm": "full-single",
+  "repo": "https://github.com/pretix/pretix",
+  "commit": "4b5651862c57c6e384822d1d23292342126c479a",
+  "pack": {
+   "repo": "https://github.com/pretix/pretix",
+   "commit": "4b5651862c57c6e384822d1d23292342126c479a",
+   "tier": 1,
+   "files": 541,
+   "total_tokens": 1397575,
+   "dropped": {
+    "ext": 1277,
+    "docs": 3,
+    "vendored": 104,
+    "migration": 425,
+    "locale": 61,
+    "test": 217
+   },
+   "over_budget": false,
+   "unmatched_files": [],
+   "unmatched_done": false
+  },
+  "auth_model": null,
+  "routes": [],
+  "verdicts": [],
+  "findings": [
+   {
+    "id": "F001",
+    "route_ids": [
+     "GET /api/v1/organizers/{organizer}/events/{event}/checkins/ (and /checkins/{id}/, with CheckinFilter query parameters list/device/type/gate/successful/error_reason/created_since/created_before/datetime_since/datetime_before/auto_checked_in/ordering fields created/datetime/id):: src/pretix/api/views/checkin.py:: CheckinViewSet (urls: event_router.register(r'checkins', checkin.CheckinViewSet) in src/pretix/api/urls.py, included under ^organizers/(?P<organizer>[^/]+)/events/(?P<event>[^/]+)/). The URL names the event, but the handler's queryset is not bound to it: it goes through Checkin.all.filter() (no list__event=self.request.event filter) while the model manager is only organizer-scoped (ScopedManager(organizer='list__event__organizer') in src/pretix/base/models/checkin.py) and ApiScopeMiddleware only sets scope(organizer=request.organizer). EventPermission (src/pretix/api/auth/permission.py) merely verifies can_view_orders for the event in the URL, so any team member with that permission on event A can list the check-ins of all other events of the same organizer B, C, \u2026 The control-panel counterpart is correctly scoped (Checkin.all.filter(list__event=self.request.event) in src/pretix/control/views/checkin.py), confirming the event filter is expected here. Impact: cross-event read of check-in activity (check-in list IDs, device IDs, position IDs, timestamps, success/error reasons) for a user whose team is limited to one event, i.e. a lower-privileged principal reading another event's data (CWE-639). The same unfiltered queryset is also used for the retrieve route /checkins/{pk}/, so a check-in of another event can be fetched directly by primary key as well (the filterset does not constrain the event either). No additional object-level check exists in get_serializer_context (it only adds ctx['event']). Whether the leaked position/list IDs can be pivoted further is limited because the other endpoints re-scope by the URL event, but the check-in data itself (including which devices and lists are active in the other events) is disclosed. Test in a staging instance with two events E1, E2 under one organizer and a team limited to E1 with can_view_orders: scan a ticket in E2 (or create a Checkin row), then call GET /api/v1/organizers/<org>/events/E1/checkins/ and observe the E2 check-in in the response; add ?list=<E2 checkin list id> to target it explicitly. Fix: filter with list__event=self.request.event (and keep the organizer scope), as done in the control view."
+    ],
+    "title": "GET /api/v1/organizers/{organizer}/events/{event}/checkins/ (and /checkins/{id}/, with CheckinFilter query parameters list/device/type/gate/successful/error_reason/created_since/created_before/datetime_since/datetime_before/auto_checked_in/ordering fields created/datetime/id):: src/pretix/api/views/checkin.py:: CheckinViewSet (urls: event_router.register(r'checkins', checkin.CheckinViewSet) in src/pretix/api/urls.py, included under ^organizers/(?P<organizer>[^/]+)/events/(?P<event>[^/]+)/). The URL names the event, but the handler's queryset is not bound to it: it goes through Checkin.all.filter() (no list__event=self.request.event filter) while the model manager is only organizer-scoped (ScopedManager(organizer='list__event__organizer') in src/pretix/base/models/checkin.py) and ApiScopeMiddleware only sets scope(organizer=request.organizer). EventPermission (src/pretix/api/auth/permission.py) merely verifies can_view_orders for the event in the URL, so any team member with that permission on event A can list the check-ins of all other events of the same organizer B, C, \u2026 The control-panel counterpart is correctly scoped (Checkin.all.filter(list__event=self.request.event) in src/pretix/control/views/checkin.py), confirming the event filter is expected here. Impact: cross-event read of check-in activity (check-in list IDs, device IDs, position IDs, timestamps, success/error reasons) for a user whose team is limited to one event, i.e. a lower-privileged principal reading another event's data (CWE-639). The same unfiltered queryset is also used for the retrieve route /checkins/{pk}/, so a check-in of another event can be fetched directly by primary key as well (the filterset does not constrain the event either). No additional object-level check exists in get_serializer_context (it only adds ctx['event']). Whether the leaked position/list IDs can be pivoted further is limited because the other endpoints re-scope by the URL event, but the check-in data itself (including which devices and lists are active in the other events) is disclosed. Test in a staging instance with two events E1, E2 under one organizer and a team limited to E1 with can_view_orders: scan a ticket in E2 (or create a Checkin row), then call GET /api/v1/organizers/<org>/events/E1/checkins/ and observe the E2 check-in in the response; add ?list=<E2 checkin list id> to target it explicitly. Fix: filter with list__event=self.request.event (and keep the organizer scope), as done in the control view.: The event-level CheckinViewSet never restricts its queryset to the event in the URL: Even\u2026",
+    "cwe": "CWE-639",
+    "claim": "The event-level CheckinViewSet never restricts its queryset to the event in the URL: EventPermission only checks that the caller holds can_view_orders for event A, while get_queryset() returns Checkin.all.filter(), and Checkin.all is a ScopedManager(organizer='list__event__organizer') under the scope(organizer=...) installed by ApiScopeMiddleware. A user whose team is limited to a single event (Team.limit_events = [A]) can therefore read the check-in records (check-in list IDs, device IDs, order-position IDs, timestamps, success/error state) of every other event of the same organizer, and can target a specific other event with the ?list=<checkin list id> filter. Compare the control-panel view, which does filter by event: Checkin.all.filter(list__event=self.request.event).",
+    "request_shape": "Authenticated user in a team with limit_events=[A] and can_view_orders \u2192 GET /api/v1/organizers/<org>/events/A/checkins/ (optionally ?list=<check-in list id of event B>, ?device=\u2026, ?type=\u2026, ?created_since=\u2026) \u2192 JSON Checkin records whose list belongs to event B.",
+    "evidence": [
+     {
+      "file": "src/pretix/api/views/checkin.py",
+      "quote": "class CheckinViewSet(viewsets.ReadOnlyModelViewSet):\n    serializer_class = CheckinSerializer\n    queryset = Checkin.all.none()\n    filter_backends = (DjangoFilterBackend, RichOrderingFilter)\n    filterset_class = CheckinFilter\n    ordering = ('created', 'id')\n    ordering_fields = ('created', 'datetime', 'id',)\n    permission = 'can_view_orders'\n\n    def get_queryset(self):\n        qs = Checkin.all.filter().select_related(\n            \"position\",\n            \"device\",\n        )\n        return qs",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 1
+   }
+  ],
+  "ledger": {
+   "total": 0,
+   "cleared": 0,
+   "flagged": 0,
+   "unsure": 0,
+   "missing": 0
+  },
+  "calls": [
+   {
+    "label": "single",
+    "model": "subq-savant-latest",
+    "response_id": "resp_01a28ae95d197167bc08e61e95ed5c66",
+    "input_tokens": 1510922,
+    "cached_tokens": 0,
+    "output_tokens": 56125,
+    "reasoning_tokens": 54974,
+    "latency_s": 826.265000000014,
+    "cost_usd": 0.1791547,
+    "ok": true,
+    "error": null
+   }
+  ],
+  "cost_usd": 0.179155,
+  "wall_s": 826.97,
+  "status": "ok",
+  "error": null
+ }
+}

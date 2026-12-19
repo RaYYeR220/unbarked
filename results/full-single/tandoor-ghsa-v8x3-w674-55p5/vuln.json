@@ -1,0 +1,416 @@
+{
+ "case": {
+  "id": "tandoor-ghsa-v8x3-w674-55p5",
+  "repo": "https://github.com/TandoorRecipes/recipes",
+  "language": "python",
+  "framework": "django-rest-framework",
+  "vulnerable_commit": "0b363fb6100e0c5d0044f60f64c0c285f86c786b",
+  "fixed_commit": "84fa837c5412d50758ce32965b49a041517ce28d",
+  "advisory_url": "https://github.com/TandoorRecipes/recipes/security/advisories/GHSA-v8x3-w674-55p5",
+  "fix_url": "https://github.com/TandoorRecipes/recipes/commit/84fa837c5412d50758ce32965b49a041517ce28d",
+  "affected_routes": [
+   "PUT /api/recipe/batch_update/"
+  ],
+  "root_files": [
+   "cookbook/views/api.py",
+   "cookbook/helper/permission_helper.py",
+   "cookbook/urls.py"
+  ],
+  "expected_cwes": [
+   "CWE-639",
+   "CWE-862"
+  ]
+ },
+ "kind": "vuln",
+ "run": {
+  "run_id": "tandoor-ghsa-v8x3-w674-55p5-vuln",
+  "arm": "full-single",
+  "repo": "https://github.com/TandoorRecipes/recipes",
+  "commit": "0b363fb6100e0c5d0044f60f64c0c285f86c786b",
+  "pack": {
+   "repo": "https://github.com/TandoorRecipes/recipes",
+   "commit": "0b363fb6100e0c5d0044f60f64c0c285f86c786b",
+   "tier": 1,
+   "files": 393,
+   "total_tokens": 624639,
+   "dropped": {
+    "ext": 952,
+    "migration": 244,
+    "vendored": 11,
+    "test": 67,
+    "docs": 1
+   },
+   "over_budget": false,
+   "unmatched_files": [],
+   "unmatched_done": false,
+   "reverified": true
+  },
+  "auth_model": null,
+  "routes": [],
+  "verdicts": [],
+  "findings": [
+   {
+    "id": "F001",
+    "route_ids": [
+     "POST /api/export/ (AppExportView.post, cookbook/urls.py api/export/) - permission_classes = [CustomIsUser & CustomTokenHasReadWriteScope], i.e. only a space-level role check, no per-object check on the recipes being exported. Every recipe of the space is loaded by space only (no private/created_by/shared filter) and handed to the export integration; private recipes are otherwise hidden from non-owners by RecipeViewSet.get_queryset and by CustomRecipePermission.has_object_permission. A normal space user therefore downloads other users' private recipes (and can also target one by ID). The export archive is served back through the export-file view (see separate finding), so the data can be retrieved by anyone in the space who guesses the ExportLog pk, or by the requester themselves immediately.. Because pks are sequential and the request body is fully attacker controlled, a user with the lowest 'user' group can enumerate ids and exfiltrate private recipes from other users in one call with all=true, without any share link or ownership relation. Export logs are also readable only by their creator in ExportLogViewSet, showing the intended model was per-user, which this endpoint does not honour for its input recipes.. The same missing filter affects the custom_filter branch, because RecipeSearch applies the user's search parameters on top of a queryset that already contains private recipes (the private exclusion normally lives in RecipeViewSet.get_queryset, which is bypassed here)."
+    ],
+    "title": "POST /api/export/ (AppExportView.post, cookbook/urls.py api/export/) - permission_classes = [CustomIsUser & CustomTokenHasReadWriteScope], i.e. only a space-level role check, no per-object check on the recipes being exported. Every recipe of the space is loaded by space only (no private/created_by/shared filter) and handed to the export integration; private recipes are otherwise hidden from non-owners by RecipeViewSet.get_queryset and by CustomRecipePermission.has_object_permission. A normal space user therefore downloads other users' private recipes (and can also target one by ID). The export archive is served back through the export-file view (see separate finding), so the data can be retrieved by anyone in the space who guesses the ExportLog pk, or by the requester themselves immediately.. Because pks are sequential and the request body is fully attacker controlled, a user with the lowest 'user' group can enumerate ids and exfiltrate private recipes from other users in one call with all=true, without any share link or ownership relation. Export logs are also readable only by their creator in ExportLogViewSet, showing the intended model was per-user, which this endpoint does not honour for its input recipes.. The same missing filter affects the custom_filter branch, because RecipeSearch applies the user's search parameters on top of a queryset that already contains private recipes (the private exclusion normally lives in RecipeViewSet.get_queryset, which is bypassed here).: Any member with the 'user' group can export everything in the space, including recipes ma\u2026",
+    "cwe": "CWE-639",
+    "claim": "Any member with the 'user' group can export everything in the space, including recipes marked private that the normal recipe list hides from them. The export endpoint filters only by space, so another user's private recipes end up in the archive; the same happens for an explicit list of recipe IDs and for custom_filter searches.",
+    "request_shape": "POST /api/export/ - JSON body {type: \"JSON\", all: true} or {type: \"JSON\", recipes: [{id: <another user's private recipe id>}]}",
+    "evidence": [
+     {
+      "file": "cookbook/views/api.py",
+      "quote": "    def post(self, request, *args, **kwargs):\n\n        serializer = ExportRequestSerializer(data=request.data, partial=True)\n        if serializer.is_valid():\n            if serializer.validated_data['all']:\n                recipes = Recipe.objects.filter(space=request.space, internal=True).all()\n            elif serializer.validated_data['custom_filter']:\n                search = RecipeSearch(request, filter=serializer.initial_data['custom_filter']['id'])\n                recipes = search.get_queryset(Recipe.objects.filter(space=request.space, internal=True))\n            elif len(serializer.validated_data['recipes']) > 0:\n                recipes = Recipe.objects.filter(space=request.space, internal=True, id__in=[item['id'] for item in serializer.initial_data['recipes']]).all()",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 1
+   },
+   {
+    "id": "F002",
+    "route_ids": [
+     "GET /api/share-link/{pk} (api.share_link, declared at cookbook/urls.py path('api/share-link/<int:pk>')) - only CustomIsUser plus a space-scoped get_object_or_404; the recipe's private flag / owner / shared list are never consulted. The created ShareLink uuid is then accepted for reading the recipe (ScopeMiddleware disables scopes for GET /api/recipe/<id>/?share=... and CustomRecipePermission.has_object_permission returns True when share_link_valid(obj, share)). Private recipes are meant to be visible only to created_by/shared users, so this is a full read bypass of the private flag using nothing but an id."
+    ],
+    "title": "GET /api/share-link/{pk} (api.share_link, declared at cookbook/urls.py path('api/share-link/<int:pk>')) - only CustomIsUser plus a space-scoped get_object_or_404; the recipe's private flag / owner / shared list are never consulted. The created ShareLink uuid is then accepted for reading the recipe (ScopeMiddleware disables scopes for GET /api/recipe/<id>/?share=... and CustomRecipePermission.has_object_permission returns True when share_link_valid(obj, share)). Private recipes are meant to be visible only to created_by/shared users, so this is a full read bypass of the private flag using nothing but an id.: Any 'user' in the space can create a share link for any recipe ID of the space, including\u2026",
+    "cwe": "CWE-639",
+    "claim": "Any 'user' in the space can create a share link for any recipe ID of the space, including a private recipe they cannot read. Share links are accepted as read access by CustomRecipePermission, so the returned uuid grants the full private recipe.",
+    "request_shape": "GET /api/share-link/{pk} with pk of another user's private recipe, then GET /api/recipe/{pk}/?share=<returned uuid>",
+    "evidence": [
+     {
+      "file": "cookbook/views/api.py",
+      "quote": "def share_link(request, pk):\n    if request.space.allow_sharing and has_group_permission(request.user, ('user',)):\n        recipe = get_object_or_404(Recipe, pk=pk, space=request.space)\n        link = ShareLink.objects.create(recipe=recipe, created_by=request.user, space=request.space)\n        return JsonResponse({'pk': pk, 'share': link.uuid,\n                             'link': request.build_absolute_uri(reverse('index') + f'recipe/{pk}/?share={link.uuid}')})",
+      "line_start": 3361,
+      "line_end": 3366,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 2
+   },
+   {
+    "id": "F003",
+    "route_ids": [
+     "PUT /api/recipe/{id}/ (RecipeViewSet.update / partial_update / destroy / image / shopping / delete_external, cookbook/urls.py router 'recipe') with permission_classes = [CustomRecipePermission & CustomTokenHasReadWriteScope]. has_permission requires method in SAFE_METHODS only when the caller relies on the share link, but a logged-in user in the 'user' group passes has_permission for any method; has_object_permission then accepts the share link for that unsafe method too. RecipeViewSet.get_queryset for detail requests also skips the space filter whenever a share parameter is present, so the share is the only thing gating the object. A user who holds a share link (which is designed for anonymous read-only access) can modify or delete the shared recipe, and if it is another user's private recipe, the private check is never reached."
+    ],
+    "title": "PUT /api/recipe/{id}/ (RecipeViewSet.update / partial_update / destroy / image / shopping / delete_external, cookbook/urls.py router 'recipe') with permission_classes = [CustomRecipePermission & CustomTokenHasReadWriteScope]. has_permission requires method in SAFE_METHODS only when the caller relies on the share link, but a logged-in user in the 'user' group passes has_permission for any method; has_object_permission then accepts the share link for that unsafe method too. RecipeViewSet.get_queryset for detail requests also skips the space filter whenever a share parameter is present, so the share is the only thing gating the object. A user who holds a share link (which is designed for anonymous read-only access) can modify or delete the shared recipe, and if it is another user's private recipe, the private check is never reached.: has_object_permission returns True whenever a valid share link is present, regardless of \u2026",
+    "cwe": "CWE-863",
+    "claim": "has_object_permission returns True whenever a valid share link is present, regardless of HTTP method, and has_permission already passes for any member of the 'user' group. A read-only share link therefore also authorizes PUT/PATCH/DELETE and custom actions (image, shopping, delete_external, aiproperties) on the recipe, including private recipes the caller could not otherwise touch.",
+    "request_shape": "PUT (or PATCH/DELETE) /api/recipe/{id}/?share=<valid uuid> with a JSON body of recipe fields",
+    "evidence": [
+     {
+      "file": "cookbook/helper/permission_helper.py",
+      "quote": "    def has_object_permission(self, request, view, obj):\n        share = request.query_params.get('share', None)\n        if share:\n            if share_link_valid(obj, share):\n                return True",
+      "line_start": 403,
+      "line_end": 407,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 3
+   },
+   {
+    "id": "F004",
+    "route_ids": [
+     "GET /api/get_external_file_link/{pk}/ (declared cookbook/urls.py path('api/get_external_file_link/<int:pk>/')) - permission_classes = [CustomIsUser & CustomTokenHasReadWriteScope] and the object is fetched with a space filter only. The neighbouring get_recipe_file view uses CustomRecipePermission precisely to enforce the private/shared rules, so this handler lets a normal user obtain a publicly usable share URL for the stored file of a private recipe they cannot open in the UI, and it also writes recipe.link on someone else's recipe."
+    ],
+    "title": "GET /api/get_external_file_link/{pk}/ (declared cookbook/urls.py path('api/get_external_file_link/<int:pk>/')) - permission_classes = [CustomIsUser & CustomTokenHasReadWriteScope] and the object is fetched with a space filter only. The neighbouring get_recipe_file view uses CustomRecipePermission precisely to enforce the private/shared rules, so this handler lets a normal user obtain a publicly usable share URL for the stored file of a private recipe they cannot open in the UI, and it also writes recipe.link on someone else's recipe.: Any 'user' in the space can request a public storage share link for any recipe file by ID\u2026",
+    "cwe": "CWE-639",
+    "claim": "Any 'user' in the space can request a public storage share link for any recipe file by ID; only the space is checked, unlike get_recipe_file which uses CustomRecipePermission. For another user's private recipe the view creates/reuses a Dropbox/Nextcloud share link and returns it, allowing the file to be downloaded.",
+    "request_shape": "GET /api/get_external_file_link/{pk}/ where pk is another user's private external recipe (storage set, file_path set)",
+    "evidence": [
+     {
+      "file": "cookbook/views/api.py",
+      "quote": "def get_external_file_link(request, pk):\n    recipe = get_object_or_404(Recipe, pk=pk, space=request.space)\n    if not recipe.link:\n        recipe.link = get_recipe_provider(recipe).get_share_link(recipe)\n        recipe.save()\n\n    return HttpResponse(recipe.link)",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 4
+   },
+   {
+    "id": "F005",
+    "route_ids": [
+     "POST /api/ai-import/ (AiImportView.post, cookbook/urls.py path('api/ai-import/')) - permission_classes = [CustomIsUser & CustomTokenHasReadWriteScope]. A recipe of the space is fetched by id and its file is pulled from the configured storage, then its content is sent to the LLM and the structured result is returned to the caller. RecipeViewSet's list deliberately excludes private recipes, and detail access is gated by CustomRecipePermission, so this endpoint bypasses the private flag of another user's recipe."
+    ],
+    "title": "POST /api/ai-import/ (AiImportView.post, cookbook/urls.py path('api/ai-import/')) - permission_classes = [CustomIsUser & CustomTokenHasReadWriteScope]. A recipe of the space is fetched by id and its file is pulled from the configured storage, then its content is sent to the LLM and the structured result is returned to the caller. RecipeViewSet's list deliberately excludes private recipes, and detail access is gated by CustomRecipePermission, so this endpoint bypasses the private flag of another user's recipe.: recipe_id is looked up with only the implicit space scope; there is no private/owner chec\u2026",
+    "cwe": "CWE-639",
+    "claim": "recipe_id is looked up with only the implicit space scope; there is no private/owner check, so a user can point the AI import at another user's private recipe that has an external file, have the server fetch the file, and receive the parsed recipe content in the AI response.",
+    "request_shape": "POST /api/ai-import/ multipart {ai_provider_id: <id>, recipe_id: \"<another user's private recipe id>\", file: \"\", text: \"\"}",
+    "evidence": [
+     {
+      "file": "cookbook/views/api.py",
+      "quote": "            if serializer.validated_data['recipe_id']:\n                if recipe := Recipe.objects.filter(id=serializer.validated_data['recipe_id']).first():\n                    if recipe.file_path:\n                        uploaded_file = get_recipe_provider(recipe).get_file(recipe)",
+      "line_start": 2717,
+      "line_end": 2720,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 5
+   },
+   {
+    "id": "F006",
+    "route_ids": [
+     "PUT /api/recipe/batch_update/ (RecipeViewSet.batch_update via @decorators.action, permission_classes = [CustomRecipePermission & CustomTokenHasReadWriteScope]) - the custom action never calls self.get_object()/get_queryset(), so has_object_permission is never evaluated for the targeted recipes; the IDs are reduced to a space-filtered queryset and then updated through through-table writes (private, shared, keywords, description, servings, ...). Any 'user' in the space can thus modify recipes marked private by someone else."
+    ],
+    "title": "PUT /api/recipe/batch_update/ (RecipeViewSet.batch_update via @decorators.action, permission_classes = [CustomRecipePermission & CustomTokenHasReadWriteScope]) - the custom action never calls self.get_object()/get_queryset(), so has_object_permission is never evaluated for the targeted recipes; the IDs are reduced to a space-filtered queryset and then updated through through-table writes (private, shared, keywords, description, servings, ...). Any 'user' in the space can thus modify recipes marked private by someone else.: batch_update operates on Recipe.objects.filter(..., space=...) instead of the private-awa\u2026",
+    "cwe": "CWE-862",
+    "claim": "batch_update operates on Recipe.objects.filter(..., space=...) instead of the private-aware queryset or CustomRecipePermission, so a normal user can pass IDs of other users' private recipes and change the private flag, rewrite the shared user list (e.g. add themselves), wipe keywords or clear the description. Setting private=false or shared_add=[self] then makes the recipe readable through the normal list/detail endpoints.",
+    "request_shape": "PUT /api/recipe/batch_update/ JSON {recipes: [<victim ids>], private: false, shared_add: [<own user id>]} (also keywords_remove_all, clear_description)",
+    "evidence": [
+     {
+      "file": "cookbook/views/api.py",
+      "quote": "            recipes = Recipe.objects.filter(id__in=serializer.validated_data['recipes'], space=self.request.space)\n            safe_recipe_ids = Recipe.objects.filter(id__in=serializer.validated_data['recipes'], space=self.request.space).values_list('id', flat=True)",
+      "line_start": 1934,
+      "line_end": 1935,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 6
+   },
+   {
+    "id": "F007",
+    "route_ids": [
+     "POST /api/recipe-from-source/ (RecipeUrlImportView.post, cookbook/urls.py path('api/recipe-from-source/')) - the bookmarklet is fetched by primary key only, whereas BookmarkletImportViewSet.get_queryset does self.queryset.filter(space=self.request.space, created_by=self.request.user). The scraped HTML/url of another user's bookmarklet session is then used for the import and the row is deleted."
+    ],
+    "title": "POST /api/recipe-from-source/ (RecipeUrlImportView.post, cookbook/urls.py path('api/recipe-from-source/')) - the bookmarklet is fetched by primary key only, whereas BookmarkletImportViewSet.get_queryset does self.queryset.filter(space=self.request.space, created_by=self.request.user). The scraped HTML/url of another user's bookmarklet session is then used for the import and the row is deleted.: BookmarkletImportViewSet scopes objects to created_by=request.user, but this lookup accep\u2026",
+    "cwe": "CWE-639",
+    "claim": "BookmarkletImportViewSet scopes objects to created_by=request.user, but this lookup accepts any bookmarklet ID (only limited by the space scope), returns its url/html to the caller and deletes it. Any user in the space can read and destroy another user's captured page HTML.",
+    "request_shape": "POST /api/recipe-from-source/ JSON {bookmarklet: <another user's BookmarkletImport id>}",
+    "evidence": [
+     {
+      "file": "cookbook/views/api.py",
+      "quote": "            if (b_pk := serializer.validated_data.get('bookmarklet', None)) and (\n                    bookmarklet := BookmarkletImport.objects.filter(pk=b_pk).first()):\n                serializer.validated_data['url'] = bookmarklet.url\n                serializer.validated_data['data'] = bookmarklet.html\n                bookmarklet.delete()",
+      "line_start": 2577,
+      "line_end": 2581,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 7
+   },
+   {
+    "id": "F008",
+    "route_ids": [
+     "GET /export-file/{pk}/ (import_export.export_file, cookbook/urls.py path('export-file/<int:pk>/')) - the only authorization is @group_required('user') plus a space filter on the ExportLog; the creator of the log is not compared with request.user. The corresponding API viewset does filter by created_by, so any 'user' can fetch another member's generated file from the shared cache by guessing the sequential pk."
+    ],
+    "title": "GET /export-file/{pk}/ (import_export.export_file, cookbook/urls.py path('export-file/<int:pk>/')) - the only authorization is @group_required('user') plus a space filter on the ExportLog; the creator of the log is not compared with request.user. The corresponding API viewset does filter by created_by, so any 'user' can fetch another member's generated file from the shared cache by guessing the sequential pk.: The cached export archive is served by ExportLog primary key with only a space check, whi\u2026",
+    "cwe": "CWE-639",
+    "claim": "The cached export archive is served by ExportLog primary key with only a space check, while ExportLogViewSet restricts records to created_by=request.user. Any user in the space can download another user's export, which (see the export endpoint) can contain private recipes.",
+    "request_shape": "GET /export-file/{pk}/ with pk of another user's ExportLog",
+    "evidence": [
+     {
+      "file": "cookbook/views/import_export.py",
+      "quote": "@group_required('user')\ndef export_file(request, pk):\n    el = get_object_or_404(ExportLog, pk=pk, space=request.space)\n\n    cacheData = cache.get(f'export_file_{el.pk}')",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 8
+   },
+   {
+    "id": "F009",
+    "route_ids": [
+     "PATCH /api/cook-log/{id}/ and DELETE /api/cook-log/{id}/ (CookLogViewSet, cookbook/urls.py router 'cook-log') - CustomIsUser only checks the group, and the queryset is filtered by space alone, so detail/update/destroy resolve any CookLog of the space. CookLog.created_by identifies its owner and ratings are rendered per user elsewhere, so editing or deleting someone else's log is an authorization bypass."
+    ],
+    "title": "PATCH /api/cook-log/{id}/ and DELETE /api/cook-log/{id}/ (CookLogViewSet, cookbook/urls.py router 'cook-log') - CustomIsUser only checks the group, and the queryset is filtered by space alone, so detail/update/destroy resolve any CookLog of the space. CookLog.created_by identifies its owner and ratings are rendered per user elsewhere, so editing or deleting someone else's log is an authorization bypass.: CookLog holds per-user ratings/comments, but the viewset uses only CustomIsUser and a spa\u2026",
+    "cwe": "CWE-639",
+    "claim": "CookLog holds per-user ratings/comments, but the viewset uses only CustomIsUser and a space-filtered queryset - no object ownership check (contrast ViewLogViewSet which uses CustomIsOwner). Any 'user' in the space can PATCH or DELETE another user's cook log entries.",
+    "request_shape": "PATCH /api/cook-log/{id}/ {rating: 1, comment: \"...\"} (or DELETE /api/cook-log/{id}/)",
+    "evidence": [
+     {
+      "file": "cookbook/views/api.py",
+      "quote": "class CookLogViewSet(LoggingMixin, viewsets.ModelViewSet):\n    queryset = CookLog.objects\n    serializer_class = CookLogSerializer\n    permission_classes = [CustomIsUser & CustomTokenHasReadWriteScope]\n    pagination_class = DefaultPagination\n\n    def get_queryset(self):\n        if self.request.query_params.get('recipe', None):\n            self.queryset = self.queryset.filter(recipe=self.request.query_params.get('recipe'))\n        return self.queryset.filter(space=self.request.space)",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 9
+   },
+   {
+    "id": "F010",
+    "route_ids": [
+     "PATCH /api/step/{id}/ (also GET/DELETE, StepViewSet, cookbook/urls.py router 'step') - permission_classes = [CustomIsUser & CustomTokenHasReadWriteScope] and the queryset only enforces recipe__space. Private recipes are otherwise protected by CustomRecipePermission and excluded from the recipe list, but their steps are reachable here and can be read or rewritten by any user of the space."
+    ],
+    "title": "PATCH /api/step/{id}/ (also GET/DELETE, StepViewSet, cookbook/urls.py router 'step') - permission_classes = [CustomIsUser & CustomTokenHasReadWriteScope] and the queryset only enforces recipe__space. Private recipes are otherwise protected by CustomRecipePermission and excluded from the recipe list, but their steps are reachable here and can be read or rewritten by any user of the space.: Steps are filtered only by recipe space; the private flag of the owning recipe is never c\u2026",
+    "cwe": "CWE-862",
+    "claim": "Steps are filtered only by recipe space; the private flag of the owning recipe is never checked and there is no object-level permission. A user can list/read and modify or delete steps (instructions, ingredients) of another user's private recipe by iterating IDs or passing ?recipe=<id>.",
+    "request_shape": "GET /api/step/?recipe=<private recipe id> then PATCH /api/step/{id}/ {instruction: \"...\"}",
+    "evidence": [
+     {
+      "file": "cookbook/views/api.py",
+      "quote": "class StepViewSet(LoggingMixin, viewsets.ModelViewSet):\n    queryset = Step.objects\n    serializer_class = StepSerializer\n    permission_classes = [CustomIsUser & CustomTokenHasReadWriteScope]\n    pagination_class = DefaultPagination\n\n    def get_queryset(self):\n        recipes = self.request.query_params.getlist('recipe', [])\n        query = self.request.query_params.get('query', None)\n        if len(recipes) > 0:\n            self.queryset = self.queryset.filter(recipe__in=recipes)\n        if query is not None:\n            self.queryset = self.queryset.filter(Q(name__icontains=query) | Q(recipe__name__icontains=query))\n        return self.queryset.filter(recipe__space=self.request.space)",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 10
+   },
+   {
+    "id": "F011",
+    "route_ids": [
+     "PATCH /api/ingredient/{id}/ (also GET/DELETE, IngredientViewSet, cookbook/urls.py router 'ingredient') - permission_classes = [CustomIsUser & CustomTokenHasReadWriteScope]; the queryset ends with .filter(step__recipe__space=self.request.space) and never evaluates the recipe's private/owner/shared state, and no object permission is defined. A normal space user can therefore read and modify ingredients belonging to private recipes of other users."
+    ],
+    "title": "PATCH /api/ingredient/{id}/ (also GET/DELETE, IngredientViewSet, cookbook/urls.py router 'ingredient') - permission_classes = [CustomIsUser & CustomTokenHasReadWriteScope]; the queryset ends with .filter(step__recipe__space=self.request.space) and never evaluates the recipe's private/owner/shared state, and no object permission is defined. A normal space user can therefore read and modify ingredients belonging to private recipes of other users.: Ingredients are likewise only filtered through step__recipe__space with CustomIsUser, so \u2026",
+    "cwe": "CWE-862",
+    "claim": "Ingredients are likewise only filtered through step__recipe__space with CustomIsUser, so private recipes of other users are exposed for read and write (amounts, foods, notes) by ID.",
+    "request_shape": "PATCH /api/ingredient/{id}/ {amount: 1, food: {...}, note: \"...\"} for an ingredient of another user's private recipe",
+    "evidence": [
+     {
+      "file": "cookbook/views/api.py",
+      "quote": "                                                  'step_set',\n                                                  'step_set__recipe_set', ).filter(step__recipe__space=self.request.space)",
+      "line_start": 1645,
+      "line_end": 1646,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 11
+   },
+   {
+    "id": "F012",
+    "route_ids": [
+     "PUT /api/food/batch_update/ (FoodViewSet.batch_update, permission_classes = [(CustomIsGuest & IsReadOnlyDRF | CustomIsUser) & CustomTokenHasReadWriteScope]) - the target foods are space-filtered (safe_food_ids) but the related ids from the body are written straight into foods.update(...) and add_to_relation(Food.shopping_lists.through, ...) without a space check (elsewhere in the same method the parent food is validated against request.space, showing the intended pattern). The response and later food reads serialize supermarket_category and shopping_lists, leaking the other tenant's objects."
+    ],
+    "title": "PUT /api/food/batch_update/ (FoodViewSet.batch_update, permission_classes = [(CustomIsGuest & IsReadOnlyDRF | CustomIsUser) & CustomTokenHasReadWriteScope]) - the target foods are space-filtered (safe_food_ids) but the related ids from the body are written straight into foods.update(...) and add_to_relation(Food.shopping_lists.through, ...) without a space check (elsewhere in the same method the parent food is validated against request.space, showing the intended pattern). The response and later food reads serialize supermarket_category and shopping_lists, leaking the other tenant's objects.: Foreign key/M2M IDs in this plain serializer are not validated against request.space.",
+    "cwe": "CWE-639",
+    "claim": "Foreign key/M2M IDs in this plain serializer are not validated against request.space. A user can set their food's supermarket_category or shopping_lists to another tenant's object IDs; FoodSerializer then serializes those related objects (name/description/color), disclosing another space's data.",
+    "request_shape": "PUT /api/food/batch_update/ JSON {foods: [<own food ids>], category: <other space's SupermarketCategory id>, shopping_lists_add: [<other space's ShoppingList id>]}",
+    "evidence": [
+     {
+      "file": "cookbook/views/api.py",
+      "quote": "            if 'category' in serializer.validated_data:\n                foods.update(supermarket_category_id=serializer.validated_data['category'])",
+      "line_start": 1308,
+      "line_end": 1309,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 12
+   },
+   {
+    "id": "F013",
+    "route_ids": [
+     "POST /api/shopping-list-recipe/{id}/bulk_create_entries/ (ShoppingListRecipeViewSet.bulk_create_entries, permission_classes=[CustomIsUser] on the action) - the ShoppingListRecipe object itself is checked against request.space, but every id inside ShoppingListEntryBulkCreateSerializer is a raw integer written into FKs/through tables (ShoppingListEntry.shopping_lists.through) without verifying that food, unit, ingredient or shopping list belong to the caller's space."
+    ],
+    "title": "POST /api/shopping-list-recipe/{id}/bulk_create_entries/ (ShoppingListRecipeViewSet.bulk_create_entries, permission_classes=[CustomIsUser] on the action) - the ShoppingListRecipe object itself is checked against request.space, but every id inside ShoppingListEntryBulkCreateSerializer is a raw integer written into FKs/through tables (ShoppingListEntry.shopping_lists.through) without verifying that food, unit, ingredient or shopping list belong to the caller's space.: The bulk-create serializer uses plain IntegerFields; food_id, unit_id, ingredient_id and \u2026",
+    "cwe": "CWE-639",
+    "claim": "The bulk-create serializer uses plain IntegerFields; food_id, unit_id, ingredient_id and shopping_lists_ids are inserted directly, so a user can link their new entry to another space's food (whose name, supermarket category and shopping lists are then returned by the entry serializer) or to another tenant's shopping lists.",
+    "request_shape": "POST /api/shopping-list-recipe/{id}/bulk_create_entries/ JSON {entries: [{amount: 1, unit_id: <foreign>, food_id: <foreign>, ingredient_id: <foreign>}], shopping_lists_ids: [<foreign shopping list id>]}",
+    "evidence": [
+     {
+      "file": "cookbook/views/api.py",
+      "quote": "            for e in serializer.validated_data['entries']:\n                entry = ShoppingListEntry(\n                    list_recipe_id=obj.pk,\n                    amount=e['amount'],\n                    unit_id=e['unit_id'],\n                    food_id=e['food_id'],\n                    ingredient_id=e['ingredient_id'],\n                    created_by_id=request.user.id,\n                    space_id=request.space.id,\n                )",
+      "line_start": 2199,
+      "line_end": 2208,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 13
+   },
+   {
+    "id": "F014",
+    "route_ids": [
+     "POST /api/auto-plan/ (AutoPlanViewSet.create, cookbook/urls.py router 'auto-plan' basename='auto-plan') - unlike every other viewset in the file it declares no permission class, and its recipe pool uses a plain space filter that ignores the private flag (RecipeViewSet.get_queryset excludes private recipes for non-owners). The created MealPlan is owned by the caller and is rendered with RecipeOverviewSerializer, so the name/image/servings of a private recipe are disclosed; MealPlanSerializer.create validates meal_type against the space, but AutoPlanViewSet passes meal_type_id straight into MealPlan(**args)."
+    ],
+    "title": "POST /api/auto-plan/ (AutoPlanViewSet.create, cookbook/urls.py router 'auto-plan' basename='auto-plan') - unlike every other viewset in the file it declares no permission class, and its recipe pool uses a plain space filter that ignores the private flag (RecipeViewSet.get_queryset excludes private recipes for non-owners). The created MealPlan is owned by the caller and is rendered with RecipeOverviewSerializer, so the name/image/servings of a private recipe are disclosed; MealPlanSerializer.create validates meal_type against the space, but AutoPlanViewSet passes meal_type_id straight into MealPlan(**args).: The view defines no permission_classes (only the global IsAuthenticated default) and buil\u2026",
+    "cwe": "CWE-862",
+    "claim": "The view defines no permission_classes (only the global IsAuthenticated default) and builds meal plans from Recipe.objects.filter(space=request.space, internal=True), which includes other users' private recipes, then shows them to the caller in their meal plan. meal_type_id from the request is also used without verifying it belongs to the space.",
+    "request_shape": "POST /api/auto-plan/ JSON {start_date, end_date, meal_type_id: <foreign id or own>, servings: 2, addshopping: false}",
+    "evidence": [
+     {
+      "file": "cookbook/views/api.py",
+      "quote": "class AutoPlanViewSet(LoggingMixin, mixins.CreateModelMixin, viewsets.GenericViewSet):\n    serializer_class = AutoMealPlanSerializer\n    http_method_names = ['post', 'options']",
+      "line_start": 1529,
+      "line_end": 1531,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 14
+   }
+  ],
+  "ledger": {
+   "total": 0,
+   "cleared": 0,
+   "flagged": 0,
+   "unsure": 0,
+   "missing": 0
+  },
+  "calls": [
+   {
+    "label": "single",
+    "model": "subq-savant-latest",
+    "response_id": "resp_01a2865c54047c52abb5e6399abdd4f6",
+    "input_tokens": 662949,
+    "cached_tokens": 662912,
+    "output_tokens": 37872,
+    "reasoning_tokens": 32009,
+    "latency_s": 450.9220000000205,
+    "cost_usd": 0.02556882,
+    "ok": true,
+    "error": null
+   }
+  ],
+  "cost_usd": 0.025569,
+  "wall_s": 1191.81,
+  "status": "ok",
+  "error": null
+ }
+}

@@ -1,0 +1,112 @@
+{
+ "case": {
+  "id": "pretix-ghsa-pmjj-h5jm-vxh4",
+  "repo": "https://github.com/pretix/pretix",
+  "language": "python",
+  "framework": "django",
+  "vulnerable_commit": "703be2ebb82c0d1cacb41fc76e55ba30561414d6",
+  "fixed_commit": "4b5651862c57c6e384822d1d23292342126c479a",
+  "advisory_url": "https://github.com/advisories/GHSA-pmjj-h5jm-vxh4",
+  "fix_url": "https://github.com/pretix/pretix/commit/4b5651862c57c6e384822d1d23292342126c479a",
+  "affected_routes": [
+   "GET /api/v1/organizers/{organizer}/events/{event}/exporters/{pk}/download/{asyncid}/{cfid}/",
+   "GET /api/v1/organizers/{organizer}/exporters/{pk}/download/{asyncid}/{cfid}/",
+   "GET /download/{id}/",
+   "GET /control/event/{organizer}/{event}/orders/import/{file}/",
+   "GET /control/event/{organizer}/{event}/vouchers/import/{file}/",
+   "GET /control/event/{organizer}/{event}/shredder/download/{file}/"
+  ],
+  "root_files": [
+   "src/pretix/api/views/exporters.py",
+   "src/pretix/base/views/cachedfiles.py",
+   "src/pretix/control/views/modelimport.py",
+   "src/pretix/control/views/shredder.py",
+   "src/pretix/control/views/pdf.py",
+   "src/pretix/base/models/base.py"
+  ],
+  "expected_cwes": [
+   "CWE-639"
+  ]
+ },
+ "kind": "vuln",
+ "run": {
+  "run_id": "pretix-ghsa-pmjj-h5jm-vxh4-vuln",
+  "arm": "rag-single",
+  "repo": "https://github.com/pretix/pretix",
+  "commit": "703be2ebb82c0d1cacb41fc76e55ba30561414d6",
+  "pack": {
+   "repo": "https://github.com/pretix/pretix",
+   "commit": "703be2ebb82c0d1cacb41fc76e55ba30561414d6",
+   "tier": 1,
+   "files": 541,
+   "total_tokens": 1397203,
+   "dropped": {
+    "ext": 1277,
+    "docs": 3,
+    "vendored": 104,
+    "migration": 425,
+    "locale": 61,
+    "test": 217
+   },
+   "over_budget": false,
+   "unmatched_files": [],
+   "unmatched_done": false,
+   "reverified": true
+  },
+  "auth_model": null,
+  "routes": [],
+  "verdicts": [],
+  "findings": [
+   {
+    "id": "F001",
+    "route_ids": [
+     "GET /control/event/{organizer}/{event}/order/{code}/"
+    ],
+    "title": "GET /control/event/{organizer}/{event}/order/{code}/: OrderView inherits EventPermissionRequiredMixin but never declares an order-specific `per\u2026",
+    "cwe": "CWE-862",
+    "claim": "OrderView inherits EventPermissionRequiredMixin but never declares an order-specific `permission`, so any authenticated user with any permission on the event (for example `can_change_items`) can open an arbitrary order by code. Other order views in the same file explicitly require `can_change_orders`, showing the missing read-side authorization check.",
+    "request_shape": "Authenticated event team member without `can_view_orders` sends GET /control/event/{organizer}/{event}/order/{code}/ using a known order code; the view fetches `request.event.orders.get(code=...)` and renders order details.",
+    "evidence": [
+     {
+      "file": "src/pretix/control/views/orders.py",
+      "quote": "class OrderView(EventPermissionRequiredMixin, DetailView):\n    context_object_name = 'order'\n    model = Order\n\n    def get_object(self, queryset=None):\n        try:\n            return self.request.event.orders.get(\n                code=self.kwargs['code'].upper()\n            )\n        except Order.DoesNotExist:\n            raise Http404()",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 1
+   }
+  ],
+  "ledger": {
+   "total": 0,
+   "cleared": 0,
+   "flagged": 0,
+   "unsure": 0,
+   "missing": 0
+  },
+  "calls": [
+   {
+    "label": "single",
+    "model": "subq-savant-latest",
+    "response_id": "resp_01a2861d52a97209a3e4e9760ffc1937",
+    "input_tokens": 128079,
+    "cached_tokens": 0,
+    "output_tokens": 31195,
+    "reasoning_tokens": 30882,
+    "latency_s": 351.155999999959,
+    "cost_usd": 0.0284054,
+    "ok": true,
+    "error": null
+   }
+  ],
+  "cost_usd": 0.028405,
+  "wall_s": 357.5,
+  "status": "ok",
+  "error": null
+ }
+}

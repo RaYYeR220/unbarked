@@ -1,0 +1,255 @@
+{
+ "case": {
+  "id": "git-proxy-ghsa-39p2-8hq9-fwj6",
+  "repo": "https://github.com/finos/git-proxy",
+  "language": "typescript",
+  "framework": "express",
+  "vulnerable_commit": "d4d9239a76d1e14d3db7a3ba1b9fd70959ad8678",
+  "fixed_commit": "12fce21a18b86f7637b61dbe25e788528cc6ea93",
+  "advisory_url": "https://github.com/finos/git-proxy/security/advisories/GHSA-39p2-8hq9-fwj6",
+  "fix_url": "https://github.com/finos/git-proxy/commit/a620a2f33c39c78e01783a274580bf822af3cc3a",
+  "affected_routes": [
+   "POST /:owner/:repo.git/git-receive-pack"
+  ],
+  "root_files": [
+   "src/proxy/chain.ts",
+   "src/proxy/processors/push-action/getDiff.ts",
+   "src/proxy/processors/push-action/parsePush.ts",
+   "src/proxy/processors/push-action/index.ts",
+   "src/proxy/routes/index.ts"
+  ],
+  "expected_cwes": [
+   "CWE-285",
+   "CWE-862"
+  ]
+ },
+ "kind": "vuln",
+ "run": {
+  "run_id": "git-proxy-ghsa-39p2-8hq9-fwj6-vuln",
+  "arm": "rag-single",
+  "repo": "https://github.com/finos/git-proxy",
+  "commit": "d4d9239a76d1e14d3db7a3ba1b9fd70959ad8678",
+  "pack": {
+   "repo": "https://github.com/finos/git-proxy",
+   "commit": "d4d9239a76d1e14d3db7a3ba1b9fd70959ad8678",
+   "tier": 1,
+   "files": 208,
+   "total_tokens": 131652,
+   "dropped": {
+    "ext": 103,
+    "test": 55,
+    "vendored": 4
+   },
+   "over_budget": false,
+   "unmatched_files": [],
+   "unmatched_done": false,
+   "reverified": true
+  },
+  "auth_model": null,
+  "routes": [],
+  "verdicts": [],
+  "findings": [
+   {
+    "id": "F001",
+    "route_ids": [
+     "POST /api/v0/licenses"
+    ],
+    "title": "POST /api/v0/licenses: The license-inventory API is mounted with no authentication or authorization middleware (\u2026",
+    "cwe": "CWE-862",
+    "claim": "The license-inventory API is mounted with no authentication or authorization middleware (app.ts only applies helmet, a rate limiter, body-parser and the router), and the create handler carries an explicit '// TODO: add auth' before it validates the request body and persists it through licenseService.create. Any anonymous visitor can insert arbitrary license records.",
+    "request_shape": "POST /api/v0/licenses with a JSON license body; no cookie, bearer token or role is required.",
+    "evidence": [
+     {
+      "file": "experimental/license-inventory/src/routes/api/v0/licenses.ts",
+      "quote": "  router.post('/', async (req, res) => {\n    // TODO: add auth\n    const { error: parseErr, data: parseData } = await createSchema.safeParseAsync(req);",
+      "line_start": 13,
+      "line_end": 15,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 1
+   },
+   {
+    "id": "F002",
+    "route_ids": [
+     "PATCH /api/v0/licenses/:id"
+    ],
+    "title": "PATCH /api/v0/licenses/:id: The same unauthenticated router exposes update: the PATCH handler has no principal check,\u2026",
+    "cwe": "CWE-862",
+    "claim": "The same unauthenticated router exposes update: the PATCH handler has no principal check, takes the license id straight from the URL and calls licenseService.patchByUUID(id, licenseData) with body-supplied fields. Anyone can overwrite any license record.",
+    "request_shape": "PATCH /api/v0/licenses/<uuid> with a JSON partial license body; no credentials needed.",
+    "evidence": [
+     {
+      "file": "experimental/license-inventory/src/routes/api/v0/licenses.ts",
+      "quote": "  router.patch('/:id', async (req, res) => {\n    const { error: parseErr, data: parseData } = await updateSchema.safeParseAsync(req);",
+      "line_start": 60,
+      "line_end": 61,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 2
+   },
+   {
+    "id": "F003",
+    "route_ids": [
+     "DELETE /api/v0/licenses/:id"
+    ],
+    "title": "DELETE /api/v0/licenses/:id: The same unauthenticated router exposes deletion: the DELETE handler has no principal che\u2026",
+    "cwe": "CWE-862",
+    "claim": "The same unauthenticated router exposes deletion: the DELETE handler has no principal check and calls licenseService.deleteByUUID(id) with the URL id, so any anonymous caller can destroy any license record.",
+    "request_shape": "DELETE /api/v0/licenses/<uuid>; no credentials needed.",
+    "evidence": [
+     {
+      "file": "experimental/license-inventory/src/routes/api/v0/licenses.ts",
+      "quote": "  router.delete('/:id', async (req, res) => {\n    const { error: parseErr, data: parseData } = await deleteSchema.safeParseAsync(req);",
+      "line_start": 85,
+      "line_end": 86,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 3
+   },
+   {
+    "id": "F004",
+    "route_ids": [
+     "GET /api/v1/user/:id"
+    ],
+    "title": "GET /api/v1/user/:id: The /api/v1/user router is mounted behind jwtAuthHandler() only (router.use('/api/v1/user\u2026",
+    "cwe": "CWE-862",
+    "claim": "The /api/v1/user router is mounted behind jwtAuthHandler() only (router.use('/api/v1/user', jwtAuthHandler(), users)), which authenticates but never checks roles; when no API auth method is enabled (the default proxy.config.json has the jwt source disabled) it simply calls next() for anonymous callers. The handler then looks up any username and returns toPublicUser(user), exposing e-mail, git account and the admin flag. The corresponding UI page is the admin-only /dashboard/admin/user, and repo.js shows the expected req.user.admin gate for privileged operations, but no such gate exists here.",
+    "request_shape": "GET /api/v1/user/admin with any session cookie, or with no credentials at all when apiAuthentication has no enabled method (the default).",
+    "evidence": [
+     {
+      "file": "src/service/routes/users.js",
+      "quote": "router.get('/:id', async (req, res) => {\n  const username = req.params.id.toLowerCase();\n  console.log(`Retrieving details for user: ${username}`);\n  const user = await db.findUser(username);\n  res.send(toPublicUser(user));\n});",
+      "line_start": 25,
+      "line_end": 30,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 4
+   },
+   {
+    "id": "F005",
+    "route_ids": [
+     "GET /api/v1/user"
+    ],
+    "title": "GET /api/v1/user: The user-list handler has no admin check either: any caller that passes the authenticatio\u2026",
+    "cwe": "CWE-862",
+    "claim": "The user-list handler has no admin check either: any caller that passes the authentication-only jwtAuthHandler can enumerate all users, and every query-string key is copied into the database query, so filters such as ?admin=true are honoured. toPublicUser strips only the password, leaving e-mail addresses, git accounts and admin flags exposed to ordinary users (or anonymous callers when JWT auth is disabled).",
+    "request_shape": "GET /api/v1/user?admin=true as any logged-in user, or anonymously under the default configuration.",
+    "evidence": [
+     {
+      "file": "src/service/routes/users.js",
+      "quote": "router.get('/', async (req, res) => {\n  const query = {};",
+      "line_start": 6,
+      "line_end": 7,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 5
+   },
+   {
+    "id": "F006",
+    "route_ids": [
+     "POST /:owner/:repo.git/git-receive-pack"
+    ],
+    "title": "POST /:owner/:repo.git/git-receive-pack: The push-permission check binds to a principal taken from attacker-controlled commit meta\u2026",
+    "cwe": "CWE-639",
+    "claim": "The push-permission check binds to a principal taken from attacker-controlled commit metadata: action.user is set in parsePush to the committer name of the last commit, and this handler looks that name up via getUsers({ gitAccount: action.user }) and grants push if that user is in the repo's canPush/canAuthorise lists. The pusher's real identity (the git credentials sent upstream) is never used, so a user with read access but no GitProxy push rights can set their commit committer/user.name to another user's git account and pass the check.",
+    "request_shape": "git push through the proxy to an authorised repo (POST /{owner}/{repo}.git/git-receive-pack) with user.name/committer configured to a user who has push rights.",
+    "evidence": [
+     {
+      "file": "src/proxy/processors/push-action/checkUserPushPermission.ts",
+      "quote": "const exec = async (req: any, action: Action): Promise<Action> => {\n  const step = new Step('checkUserPushPermission');\n\n  const repoSplit = trimTrailingDotGit(action.repo.toLowerCase()).split('/');\n  // we expect there to be exactly one / separating org/repoName\n  if (repoSplit.length != 2) {\n    step.setError('Server-side issue extracting repoName');\n    action.addStep(step);\n    return action;\n  }\n  // pull the 2nd value of the split for repoName\n  const repoName = repoSplit[1];\n  let isUserAllowed = false;\n  let user = action.user;\n\n  // Find the user associated with this Git Account\n  const list = await getUsers({ gitAccount: action.user });",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 6
+   },
+   {
+    "id": "F007",
+    "route_ids": [
+     "POST /api/v1/push/:id/cancel"
+    ],
+    "title": "POST /api/v1/push/:id/cancel: Cancellation is authorised against the repository, not against the push object: canUserCa\u2026",
+    "cwe": "CWE-639",
+    "claim": "Cancellation is authorised against the repository, not against the push object: canUserCancelPush only checks isUserPushAllowed(repoName, user), which returns true for any member of users.canPush or users.canAuthorise. A plain contributor can therefore cancel any other user's pending push by id, even though they cannot approve or reject it (those routes require canAuthorise).",
+    "request_shape": "POST /api/v1/push/<push-id>/cancel as a logged-in user who is in the repo's canPush list.",
+    "evidence": [
+     {
+      "file": "src/service/routes/push.js",
+      "quote": "router.post('/:id/cancel', async (req, res) => {\n  if (req.user) {\n    const id = req.params.id;\n\n    const isAllowed = await db.canUserCancelPush(id, req.user.username);",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     },
+     {
+      "file": "src/db/file/pushes.ts",
+      "quote": "export const canUserCancelPush = async (id: string, user: string) => {\n  return new Promise<boolean>(async (resolve) => {\n    const pushDetail = await getPush(id);\n    if (!pushDetail) {\n      resolve(false);\n      return;\n    }\n\n    const repoName = trimTrailingDotGit(pushDetail.repoName);\n    const isAllowed = await repo.isUserPushAllowed(repoName, user);",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 7
+   }
+  ],
+  "ledger": {
+   "total": 0,
+   "cleared": 0,
+   "flagged": 0,
+   "unsure": 0,
+   "missing": 0
+  },
+  "calls": [
+   {
+    "label": "single",
+    "model": "subq-savant-latest",
+    "response_id": "resp_01a286134b1a779ca6baaf14ea27769a",
+    "input_tokens": 119153,
+    "cached_tokens": 0,
+    "output_tokens": 25365,
+    "reasoning_tokens": 23194,
+    "latency_s": 257.094000000041,
+    "cost_usd": 0.024597800000000003,
+    "ok": true,
+    "error": null
+   }
+  ],
+  "cost_usd": 0.024598,
+  "wall_s": 303.2,
+  "status": "ok",
+  "error": null
+ }
+}

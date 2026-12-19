@@ -1,0 +1,203 @@
+{
+ "case": {
+  "id": "wagtail-ghsa-4qvv-g3vr-m348",
+  "repo": "https://github.com/wagtail/wagtail",
+  "language": "python",
+  "framework": "django",
+  "vulnerable_commit": "954c967ff50daaffbace0b18ac9341e35e54a918",
+  "fixed_commit": "01fd3477365a193e6a8270311defb76e890d2719",
+  "advisory_url": "https://github.com/wagtail/wagtail/security/advisories/GHSA-4qvv-g3vr-m348",
+  "fix_url": "https://github.com/wagtail/wagtail/commit/01fd3477365a193e6a8270311defb76e890d2719",
+  "affected_routes": [
+   "POST /admin/pages/<int:page_id>/edit/preview/",
+   "POST /admin/pages/add/<slug:content_type_app_name>/<slug:content_type_model_name>/<int:parent_page_id>/preview/",
+   "POST /admin/snippets/<app_label>/<model_name>/preview/",
+   "POST /admin/snippets/<app_label>/<model_name>/preview/<str:pk>/"
+  ],
+  "root_files": [
+   "wagtail/admin/views/generic/preview.py",
+   "wagtail/admin/views/pages/preview.py"
+  ],
+  "expected_cwes": [
+   "CWE-862"
+  ]
+ },
+ "kind": "fixed",
+ "run": {
+  "run_id": "wagtail-ghsa-4qvv-g3vr-m348-fixed",
+  "arm": "rag-single",
+  "repo": "https://github.com/wagtail/wagtail",
+  "commit": "01fd3477365a193e6a8270311defb76e890d2719",
+  "pack": {
+   "repo": "https://github.com/wagtail/wagtail",
+   "commit": "01fd3477365a193e6a8270311defb76e890d2719",
+   "tier": 1,
+   "files": 798,
+   "total_tokens": 811411,
+   "dropped": {
+    "ext": 3382,
+    "vendored": 22,
+    "test": 513,
+    "fixture": 1,
+    "docs": 2,
+    "migration": 215,
+    "locale": 6
+   },
+   "over_budget": false,
+   "unmatched_files": [],
+   "unmatched_done": false,
+   "reverified": true
+  },
+  "auth_model": null,
+  "routes": [],
+  "verdicts": [],
+  "findings": [
+   {
+    "id": "F001",
+    "route_ids": [
+     "POST /admin/forms/submissions/<page_id>/delete/"
+    ],
+    "title": "POST /admin/forms/submissions/<page_id>/delete/: A user who can change form page A can delete submissions belonging to any other form page\u2026",
+    "cwe": "CWE-639",
+    "claim": "A user who can change form page A can delete submissions belonging to any other form page B by posting to A's delete URL with selected-submissions=<B submission id>. dispatch only verifies access to page_id; get_queryset filters solely by attacker-supplied submission IDs and never by self.page.",
+    "request_shape": "Authenticated POST to the delete-submissions URL for a form page the user can access, with repeated query parameter selected-submissions=<submission id from another form page>.",
+    "evidence": [
+     {
+      "file": "wagtail/contrib/forms/views.py",
+      "quote": "",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 1
+   },
+   {
+    "id": "F002",
+    "route_ids": [
+     "GET,POST /admin/pages/copy/<page_id>/"
+    ],
+    "title": "GET,POST /admin/pages/copy/<page_id>/: A user with any page permission can open the copy view for an arbitrary source page ID.",
+    "cwe": "CWE-862",
+    "claim": "A user with any page permission can open the copy view for an arbitrary source page ID. The handler checks publish permission only on the source parent / chosen destination parent, never edit or copy permission on the source page; the copy/alias actions then clone the source content, and the alias branch calls execute(skip_permission_checks=True).",
+    "request_shape": "GET or POST /admin/pages/copy/<page_id>/ with form fields new_parent_page, new_title, new_slug, alias, publish_copies, copy_subpages; page_id can be any page the attacker can guess.",
+    "evidence": [
+     {
+      "file": "wagtail/admin/views/pages/copy.py",
+      "quote": "",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 2
+   },
+   {
+    "id": "F003",
+    "route_ids": [
+     "GET /admin/pages/history/<pk>/revisions/compare/<revision_id_a>...<revision_id_b>/"
+    ],
+    "title": "GET /admin/pages/history/<pk>/revisions/compare/<revision_id_a>...<revision_id_b>/: Any user with any page permission can compare revisions of an arbitrary page by pk.",
+    "cwe": "CWE-862",
+    "claim": "Any user with any page permission can compare revisions of an arbitrary page by pk. dispatch is guarded only by user_has_any_page_permission, and get_object fetches Page by id without a per-instance permission check.",
+    "request_shape": "GET the revisions-compare URL for an arbitrary page pk and two revision identifiers, as a user who has any page permission somewhere.",
+    "evidence": [
+     {
+      "file": "wagtail/admin/views/pages/revisions.py",
+      "quote": "",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 3
+   },
+   {
+    "id": "F004",
+    "route_ids": [
+     "GET /admin/pages/history/<page_id>/"
+    ],
+    "title": "GET /admin/pages/history/<page_id>/: Any user with any page permission can read the history/log entries for an arbitrary page \u2026",
+    "cwe": "CWE-862",
+    "claim": "Any user with any page permission can read the history/log entries for an arbitrary page ID. The view sets only a global any_permission_required set, and get_object fetches Page by id without calling permissions_for_user; get_base_queryset then returns that page's log entries.",
+    "request_shape": "GET /admin/pages/history/<page_id>/ as an authenticated user who has any page permission somewhere.",
+    "evidence": [
+     {
+      "file": "wagtail/admin/views/pages/history.py",
+      "quote": "",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 4
+   },
+   {
+    "id": "F005",
+    "route_ids": [
+     "POST /admin/pages/delete/<page_id>/"
+    ],
+    "title": "POST /admin/pages/delete/<page_id>/: A user who can delete page A can also delete its translations/aliases even without delete\u2026",
+    "cwe": "CWE-863",
+    "claim": "A user who can delete page A can also delete its translations/aliases even without delete permission on those pages. The view checks only the source page, gathers additional pages from the construct_translated_pages_to_cascade_actions hook, then calls DeletePageAction(...).execute(skip_permission_checks=True) for each additional page.",
+    "request_shape": "POST /admin/pages/delete/<page_id>/ with confirm_site_name, with WAGTAIL_I18N_ENABLED and translation/alias pages present; page_id is a page the user can delete.",
+    "evidence": [
+     {
+      "file": "wagtail/admin/views/pages/delete.py",
+      "quote": "",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 5
+   }
+  ],
+  "ledger": {
+   "total": 0,
+   "cleared": 0,
+   "flagged": 0,
+   "unsure": 0,
+   "missing": 0
+  },
+  "calls": [
+   {
+    "label": "single",
+    "model": "subq-savant-latest",
+    "response_id": "resp_01a2860f979973fb904dccc55e17a422",
+    "input_tokens": 127814,
+    "cached_tokens": 0,
+    "output_tokens": 29023,
+    "reasoning_tokens": 28289,
+    "latency_s": 159.48499999998603,
+    "cost_usd": 0.027292900000000002,
+    "ok": true,
+    "error": null
+   }
+  ],
+  "cost_usd": 0.027293,
+  "wall_s": 171.8,
+  "status": "ok",
+  "error": null
+ }
+}

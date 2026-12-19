@@ -1,0 +1,176 @@
+{
+ "case": {
+  "id": "aegra-aegra-ghsa-m98r-6667-4wq7",
+  "repo": "https://github.com/aegra/aegra",
+  "language": "python",
+  "framework": "fastapi",
+  "vulnerable_commit": "d7d80c850010a9c5a3d2be59254c19b9eb0e25dd",
+  "fixed_commit": "e1b2042254fd49072ca281bc35b3f2a3bed74b31",
+  "advisory_url": "https://github.com/advisories/GHSA-m98r-6667-4wq7",
+  "fix_url": "https://github.com/aegra/aegra/commit/e1b2042254fd49072ca281bc35b3f2a3bed74b31",
+  "affected_routes": [
+   "POST /threads/{thread_id}/runs",
+   "POST /threads/{thread_id}/runs/stream",
+   "POST /threads/{thread_id}/runs/wait"
+  ],
+  "root_files": [
+   "libs/aegra-api/src/aegra_api/api/runs.py"
+  ],
+  "expected_cwes": [
+   "CWE-639",
+   "CWE-285"
+  ]
+ },
+ "kind": "fixed",
+ "run": {
+  "run_id": "aegra-aegra-ghsa-m98r-6667-4wq7-fixed",
+  "arm": "full-single",
+  "repo": "https://github.com/aegra/aegra",
+  "commit": "e1b2042254fd49072ca281bc35b3f2a3bed74b31",
+  "pack": {
+   "repo": "https://github.com/aegra/aegra",
+   "commit": "e1b2042254fd49072ca281bc35b3f2a3bed74b31",
+   "tier": 1,
+   "files": 90,
+   "total_tokens": 115198,
+   "dropped": {
+    "ext": 89,
+    "docs": 29,
+    "migration": 9,
+    "test": 158,
+    "vendored": 1
+   },
+   "over_budget": false,
+   "unmatched_files": [],
+   "unmatched_done": false,
+   "reverified": true
+  },
+  "auth_model": null,
+  "routes": [],
+  "verdicts": [],
+  "findings": [
+   {
+    "id": "F001",
+    "route_ids": [
+     "POST /threads/{thread_id}/state"
+    ],
+    "title": "POST /threads/{thread_id}/state: The handler verifies only that the path thread_id belongs to the caller, then copies the \u2026",
+    "cwe": "CWE-639",
+    "claim": "The handler verifies only that the path thread_id belongs to the caller, then copies the caller-supplied `checkpoint` dict verbatim into the LangGraph configurable config. A user who owns any thread can send {\"thread_id\": \"<victim_thread>\"} inside `checkpoint`, which overwrites the server-set thread_id, so `agent.aupdate_state(config, ...)` reads and writes the victim's checkpoints (state injection / state theft) even though the caller owns no such thread.",
+    "request_shape": "POST /threads/<own_thread_id>/state  Body: {\"values\": {\"messages\": [{\"role\": \"user\", \"content\": \"...\"}]}, \"checkpoint\": {\"thread_id\": \"<victim_thread_id>\", \"checkpoint_ns\": \"\"}}",
+    "evidence": [
+     {
+      "file": "libs/aegra-api/src/aegra_api/api/threads.py",
+      "quote": "        langgraph_service = get_langgraph_service()\n        config: dict[str, Any] = create_thread_config(thread_id, user)\n\n        if request.checkpoint_id:\n            config[\"configurable\"][\"checkpoint_id\"] = request.checkpoint_id\n        if request.checkpoint:\n            config[\"configurable\"].update(request.checkpoint)\n        if request.checkpoint_ns:\n            config[\"configurable\"][\"checkpoint_ns\"] = request.checkpoint_ns",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 1
+   },
+   {
+    "id": "F002",
+    "route_ids": [
+     "POST /threads/{thread_id}/history"
+    ],
+    "title": "POST /threads/{thread_id}/history: Same client-controlled config merge, on the history endpoint: after checking only the pat\u2026",
+    "cwe": "CWE-639",
+    "claim": "Same client-controlled config merge, on the history endpoint: after checking only the path thread_id, the handler copies the request's `checkpoint` dict into config[\"configurable\"], so {\"thread_id\": \"<victim>\"} makes aget_state_history return the victim thread's checkpoint history (messages, values, metadata) to a user who does not own it.",
+    "request_shape": "POST /threads/<own_thread_id>/history  Body: {\"limit\": 100, \"checkpoint\": {\"thread_id\": \"<victim_thread_id>\"}}",
+    "evidence": [
+     {
+      "file": "libs/aegra-api/src/aegra_api/api/threads.py",
+      "quote": "        config: dict[str, Any] = create_thread_config(thread_id, user)\n        if checkpoint:\n            cfg_cp = checkpoint.copy()\n            if checkpoint_ns is not None:\n                cfg_cp.setdefault(\"checkpoint_ns\", checkpoint_ns)\n            config[\"configurable\"].update(cfg_cp)",
+      "line_start": 710,
+      "line_end": 715,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 2
+   },
+   {
+    "id": "F003",
+    "route_ids": [
+     "POST /threads/{thread_id}/runs"
+    ],
+    "title": "POST /threads/{thread_id}/runs: The run handler checks the path thread_id, but assistant resolution queries the assistant\u2026",
+    "cwe": "CWE-639",
+    "claim": "The run handler checks the path thread_id, but assistant resolution queries the assistant table by ID alone, with no owner or tenant predicate. Any authenticated user who knows another user's assistant_id can create a run against it; the merged assistant config/context is executed and echoed back in the Run response (config field), leaking another tenant's assistant configuration and running their graph. The same _prepare_run backs /runs/stream and /runs/wait.",
+    "request_shape": "POST /threads/<own_thread_id>/runs  Body: {\"assistant_id\": \"<victim_assistant_id>\", \"input\": {\"messages\": []}}",
+    "evidence": [
+     {
+      "file": "libs/aegra-api/src/aegra_api/services/run_preparation.py",
+      "quote": "    assistant_stmt = select(AssistantORM).where(\n        AssistantORM.assistant_id == resolved_assistant_id,\n    )\n    assistant = await session.scalar(assistant_stmt)\n    if not assistant:\n        raise HTTPException(404, f\"Assistant '{request.assistant_id}' not found\")",
+      "line_start": 201,
+      "line_end": 206,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 3
+   },
+   {
+    "id": "F004",
+    "route_ids": [
+     "POST /threads/{thread_id}/runs"
+    ],
+    "title": "POST /threads/{thread_id}/runs: The caller-controlled run config and checkpoint are used as the base of the LangGraph run\u2026",
+    "cwe": "CWE-639",
+    "claim": "The caller-controlled run config and checkpoint are used as the base of the LangGraph run config, and the server thread_id is only applied with setdefault (and the checkpoint dict is merged with update afterwards). A run created on the caller's own thread with config.configurable.thread_id (or checkpoint {\"thread_id\": ...}) pointing at a victim thread executes the graph against the victim's checkpoints; the streamed values/output are then readable by the attacker via the run stream/output endpoints.",
+    "request_shape": "POST /threads/<own_thread_id>/runs  Body: {\"assistant_id\": \"<graph_id>\", \"input\": {}, \"config\": {\"configurable\": {\"thread_id\": \"<victim_thread_id>\"}}}",
+    "evidence": [
+     {
+      "file": "libs/aegra-api/src/aegra_api/services/langgraph_service.py",
+      "quote": "    cfg: dict = deepcopy(additional_config) if additional_config else {}\n\n    # Ensure a configurable section exists\n    cfg.setdefault(\"configurable\", {})\n\n    # Merge server-provided fields (do NOT overwrite if client already set)\n    cfg[\"configurable\"].setdefault(\"thread_id\", thread_id)\n    cfg[\"configurable\"].setdefault(\"run_id\", run_id)",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 4
+   }
+  ],
+  "ledger": {
+   "total": 0,
+   "cleared": 0,
+   "flagged": 0,
+   "unsure": 0,
+   "missing": 0
+  },
+  "calls": [
+   {
+    "label": "single",
+    "model": "subq-savant-latest",
+    "response_id": "resp_01a2860ed6107c758821529542489f64",
+    "input_tokens": 122642,
+    "cached_tokens": 0,
+    "output_tokens": 27204,
+    "reasoning_tokens": 19768,
+    "latency_s": 420.73499999998603,
+    "cost_usd": 0.025866200000000002,
+    "ok": true,
+    "error": null
+   }
+  ],
+  "cost_usd": 0.025866,
+  "wall_s": 420.75,
+  "status": "ok",
+  "error": null
+ }
+}

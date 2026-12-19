@@ -1,0 +1,462 @@
+{
+ "case": {
+  "id": "rallly-ghsa-4j32-25f9-qgfm",
+  "repo": "https://github.com/lukevella/rallly",
+  "language": "typescript",
+  "framework": "nextjs-trpc",
+  "vulnerable_commit": "cbe8e5c2bd7f4d7c65596849359c32d42f18450e",
+  "fixed_commit": "99ba6533bca9edae76e595dc1956ab9a53767ffa",
+  "advisory_url": "https://github.com/lukevella/rallly/security/advisories/GHSA-4j32-25f9-qgfm",
+  "fix_url": "https://github.com/lukevella/rallly/commit/99ba6533bca9edae76e595dc1956ab9a53767ffa",
+  "affected_routes": [
+   "polls.comments.delete",
+   "POST /api/trpc/polls.comments.delete"
+  ],
+  "root_files": [
+   "apps/web/src/trpc/routers/polls/comments.ts"
+  ],
+  "expected_cwes": [
+   "CWE-285",
+   "CWE-639"
+  ]
+ },
+ "kind": "vuln",
+ "run": {
+  "run_id": "rallly-ghsa-4j32-25f9-qgfm-vuln",
+  "arm": "full-single",
+  "repo": "https://github.com/lukevella/rallly",
+  "commit": "cbe8e5c2bd7f4d7c65596849359c32d42f18450e",
+  "pack": {
+   "repo": "https://github.com/lukevella/rallly",
+   "commit": "cbe8e5c2bd7f4d7c65596849359c32d42f18450e",
+   "tier": 1,
+   "files": 672,
+   "total_tokens": 357378,
+   "dropped": {
+    "ext": 557,
+    "locale": 17,
+    "test": 29,
+    "vendored": 1
+   },
+   "over_budget": false,
+   "unmatched_files": [],
+   "unmatched_done": false,
+   "reverified": true
+  },
+  "auth_model": null,
+  "routes": [],
+  "verdicts": [],
+  "findings": [
+   {
+    "id": "F001",
+    "route_ids": [
+     "POST /api/trpc/polls.participants.rename"
+    ],
+    "title": "POST /api/trpc/polls.participants.rename: polls.participants.rename is a publicProcedure with no requireUserMiddleware and no owner\u2026",
+    "cwe": "CWE-862",
+    "claim": "polls.participants.rename is a publicProcedure with no requireUserMiddleware and no ownership check. Anyone who knows a participantId (participants.list exposes them) can rename that participant.",
+    "request_shape": "{\"participantId\":\"<participant cuid>\",\"newName\":\"attacker\"}",
+    "evidence": [
+     {
+      "file": "apps/web/src/trpc/routers/polls/participants.ts",
+      "quote": "",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 1
+   },
+   {
+    "id": "F002",
+    "route_ids": [
+     "POST /api/trpc/polls.participants.delete"
+    ],
+    "title": "POST /api/trpc/polls.participants.delete: Any signed-in caller, including a guest, can soft-delete any participant by ID.",
+    "cwe": "CWE-639",
+    "claim": "Any signed-in caller, including a guest, can soft-delete any participant by ID. requireUserMiddleware only checks that a session exists; there is no canEditParticipant or poll-ownership check.",
+    "request_shape": "{\"participantId\":\"<participant cuid>\"}",
+    "evidence": [
+     {
+      "file": "apps/web/src/trpc/routers/polls/participants.ts",
+      "quote": "",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 2
+   },
+   {
+    "id": "F003",
+    "route_ids": [
+     "POST /api/trpc/polls.participants.update"
+    ],
+    "title": "POST /api/trpc/polls.participants.update: Any signed-in caller can overwrite the votes of any participant in any poll.",
+    "cwe": "CWE-639",
+    "claim": "Any signed-in caller can overwrite the votes of any participant in any poll. The handler accepts arbitrary participantId/pollId and never checks that the caller owns the participant or can manage the poll.",
+    "request_shape": "{\"pollId\":\"<poll id>\",\"participantId\":\"<participant cuid>\",\"votes\":[{\"optionId\":\"<option id>\",\"type\":\"yes\"}]}",
+    "evidence": [
+     {
+      "file": "apps/web/src/trpc/routers/polls/participants.ts",
+      "quote": "",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 3
+   },
+   {
+    "id": "F004",
+    "route_ids": [
+     "POST /api/trpc/polls.comments.delete"
+    ],
+    "title": "POST /api/trpc/polls.comments.delete: Any signed-in caller can delete any comment by ID.",
+    "cwe": "CWE-639",
+    "claim": "Any signed-in caller can delete any comment by ID. The handler loads the comment only to get pollId, then deletes it without checking comment ownership or poll-admin rights.",
+    "request_shape": "{\"commentId\":\"<comment cuid>\"}",
+    "evidence": [
+     {
+      "file": "apps/web/src/trpc/routers/polls/comments.ts",
+      "quote": "",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 4
+   },
+   {
+    "id": "F005",
+    "route_ids": [
+     "POST /api/trpc/polls.pause"
+    ],
+    "title": "POST /api/trpc/polls.pause: Any signed-in user, including a guest when quick-create is enabled, can pause any poll by\u2026",
+    "cwe": "CWE-639",
+    "claim": "Any signed-in user, including a guest when quick-create is enabled, can pause any poll by its public pollId. There is no canUserManagePoll or space-membership check.",
+    "request_shape": "{\"pollId\":\"<poll id>\"}",
+    "evidence": [
+     {
+      "file": "apps/web/src/trpc/routers/polls.ts",
+      "quote": "",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 5
+   },
+   {
+    "id": "F006",
+    "route_ids": [
+     "POST /api/trpc/polls.resume"
+    ],
+    "title": "POST /api/trpc/polls.resume: Any signed-in user, including a guest when quick-create is enabled, can resume any poll b\u2026",
+    "cwe": "CWE-639",
+    "claim": "Any signed-in user, including a guest when quick-create is enabled, can resume any poll by its public pollId. There is no ownership or space-membership check.",
+    "request_shape": "{\"pollId\":\"<poll id>\"}",
+    "evidence": [
+     {
+      "file": "apps/web/src/trpc/routers/polls.ts",
+      "quote": "",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 6
+   },
+   {
+    "id": "F007",
+    "route_ids": [
+     "POST /api/trpc/polls.reopen"
+    ],
+    "title": "POST /api/trpc/polls.reopen: Any registered user can reopen any poll by pollId and delete its scheduled event.",
+    "cwe": "CWE-639",
+    "claim": "Any registered user can reopen any poll by pollId and delete its scheduled event. privateProcedure only requires a non-guest session; it does not check that the caller can manage the poll.",
+    "request_shape": "{\"pollId\":\"<poll id>\"}",
+    "evidence": [
+     {
+      "file": "apps/web/src/trpc/routers/polls.ts",
+      "quote": "",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 7
+   },
+   {
+    "id": "F008",
+    "route_ids": [
+     "POST /api/trpc/polls.book"
+    ],
+    "title": "POST /api/trpc/polls.book: Any user in a Pro space can finalize any poll by pollId/optionId.",
+    "cwe": "CWE-639",
+    "claim": "Any user in a Pro space can finalize any poll by pollId/optionId. proProcedure checks only the caller's subscription tier, not whether the caller owns or can manage the target poll; the handler then creates an event in the victim poll's space and updates the victim poll.",
+    "request_shape": "{\"pollId\":\"<poll id>\",\"optionId\":\"<option id>\",\"notify\":\"all\"}",
+    "evidence": [
+     {
+      "file": "apps/web/src/trpc/routers/polls.ts",
+      "quote": "",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 8
+   },
+   {
+    "id": "F009",
+    "route_ids": [
+     "POST /api/trpc/polls.duplicate"
+    ],
+    "title": "POST /api/trpc/polls.duplicate: Any user in a Pro space can duplicate any poll by pollId.",
+    "cwe": "CWE-639",
+    "claim": "Any user in a Pro space can duplicate any poll by pollId. The handler reads the target poll's options/settings and creates a copy with the attacker as userId, without checking access to the source poll.",
+    "request_shape": "{\"pollId\":\"<poll id>\",\"newTitle\":\"copy\"}",
+    "evidence": [
+     {
+      "file": "apps/web/src/trpc/routers/polls.ts",
+      "quote": "",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 9
+   },
+   {
+    "id": "F010",
+    "route_ids": [
+     "GET /api/trpc/polls.participants.list"
+    ],
+    "title": "GET /api/trpc/polls.participants.list: Anonymous callers can list all participant rows for any pollId.",
+    "cwe": "CWE-639",
+    "claim": "Anonymous callers can list all participant rows for any pollId. The query ignores poll.hideParticipants and returns full participant scalars (including email, userId and guestId) because it uses include without a select.",
+    "request_shape": "GET /api/trpc/polls.participants.list?input={\"pollId\":\"<poll id>\"}",
+    "evidence": [
+     {
+      "file": "apps/web/src/trpc/routers/polls/participants.ts",
+      "quote": "",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 10
+   },
+   {
+    "id": "F011",
+    "route_ids": [
+     "POST /api/trpc/polls.watch"
+    ],
+    "title": "POST /api/trpc/polls.watch: Any registered user can subscribe to notifications for any poll by its public pollId.",
+    "cwe": "CWE-639",
+    "claim": "Any registered user can subscribe to notifications for any poll by its public pollId. There is no check that the caller can access or manage the poll, and watcher notifications include participant names and comments.",
+    "request_shape": "{\"pollId\":\"<poll id>\"}",
+    "evidence": [
+     {
+      "file": "apps/web/src/trpc/routers/polls.ts",
+      "quote": "",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 11
+   },
+   {
+    "id": "F012",
+    "route_ids": [
+     "POST /api/trpc/calendars.setSelection"
+    ],
+    "title": "POST /api/trpc/calendars.setSelection: Any registered user can toggle another user's provider-calendar selection by passing its \u2026",
+    "cwe": "CWE-639",
+    "claim": "Any registered user can toggle another user's provider-calendar selection by passing its calendarId. The router passes ctx.user.id to setCalendarSelection, but that function destructures only calendarId/isSelected and updates the calendar by ID without checking the connection owner.",
+    "request_shape": "{\"calendarId\":\"<provider calendar cuid>\",\"isSelected\":true}",
+    "evidence": [
+     {
+      "file": "apps/web/src/trpc/routers/calendars.ts",
+      "quote": "",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 12
+   },
+   {
+    "id": "F013",
+    "route_ids": [
+     "POST /[locale]/control-panel/license"
+    ],
+    "title": "POST /[locale]/control-panel/license: validateLicenseKey is an exported server action with no adminActionClient or requireAdmin\u2026",
+    "cwe": "CWE-862",
+    "claim": "validateLicenseKey is an exported server action with no adminActionClient or requireAdmin check. Any anonymous caller can invoke it and, with a valid license key, create an instance license; only a rate limit is applied.",
+    "request_shape": "{\"key\":\"RLYV4-XXXX-XXXX-XXXX-XXXX-XXXX\"}",
+    "evidence": [
+     {
+      "file": "apps/web/src/features/licensing/actions/validate-license.ts",
+      "quote": "",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 13
+   },
+   {
+    "id": "F014",
+    "route_ids": [
+     "GET /api/storage/[...key]"
+    ],
+    "title": "GET /api/storage/[...key]: Any anonymous visitor can read any object from the configured S3 bucket by key.",
+    "cwe": "CWE-862",
+    "claim": "Any anonymous visitor can read any object from the configured S3 bucket by key. The route has no session check and no ownership check; it joins the path segments and calls getAvatar with the resulting key.",
+    "request_shape": "GET /api/storage/avatars/<userId>-<timestamp>.jpg",
+    "evidence": [
+     {
+      "file": "apps/web/src/app/api/storage/[...key]/route.ts",
+      "quote": "",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 14
+   },
+   {
+    "id": "F015",
+    "route_ids": [
+     "GET /api/stripe/portal"
+    ],
+    "title": "GET /api/stripe/portal: An unauthenticated caller who supplies any Stripe checkout session_id gets a billing-port\u2026",
+    "cwe": "CWE-639",
+    "claim": "An unauthenticated caller who supplies any Stripe checkout session_id gets a billing-portal session for that session's customer. The sessionId branch never calls getSession and never binds the checkout session to the current user.",
+    "request_shape": "GET /api/stripe/portal?session_id=cs_test_...",
+    "evidence": [
+     {
+      "file": "apps/web/src/app/api/stripe/portal/helpers/create-portal-session.ts",
+      "quote": "",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 15
+   },
+   {
+    "id": "F016",
+    "route_ids": [
+     "GET /api/trpc/polls.getWatchers"
+    ],
+    "title": "GET /api/trpc/polls.getWatchers: Anonymous callers can enumerate the userIds of everyone watching any poll by its public p\u2026",
+    "cwe": "CWE-862",
+    "claim": "Anonymous callers can enumerate the userIds of everyone watching any poll by its public pollId. The procedure is public and performs no access check on the poll.",
+    "request_shape": "GET /api/trpc/polls.getWatchers?input={\"pollId\":\"<poll id>\"}",
+    "evidence": [
+     {
+      "file": "apps/web/src/trpc/routers/polls.ts",
+      "quote": "",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 16
+   }
+  ],
+  "ledger": {
+   "total": 0,
+   "cleared": 0,
+   "flagged": 0,
+   "unsure": 0,
+   "missing": 0
+  },
+  "calls": [
+   {
+    "label": "single",
+    "model": "subq-savant-latest",
+    "response_id": "resp_01a2864e0998715fa502c52ffea18b8e",
+    "input_tokens": 361709,
+    "cached_tokens": 0,
+    "output_tokens": 28198,
+    "reasoning_tokens": 26426,
+    "latency_s": 312.85899999993853,
+    "cost_usd": 0.0502699,
+    "ok": true,
+    "error": null
+   }
+  ],
+  "cost_usd": 0.05027,
+  "wall_s": 312.86,
+  "status": "ok",
+  "error": null
+ }
+}

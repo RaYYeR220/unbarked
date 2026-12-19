@@ -1,0 +1,103 @@
+{
+ "case": {
+  "id": "outline-ghsa-23jj-rp48-w7q7",
+  "repo": "https://github.com/outline/outline",
+  "language": "typescript",
+  "framework": "koa",
+  "vulnerable_commit": "d54a86189416c7e4544283972381ccde7db10c3e",
+  "fixed_commit": "e8bafaa9f3c487e942b7c42c333f97569a9724d1",
+  "advisory_url": "https://github.com/outline/outline/security/advisories/GHSA-23jj-rp48-w7q7",
+  "fix_url": "https://github.com/outline/outline/commit/e8bafaa9f3c487e942b7c42c333f97569a9724d1",
+  "affected_routes": [
+   "POST /api/shares.create",
+   "POST /api/documents.info"
+  ],
+  "root_files": [
+   "server/routes/api/shares/shares.ts"
+  ],
+  "expected_cwes": [
+   "CWE-639"
+  ]
+ },
+ "kind": "fixed",
+ "run": {
+  "run_id": "outline-ghsa-23jj-rp48-w7q7-fixed",
+  "arm": "rag-single",
+  "repo": "https://github.com/outline/outline",
+  "commit": "e8bafaa9f3c487e942b7c42c333f97569a9724d1",
+  "pack": {
+   "repo": "https://github.com/outline/outline",
+   "commit": "e8bafaa9f3c487e942b7c42c333f97569a9724d1",
+   "tier": 1,
+   "files": 1681,
+   "total_tokens": 1411270,
+   "dropped": {
+    "symlink": 1,
+    "ext": 215,
+    "test": 214,
+    "migration": 281,
+    "locale": 1,
+    "vendored": 1
+   },
+   "over_budget": false,
+   "unmatched_files": [],
+   "unmatched_done": false,
+   "reverified": true
+  },
+  "auth_model": null,
+  "routes": [],
+  "verdicts": [],
+  "findings": [
+   {
+    "id": "F001",
+    "route_ids": [
+     "GET /linear.callback"
+    ],
+    "title": "GET /linear.callback: Any authenticated user, including a Viewer or Guest, can complete the Linear OAuth callba\u2026",
+    "cwe": "CWE-862",
+    "claim": "Any authenticated user, including a Viewer or Guest, can complete the Linear OAuth callback and create an IntegrationAuthentication plus an Integration for their team. The handler never calls authorize(user, \"createIntegration\", user.team), while the integration policy requires isTeamAdmin for that action.",
+    "request_shape": "GET /linear.callback?code=<oauth code>&state=<state> with an authenticated session cookie",
+    "evidence": [
+     {
+      "file": "plugins/linear/server/api/linear.ts",
+      "quote": "",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 1
+   }
+  ],
+  "ledger": {
+   "total": 0,
+   "cleared": 0,
+   "flagged": 0,
+   "unsure": 0,
+   "missing": 0
+  },
+  "calls": [
+   {
+    "label": "single",
+    "model": "subq-savant-latest",
+    "response_id": "resp_01a2863026317045bddd98976ba53d50",
+    "input_tokens": 123855,
+    "cached_tokens": 0,
+    "output_tokens": 27043,
+    "reasoning_tokens": 26918,
+    "latency_s": 328.18700000003446,
+    "cost_usd": 0.025907,
+    "ok": true,
+    "error": null
+   }
+  ],
+  "cost_usd": 0.025907,
+  "wall_s": 337.61,
+  "status": "ok",
+  "error": null
+ }
+}

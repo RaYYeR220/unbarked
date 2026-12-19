@@ -1,0 +1,129 @@
+{
+ "case": {
+  "id": "weblate-ghsa-mpf5-3vph-q75r",
+  "repo": "https://github.com/WeblateOrg/weblate",
+  "language": "python",
+  "framework": "django-rest-framework",
+  "vulnerable_commit": "4e06b12cd05d087db68384e09d5f70fe883f2b70",
+  "fixed_commit": "0dd54525b0bcbd83515bc4fc3190f0ed4be96abe",
+  "advisory_url": "https://github.com/WeblateOrg/weblate/security/advisories/GHSA-mpf5-3vph-q75r",
+  "fix_url": "https://github.com/WeblateOrg/weblate/commit/0dd54525b0bcbd83515bc4fc3190f0ed4be96abe",
+  "affected_routes": [
+   "GET /api/memory/",
+   "POST /api/memory/",
+   "PATCH /api/memory/{id}/",
+   "PUT /api/memory/{id}/"
+  ],
+  "root_files": [
+   "weblate/api/views.py"
+  ],
+  "expected_cwes": [
+   "CWE-862"
+  ]
+ },
+ "kind": "vuln",
+ "run": {
+  "run_id": "weblate-ghsa-mpf5-3vph-q75r-vuln",
+  "arm": "rag-single",
+  "repo": "https://github.com/WeblateOrg/weblate",
+  "commit": "4e06b12cd05d087db68384e09d5f70fe883f2b70",
+  "pack": {
+   "repo": "https://github.com/WeblateOrg/weblate",
+   "commit": "4e06b12cd05d087db68384e09d5f70fe883f2b70",
+   "tier": 1,
+   "files": 518,
+   "total_tokens": 891093,
+   "dropped": {
+    "symlink": 3,
+    "ext": 1469,
+    "vendored": 25,
+    "docs": 7,
+    "migration": 167,
+    "test": 155
+   },
+   "over_budget": false,
+   "unmatched_files": [],
+   "unmatched_done": false,
+   "reverified": true
+  },
+  "auth_model": null,
+  "routes": [],
+  "verdicts": [],
+  "findings": [
+   {
+    "id": "F001",
+    "route_ids": [
+     "POST /api/memory/"
+    ],
+    "title": "POST /api/memory/: Any authenticated user can create Memory entries through the inherited ModelViewSet.creat\u2026",
+    "cwe": "CWE-862",
+    "claim": "Any authenticated user can create Memory entries through the inherited ModelViewSet.create. The memory.manage gate exists only in get_queryset, which create does not call, and there is no create override or permission check.",
+    "request_shape": "POST /api/memory/ with a MemorySerializer-compatible JSON body (for example source, target, project, user, shared, origin, language fields).",
+    "evidence": [
+     {
+      "file": "weblate/api/views.py",
+      "quote": "",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 1
+   },
+   {
+    "id": "F002",
+    "route_ids": [
+     "POST /memory/delete/"
+    ],
+    "title": "POST /memory/delete/: DeleteView authorizes deletion through check_perm, but check_perm returns True whenever t\u2026",
+    "cwe": "CWE-639",
+    "claim": "DeleteView authorizes deletion through check_perm, but check_perm returns True whenever the scope contains a 'user' key and never compares that user with request.user. A user who can submit the form can set the scope user to another account and delete that account's memory entries.",
+    "request_shape": "POST /memory/delete/ with a form field user set to the victim user id (plus any other DeleteForm fields).",
+    "evidence": [
+     {
+      "file": "weblate/memory/views.py",
+      "quote": "",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 2
+   }
+  ],
+  "ledger": {
+   "total": 0,
+   "cleared": 0,
+   "flagged": 0,
+   "unsure": 0,
+   "missing": 0
+  },
+  "calls": [
+   {
+    "label": "single",
+    "model": "subq-savant-latest",
+    "response_id": "resp_01a2861a9d0c75959498351df4e29f40",
+    "input_tokens": 126497,
+    "cached_tokens": 0,
+    "output_tokens": 30006,
+    "reasoning_tokens": 29763,
+    "latency_s": 336.35900000005495,
+    "cost_usd": 0.027652700000000002,
+    "ok": true,
+    "error": null
+   }
+  ],
+  "cost_usd": 0.027653,
+  "wall_s": 345.11,
+  "status": "ok",
+  "error": null
+ }
+}

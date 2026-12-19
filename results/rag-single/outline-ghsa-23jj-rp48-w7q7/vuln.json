@@ -1,0 +1,223 @@
+{
+ "case": {
+  "id": "outline-ghsa-23jj-rp48-w7q7",
+  "repo": "https://github.com/outline/outline",
+  "language": "typescript",
+  "framework": "koa",
+  "vulnerable_commit": "d54a86189416c7e4544283972381ccde7db10c3e",
+  "fixed_commit": "e8bafaa9f3c487e942b7c42c333f97569a9724d1",
+  "advisory_url": "https://github.com/outline/outline/security/advisories/GHSA-23jj-rp48-w7q7",
+  "fix_url": "https://github.com/outline/outline/commit/e8bafaa9f3c487e942b7c42c333f97569a9724d1",
+  "affected_routes": [
+   "POST /api/shares.create",
+   "POST /api/documents.info"
+  ],
+  "root_files": [
+   "server/routes/api/shares/shares.ts"
+  ],
+  "expected_cwes": [
+   "CWE-639"
+  ]
+ },
+ "kind": "vuln",
+ "run": {
+  "run_id": "outline-ghsa-23jj-rp48-w7q7-vuln",
+  "arm": "rag-single",
+  "repo": "https://github.com/outline/outline",
+  "commit": "d54a86189416c7e4544283972381ccde7db10c3e",
+  "pack": {
+   "repo": "https://github.com/outline/outline",
+   "commit": "d54a86189416c7e4544283972381ccde7db10c3e",
+   "tier": 1,
+   "files": 1681,
+   "total_tokens": 1411211,
+   "dropped": {
+    "symlink": 1,
+    "ext": 215,
+    "test": 214,
+    "migration": 281,
+    "locale": 1,
+    "vendored": 1
+   },
+   "over_budget": false,
+   "unmatched_files": [],
+   "unmatched_done": false,
+   "reverified": true
+  },
+  "auth_model": null,
+  "routes": [],
+  "verdicts": [],
+  "findings": [
+   {
+    "id": "F001",
+    "route_ids": [
+     "PLACEHOLDER /placeholder1"
+    ],
+    "title": "PLACEHOLDER /placeholder1: PLACEHOLDER",
+    "cwe": "CWE-862",
+    "claim": "PLACEHOLDER",
+    "request_shape": "PLACEHOLDER",
+    "evidence": [
+     {
+      "file": "PLACEHOLDER",
+      "quote": "",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 1
+   },
+   {
+    "id": "F002",
+    "route_ids": [
+     "PLACEHOLDER /placeholder2"
+    ],
+    "title": "PLACEHOLDER /placeholder2: PLACEHOLDER",
+    "cwe": "CWE-863",
+    "claim": "PLACEHOLDER",
+    "request_shape": "PLACEHOLDER",
+    "evidence": [
+     {
+      "file": "PLACEHOLDER",
+      "quote": "",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 2
+   },
+   {
+    "id": "F003",
+    "route_ids": [
+     "PLACEHOLDER /placeholder3"
+    ],
+    "title": "PLACEHOLDER /placeholder3: PLACEHOLDER",
+    "cwe": "CWE-639",
+    "claim": "PLACEHOLDER",
+    "request_shape": "PLACEHOLDER",
+    "evidence": [
+     {
+      "file": "PLACEHOLDER",
+      "quote": "",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 3
+   },
+   {
+    "id": "F004",
+    "route_ids": [
+     "PLACEHOLDER /placeholder4"
+    ],
+    "title": "PLACEHOLDER /placeholder4: PLACEHOLDER",
+    "cwe": "CWE-639",
+    "claim": "PLACEHOLDER",
+    "request_shape": "PLACEHOLDER",
+    "evidence": [
+     {
+      "file": "PLACEHOLDER",
+      "quote": "",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 4
+   },
+   {
+    "id": "F005",
+    "route_ids": [
+     "PLACEHOLDER /placeholder5"
+    ],
+    "title": "PLACEHOLDER /placeholder5: PLACEHOLDER",
+    "cwe": "CWE-862",
+    "claim": "PLACEHOLDER",
+    "request_shape": "PLACEHOLDER",
+    "evidence": [
+     {
+      "file": "PLACEHOLDER",
+      "quote": "",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 5
+   },
+   {
+    "id": "F006",
+    "route_ids": [
+     "PLACEHOLDER /placeholder6"
+    ],
+    "title": "PLACEHOLDER /placeholder6: PLACEHOLDER",
+    "cwe": "CWE-862",
+    "claim": "PLACEHOLDER",
+    "request_shape": "PLACEHOLDER",
+    "evidence": [
+     {
+      "file": "PLACEHOLDER",
+      "quote": "",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 6
+   }
+  ],
+  "ledger": {
+   "total": 0,
+   "cleared": 0,
+   "flagged": 0,
+   "unsure": 0,
+   "missing": 0
+  },
+  "calls": [
+   {
+    "label": "single",
+    "model": "subq-savant-latest",
+    "response_id": "resp_01a28627dde87633a294119971500cb7",
+    "input_tokens": 124486,
+    "cached_tokens": 124416,
+    "output_tokens": 40258,
+    "reasoning_tokens": 39854,
+    "latency_s": 511.420999999973,
+    "cost_usd": 0.02138016,
+    "ok": true,
+    "error": null
+   }
+  ],
+  "cost_usd": 0.02138,
+  "wall_s": 1256.19,
+  "status": "ok",
+  "error": null
+ }
+}

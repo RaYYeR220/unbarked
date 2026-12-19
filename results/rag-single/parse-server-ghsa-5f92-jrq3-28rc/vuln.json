@@ -1,0 +1,104 @@
+{
+ "case": {
+  "id": "parse-server-ghsa-5f92-jrq3-28rc",
+  "repo": "https://github.com/parse-community/parse-server",
+  "language": "javascript",
+  "framework": "express",
+  "vulnerable_commit": "efb6cfefc388db1fa908cf6c7589e1b29b3cfbc3",
+  "fixed_commit": "1c58ef787894dcb67623c0fb889820ee1d2ddf1b",
+  "advisory_url": "https://github.com/advisories/GHSA-5f92-jrq3-28rc",
+  "fix_url": "https://github.com/parse-community/parse-server/commit/1c58ef787894dcb67623c0fb889820ee1d2ddf1b",
+  "affected_routes": [
+   "POST /parse/classes/:className",
+   "GET /parse/classes/:className",
+   "GET /parse/classes/:className/:objectId",
+   "PUT /parse/classes/:className/:objectId",
+   "DELETE /parse/classes/:className/:objectId"
+  ],
+  "root_files": [
+   "src/SharedRest.js"
+  ],
+  "expected_cwes": [
+   "CWE-862",
+   "CWE-284"
+  ]
+ },
+ "kind": "vuln",
+ "run": {
+  "run_id": "parse-server-ghsa-5f92-jrq3-28rc-vuln",
+  "arm": "rag-single",
+  "repo": "https://github.com/parse-community/parse-server",
+  "commit": "efb6cfefc388db1fa908cf6c7589e1b29b3cfbc3",
+  "pack": {
+   "repo": "https://github.com/parse-community/parse-server",
+   "commit": "efb6cfefc388db1fa908cf6c7589e1b29b3cfbc3",
+   "tier": 1,
+   "files": 216,
+   "total_tokens": 372739,
+   "dropped": {
+    "ext": 105,
+    "vendored": 2,
+    "test": 161
+   },
+   "over_budget": false,
+   "unmatched_files": [],
+   "unmatched_done": false,
+   "reverified": true
+  },
+  "auth_model": null,
+  "routes": [],
+  "verdicts": [],
+  "findings": [
+   {
+    "id": "F001",
+    "route_ids": [
+     "POST /roles"
+    ],
+    "title": "POST /roles: _Role is never restricted to the master key.",
+    "cwe": "CWE-862",
+    "claim": "_Role is never restricted to the master key. RolesRouter exposes full CRUD on _Role through ClassesRouter/rest, and the only central guard is enforceRoleSecurity, whose own comment says _Role access is disallowed except by master key. The function only checks _Installation, the six volatile classes and read-only keys, and _Role is not in classesWithMasterOnlyAccess, so a request carrying only a client key reaches the normal ACL/CLP path for a class that is a system class with no default CLP. An ordinary client can therefore create _Role rows (GET /roles and PUT/DELETE /roles/:objectId are equally ungated whenever the role object's ACL does not deny it), which is exactly the principal source used for ACL entries like role:admin.",
+    "request_shape": "POST /roles with X-Parse-Application-Id and a non-master client key; body {\"name\":\"new-role\",\"ACL\":{\"*\":{\"read\":true}},\"users\":{\"__type\":\"Pointer\",\"className\":\"_User\",\"objectId\":\"<attacker id>\"}}",
+    "evidence": [
+     {
+      "file": "src/SharedRest.js",
+      "quote": "const classesWithMasterOnlyAccess = [\n  '_JobStatus',\n  '_PushStatus',\n  '_Hooks',\n  '_GlobalConfig',\n  '_JobSchedule',\n  '_Idempotency',\n];\n...\n// Disallowing access to the _Role collection except by master key\nfunction enforceRoleSecurity(method, className, auth, config) {\n  if (className === '_Installation' && !auth.isMaster && !auth.isMaintenance) {\n    if (method === 'delete' || method === 'find') {\n      throw createSanitizedError(\n        Parse.Error.OPERATION_FORBIDDEN,\n        `Clients aren't allowed to perform the ${method} operation on the installation collection.`,\n        config\n      );\n    }\n  }",
+      "line_start": 1,
+      "line_end": 21,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 1
+   }
+  ],
+  "ledger": {
+   "total": 0,
+   "cleared": 0,
+   "flagged": 0,
+   "unsure": 0,
+   "missing": 0
+  },
+  "calls": [
+   {
+    "label": "single",
+    "model": "subq-savant-latest",
+    "response_id": "resp_01a2862c9fef70779259800de8cd33ab",
+    "input_tokens": 122650,
+    "cached_tokens": 0,
+    "output_tokens": 54160,
+    "reasoning_tokens": 53622,
+    "latency_s": 539.5779999999795,
+    "cost_usd": 0.039345,
+    "ok": true,
+    "error": null
+   }
+  ],
+  "cost_usd": 0.039345,
+  "wall_s": 547.66,
+  "status": "ok",
+  "error": null
+ }
+}

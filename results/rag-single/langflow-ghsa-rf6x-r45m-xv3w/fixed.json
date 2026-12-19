@@ -1,0 +1,102 @@
+{
+ "case": {
+  "id": "langflow-ghsa-rf6x-r45m-xv3w",
+  "repo": "https://github.com/langflow-ai/langflow",
+  "language": "python",
+  "framework": "fastapi",
+  "vulnerable_commit": "36eea7ee9db1ce6119dfd85364f870a219ea2f7c",
+  "fixed_commit": "fdc1b3b1448ff3317d73d3e769a6c4a1717f74d7",
+  "advisory_url": "https://github.com/langflow-ai/langflow/security/advisories/GHSA-rf6x-r45m-xv3w",
+  "fix_url": "https://github.com/langflow-ai/langflow/commit/fdc1b3b1448ff3317d73d3e769a6c4a1717f74d7",
+  "affected_routes": [
+   "DELETE /api/v1/api_key/{api_key_id}"
+  ],
+  "root_files": [
+   "src/backend/base/langflow/api/v1/api_key.py",
+   "src/backend/base/langflow/services/database/models/api_key/crud.py"
+  ],
+  "expected_cwes": [
+   "CWE-639"
+  ]
+ },
+ "kind": "fixed",
+ "run": {
+  "run_id": "langflow-ghsa-rf6x-r45m-xv3w-fixed",
+  "arm": "rag-single",
+  "repo": "https://github.com/langflow-ai/langflow",
+  "commit": "fdc1b3b1448ff3317d73d3e769a6c4a1717f74d7",
+  "pack": {
+   "repo": "https://github.com/langflow-ai/langflow",
+   "commit": "fdc1b3b1448ff3317d73d3e769a6c4a1717f74d7",
+   "tier": 1,
+   "files": 2298,
+   "total_tokens": 3256008,
+   "dropped": {
+    "ext": 898,
+    "docs": 15,
+    "vendored": 18,
+    "test": 821,
+    "migration": 52
+   },
+   "over_budget": false,
+   "unmatched_files": [],
+   "unmatched_done": false,
+   "reverified": true
+  },
+  "auth_model": null,
+  "routes": [],
+  "verdicts": [],
+  "findings": [
+   {
+    "id": "F001",
+    "route_ids": [
+     "DELETE /monitor/builds"
+    ],
+    "title": "DELETE /monitor/builds: The handler takes a flow_id query parameter and passes it straight to delete_vertex_build\u2026",
+    "cwe": "CWE-639",
+    "claim": "The handler takes a flow_id query parameter and passes it straight to delete_vertex_builds_by_flow_id. The only guard is Depends(get_current_active_user), so any ordinary logged-in user - without owning the flow and without any admin role - can destroy the vertex-build history of any flow in the instance by supplying its UUID.",
+    "request_shape": "DELETE /api/v1/monitor/builds?flow_id=<victim flow UUID> with an ordinary user's session cookie / access token",
+    "evidence": [
+     {
+      "file": "src/backend/base/langflow/api/v1/monitor.py",
+      "quote": "@router.delete(\"/builds\", status_code=204, dependencies=[Depends(get_current_active_user)])\nasync def delete_vertex_builds(flow_id: Annotated[UUID, Query()], session: DbSession) -> None:\n    try:\n        await delete_vertex_builds_by_flow_id(session, flow_id)\n    except Exception as e:\n        raise HTTPException(status_code=500, detail=str(e)) from e",
+      "line_start": 36,
+      "line_end": 41,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 1
+   }
+  ],
+  "ledger": {
+   "total": 0,
+   "cleared": 0,
+   "flagged": 0,
+   "unsure": 0,
+   "missing": 0
+  },
+  "calls": [
+   {
+    "label": "single",
+    "model": "subq-savant-latest",
+    "response_id": "resp_01a285fb7153725db30b661aed8e60a6",
+    "input_tokens": 124694,
+    "cached_tokens": 0,
+    "output_tokens": 19239,
+    "reasoning_tokens": 18912,
+    "latency_s": 236.03099999995902,
+    "cost_usd": 0.0220889,
+    "ok": true,
+    "error": null
+   }
+  ],
+  "cost_usd": 0.022089,
+  "wall_s": 253.94,
+  "status": "ok",
+  "error": null
+ }
+}

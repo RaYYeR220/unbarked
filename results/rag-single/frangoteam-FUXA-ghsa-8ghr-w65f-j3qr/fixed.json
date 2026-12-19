@@ -1,0 +1,204 @@
+{
+ "case": {
+  "id": "frangoteam-FUXA-ghsa-8ghr-w65f-j3qr",
+  "repo": "https://github.com/frangoteam/FUXA",
+  "language": "javascript",
+  "framework": "express",
+  "vulnerable_commit": "7b2088eaae2be318d962dcba34bfc7a7f26837bd",
+  "fixed_commit": "3c945a03f9942fd45a793ab7e3c2d1f1b15b93bf",
+  "advisory_url": "https://github.com/advisories/GHSA-8ghr-w65f-j3qr",
+  "fix_url": "https://github.com/frangoteam/FUXA/commit/3c945a03f9942fd45a793ab7e3c2d1f1b15b93bf",
+  "affected_routes": [
+   "POST /api/scheduler",
+   "DELETE /api/scheduler"
+  ],
+  "root_files": [
+   "server/api/scheduler/index.js"
+  ],
+  "expected_cwes": [
+   "CWE-862"
+  ]
+ },
+ "kind": "fixed",
+ "run": {
+  "run_id": "frangoteam-FUXA-ghsa-8ghr-w65f-j3qr-fixed",
+  "arm": "rag-single",
+  "repo": "https://github.com/frangoteam/FUXA",
+  "commit": "3c945a03f9942fd45a793ab7e3c2d1f1b15b93bf",
+  "pack": {
+   "repo": "https://github.com/frangoteam/FUXA",
+   "commit": "3c945a03f9942fd45a793ab7e3c2d1f1b15b93bf",
+   "tier": 1,
+   "files": 394,
+   "total_tokens": 714170,
+   "dropped": {
+    "ext": 1119,
+    "vendored": 42,
+    "test": 10,
+    "locale": 6
+   },
+   "over_budget": false,
+   "unmatched_files": [],
+   "unmatched_done": false,
+   "reverified": true
+  },
+  "auth_model": null,
+  "routes": [],
+  "verdicts": [],
+  "findings": [
+   {
+    "id": "F001",
+    "route_ids": [
+     "GET /api/resources/resources"
+    ],
+    "title": "GET /api/resources/resources: This is the only handler in the resources API that never calls checkGroupsFnc/haveAdminPe\u2026",
+    "cwe": "CWE-862",
+    "claim": "This is the only handler in the resources API that never calls checkGroupsFnc/haveAdminPermission (its siblings /api/resources/images, /api/resources/remove, /api/resources/templates, /api/resources/widgets all do). secureFnc only resolves the token: jwt-helper.verifyToken never rejects a request, it falls back to a signed guest identity, so an anonymous visitor or any ordinary authenticated user can enumerate every file in resourcesFileDir (fonts, images, PDFs, media) that is meant for administrators.",
+    "request_shape": "GET /api/resources/resources (no parameters; x-access-token optional or absent)",
+    "evidence": [
+     {
+      "file": "server/api/resources/index.js",
+      "quote": "        resourcesApp.get('/api/resources/resources', secureFnc, function (req, res) {\n            try {\n                const resourcesFilter = { fonts: ['ttf'] };",
+      "line_start": 74,
+      "line_end": 76,
+      "verified": true
+     },
+     {
+      "file": "server/api/resources/index.js",
+      "quote": "        resourcesApp.get('/api/resources/images', secureFnc, function (req, res) {\n            const permission = checkGroupsFnc(req);\n            if (res.statusCode === 403) {\n                runtime.logger.error(\"api get resources/images: Tocken Expired\");\n            } else if (!authJwt.haveAdminPermission(permission)) {",
+      "line_start": 37,
+      "line_end": 41,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 1
+   },
+   {
+    "id": "F002",
+    "route_ids": [
+     "GET /api/scheduler"
+    ],
+    "title": "GET /api/scheduler: The read handler has no group/permission check at all (the POST and DELETE handlers in th\u2026",
+    "cwe": "CWE-862",
+    "claim": "The read handler has no group/permission check at all (the POST and DELETE handlers in the same file compute checkGroupsFnc). Because secureFnc accepts missing/invalid tokens as a guest, any caller can read the complete scheduler configuration - schedules, device list, deviceActions that reference device tags - for any scheduler id, including ids belonging to widgets/devices they cannot see.",
+    "request_shape": "GET /api/scheduler?id=<schedulerId>",
+    "evidence": [
+     {
+      "file": "server/api/scheduler/index.js",
+      "quote": "        schedulerApp.get(\"/api/scheduler\", secureFnc, function(req, res) {\n            try {\n                if (req.query && req.query.id) {\n                    var schedulerId = req.query.id;\n                    runtime.schedulerStorage.getSchedulerData(schedulerId).then(result => {",
+      "line_start": 29,
+      "line_end": 33,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 2
+   },
+   {
+    "id": "F003",
+    "route_ids": [
+     "GET /api/reportsQuery"
+    ],
+    "title": "GET /api/reportsQuery: The handler computes the caller's groups but never uses them: the only branch is `res.sta\u2026",
+    "cwe": "CWE-862",
+    "claim": "The handler computes the caller's groups but never uses them: the only branch is `res.statusCode === 403`, which is never set because verifyToken does not produce a 403 (it downgrades to guest). Any anonymous or ordinary user can list every report file in reportsDir, including report names and creation dates, with no role/admin check.",
+    "request_shape": "GET /api/reportsQuery?query={\"name\":\"\",\"count\":100}",
+    "evidence": [
+     {
+      "file": "server/api/reports/reports.service.ts",
+      "quote": "        reportsApp.get('/api/reportsQuery', this.secureFnc, (req: Request, res: Response) => {\n            var groups = this.checkGroupsFnc(req);\n\t\t\t if (res.statusCode === 403) {\n                this.runtime.logger.error('api get alarms: Tocken Expired');\n            } else {",
+      "line_start": 33,
+      "line_end": 37,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 3
+   },
+   {
+    "id": "F004",
+    "route_ids": [
+     "POST /api/scheduler"
+    ],
+    "title": "POST /api/scheduler: The handler only rejects guests; any other authenticated non-admin user is allowed to wri\u2026",
+    "cwe": "CWE-863",
+    "claim": "The handler only rejects guests; any other authenticated non-admin user is allowed to write scheduler data. For non-admins it merely preserves `settings` from the stored record and accepts attacker-supplied `schedules`, then the scheduler service executes device actions (set tag value, run script) on the strength of that data. The per-device permission model enforced in the Angular UI (canModifyDevice) is never evaluated server-side, so a low-privileged user can schedule writes to devices they have no permission over.",
+    "request_shape": "POST /api/scheduler  body { id: <schedulerId>, data: { schedules: { <deviceName>: [ { startTime, days, deviceName, variableId, ... } ] }, settings: {...} } }",
+    "evidence": [
+     {
+      "file": "server/api/scheduler/index.js",
+      "quote": "        schedulerApp.post(\"/api/scheduler\", secureFnc, function(req, res) {\n            if (res.statusCode === 403) {\n                runtime.logger.error(\"api post scheduler: Tocken Expired\");\n                return;\n            }\n            const permission = checkGroupsFnc(req);\n            const isGuest = authJwt.isGuestUser(req.userId, req.userGroups);\n            const isAdmin = authJwt.haveAdminPermission(permission);\n            if (runtime.settings?.secureEnabled && isGuest) {",
+      "line_start": 53,
+      "line_end": 61,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 4
+   },
+   {
+    "id": "F005",
+    "route_ids": [
+     "GET /api/getTagValue"
+    ],
+    "title": "GET /api/getTagValue: Authorization is `admin OR isAuthorisedByScriptName(req.query.sourceScriptName, permissio\u2026",
+    "cwe": "CWE-863",
+    "claim": "Authorization is `admin OR isAuthorisedByScriptName(req.query.sourceScriptName, permission)`, where sourceScriptName is fully caller-controlled. isAuthorised returns true for any script that has no permission/permissionRoles configured (`!st.permission`), so a non-admin can pass the name of such a script and read the live value of arbitrary tag ids from any device - the tag ids themselves are never checked against the caller's permissions.",
+    "request_shape": "GET /api/getTagValue?ids=[\"<deviceId>^~^<tagId>\"]&sourceScriptName=<existing script without permission>",
+    "evidence": [
+     {
+      "file": "server/api/command/index.js",
+      "quote": "        commandApp.get(\"/api/getTagValue\", secureFnc, async function (req, res, next) {\n            const permission = checkGroupsFnc(req);\n            if (res.statusCode === 403) {\n                runtime.logger.error(\"api get getTagValue: Tocken Expired\");\n            } else if (!authJwt.haveAdminPermission(permission) && !runtime.scriptsMgr.isAuthorisedByScriptName(req.query.sourceScriptName, permission)) {",
+      "line_start": 76,
+      "line_end": 80,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 5
+   }
+  ],
+  "ledger": {
+   "total": 0,
+   "cleared": 0,
+   "flagged": 0,
+   "unsure": 0,
+   "missing": 0
+  },
+  "calls": [
+   {
+    "label": "single",
+    "model": "subq-savant-latest",
+    "response_id": "resp_01a2862252ed7cd09b5c13bd27a1bd2a",
+    "input_tokens": 124906,
+    "cached_tokens": 0,
+    "output_tokens": 8468,
+    "reasoning_tokens": 6804,
+    "latency_s": 86.51600000006147,
+    "cost_usd": 0.0167246,
+    "ok": true,
+    "error": null
+   }
+  ],
+  "cost_usd": 0.016725,
+  "wall_s": 94.98,
+  "status": "ok",
+  "error": null
+ }
+}

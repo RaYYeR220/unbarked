@@ -1,0 +1,298 @@
+{
+ "case": {
+  "id": "payload-puck-ghsa-65w6-pf7x-5g85",
+  "repo": "https://github.com/delmaredigital/payload-puck",
+  "language": "typescript",
+  "framework": "payload",
+  "vulnerable_commit": "7abe44499cf11c4d007e686a4c8cc7ed35cbf0e4",
+  "fixed_commit": "9148201c6bbfa140d44546438027a2f8a70f79a4",
+  "advisory_url": "https://github.com/advisories/GHSA-65w6-pf7x-5g85",
+  "fix_url": "https://github.com/delmaredigital/payload-puck/commit/9148201c6bbfa140d44546438027a2f8a70f79a4",
+  "affected_routes": [
+   "GET /api/puck/{collection}",
+   "POST /api/puck/{collection}",
+   "GET /api/puck/{collection}/{id}",
+   "PATCH /api/puck/{collection}/{id}",
+   "DELETE /api/puck/{collection}/{id}",
+   "GET /api/puck/{collection}/{id}/versions",
+   "POST /api/puck/{collection}/{id}/restore"
+  ],
+  "root_files": [
+   "src/endpoints/index.ts"
+  ],
+  "expected_cwes": [
+   "CWE-862",
+   "CWE-863"
+  ]
+ },
+ "kind": "fixed",
+ "run": {
+  "run_id": "payload-puck-ghsa-65w6-pf7x-5g85-fixed",
+  "arm": "rag-single",
+  "repo": "https://github.com/delmaredigital/payload-puck",
+  "commit": "9148201c6bbfa140d44546438027a2f8a70f79a4",
+  "pack": {
+   "repo": "https://github.com/delmaredigital/payload-puck",
+   "commit": "9148201c6bbfa140d44546438027a2f8a70f79a4",
+   "tier": 1,
+   "files": 220,
+   "total_tokens": 314977,
+   "dropped": {
+    "ext": 16,
+    "docs": 12,
+    "vendored": 1
+   },
+   "over_budget": false,
+   "unmatched_files": [],
+   "unmatched_done": false,
+   "reverified": true
+  },
+  "auth_model": null,
+  "routes": [],
+  "verdicts": [],
+  "findings": [
+   {
+    "id": "F001",
+    "route_ids": [
+     "PATCH /puck/:collection/:id (declared in src/plugin/index.ts, mounted under /api/puck/...) "
+    ],
+    "title": "PATCH /puck/:collection/:id (declared in src/plugin/index.ts, mounted under /api/puck/...) : createUpdateHandler never checks req.user or any permission hook, so an anonymous visitor\u2026",
+    "cwe": "CWE-862",
+    "claim": "createUpdateHandler never checks req.user or any permission hook, so an anonymous visitor reaches the handler; payload.update then runs with Payload's local-API default (overrideAccess), bypassing collection access rules, and the body is spread into data so the caller can rewrite any page's content, slug, homepage flag or publish state.",
+    "request_shape": "PATCH /api/puck/pages/<id> with JSON body such as {\"_status\":\"published\",\"title\":\"pwned\",\"puckData\":{...}}; no cookie/token required. Setting swapHomepage:true with isHomepage:true also unsets another page's homepage.",
+    "evidence": [
+     {
+      "file": "src/endpoints/index.ts",
+      "quote": "export function createUpdateHandler(options: PuckEndpointOptions): PayloadHandler {\n  const { collections } = options\n\n  return async (req) => {\n    try {",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 1
+   },
+   {
+    "id": "F002",
+    "route_ids": [
+     "DELETE /puck/:collection/:id"
+    ],
+    "title": "DELETE /puck/:collection/:id: createDeleteHandler performs no authentication or authorization check before calling payl\u2026",
+    "cwe": "CWE-862",
+    "claim": "createDeleteHandler performs no authentication or authorization check before calling payload.delete with overrideAccess (local API default), so an unauthenticated request can permanently delete any document in any Puck-enabled collection.",
+    "request_shape": "DELETE /api/puck/pages/<id>; no authentication required.",
+    "evidence": [
+     {
+      "file": "src/endpoints/index.ts",
+      "quote": "export function createDeleteHandler(options: PuckEndpointOptions): PayloadHandler {\n  const { collections } = options\n\n  return async (req) => {\n    try {",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 2
+   },
+   {
+    "id": "F003",
+    "route_ids": [
+     "POST /puck/:collection"
+    ],
+    "title": "POST /puck/:collection: createCreateHandler has no req.user check; an anonymous caller can create documents in an\u2026",
+    "cwe": "CWE-862",
+    "claim": "createCreateHandler has no req.user check; an anonymous caller can create documents in any configured collection, and payload.create with overrideAccess bypasses the collection's create access rule.",
+    "request_shape": "POST /api/puck/pages with arbitrary JSON body (spread into data, e.g. {\"title\":\"x\",\"slug\":\"x\",\"_status\":\"published\"}); no authentication required.",
+    "evidence": [
+     {
+      "file": "src/endpoints/index.ts",
+      "quote": "export function createCreateHandler(options: PuckEndpointOptions): PayloadHandler {\n  const { collections } = options\n\n  return async (req) => {\n    try {",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 3
+   },
+   {
+    "id": "F004",
+    "route_ids": [
+     "POST /puck/:collection/:id/restore"
+    ],
+    "title": "POST /puck/:collection/:id/restore: createRestoreHandler does not check req.user; an anonymous caller who knows (or guesses) \u2026",
+    "cwe": "CWE-862",
+    "claim": "createRestoreHandler does not check req.user; an anonymous caller who knows (or guesses) a versionId can restore any historical version over a document, reverting or replacing its content.",
+    "request_shape": "POST /api/puck/pages/<id>/restore with body {\"versionId\":\"<version id>\"}; no authentication required.",
+    "evidence": [
+     {
+      "file": "src/endpoints/index.ts",
+      "quote": "export function createRestoreHandler(options: PuckEndpointOptions): PayloadHandler {\n  const { collections } = options\n\n  return async (req) => {\n    try {",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 4
+   },
+   {
+    "id": "F005",
+    "route_ids": [
+     "GET /puck/:collection/:id"
+    ],
+    "title": "GET /puck/:collection/:id: createGetHandler never authenticates the request and calls findByID with draft:true and d\u2026",
+    "cwe": "CWE-862",
+    "claim": "createGetHandler never authenticates the request and calls findByID with draft:true and default overrideAccess, so an anonymous visitor can read any document by id, including unpublished drafts that collection access rules would hide.",
+    "request_shape": "GET /api/puck/pages/<id>; no authentication required. Returns {doc} with draft content.",
+    "evidence": [
+     {
+      "file": "src/endpoints/index.ts",
+      "quote": "export function createGetHandler(options: PuckEndpointOptions): PayloadHandler {\n  const { collections } = options\n\n  return async (req) => {\n    try {",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 5
+   },
+   {
+    "id": "F006",
+    "route_ids": [
+     "GET /puck/:collection"
+    ],
+    "title": "GET /puck/:collection: createListHandler has no authentication check and queries with draft:true, so anyone can \u2026",
+    "cwe": "CWE-862",
+    "claim": "createListHandler has no authentication check and queries with draft:true, so anyone can enumerate every document (including drafts) of any Puck-enabled collection.",
+    "request_shape": "GET /api/puck/pages; no authentication required. Returns the full Payload find result (limit 100, depth 0, draft:true).",
+    "evidence": [
+     {
+      "file": "src/endpoints/index.ts",
+      "quote": "export function createListHandler(options: PuckEndpointOptions): PayloadHandler {\n  const { collections } = options\n\n  return async (req) => {\n    try {",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 6
+   },
+   {
+    "id": "F007",
+    "route_ids": [
+     "GET /puck/:collection/:id/versions"
+    ],
+    "title": "GET /puck/:collection/:id/versions: createVersionsHandler performs no authentication or per-document access check before find\u2026",
+    "cwe": "CWE-862",
+    "claim": "createVersionsHandler performs no authentication or per-document access check before findVersions, exposing the complete version history (all historical content and statuses) of any document to an anonymous caller.",
+    "request_shape": "GET /api/puck/pages/<id>/versions; no authentication required.",
+    "evidence": [
+     {
+      "file": "src/endpoints/index.ts",
+      "quote": "export function createVersionsHandler(options: PuckEndpointOptions): PayloadHandler {\n  const { collections } = options\n\n  return async (req) => {\n      const locale = resolveLocale(req)\n    try {",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 7
+   },
+   {
+    "id": "F008",
+    "route_ids": [
+     "POST /pages/[id]/versions (createPuckApiRoutesVersions)"
+    ],
+    "title": "POST /pages/[id]/versions (createPuckApiRoutesVersions): The POST handler authorizes the page id from the URL (auth.canEdit(user, id)) but then re\u2026",
+    "cwe": "CWE-639",
+    "claim": "The POST handler authorizes the page id from the URL (auth.canEdit(user, id)) but then restores an arbitrary versionId without verifying that version belongs to that page. A user with edit rights on page A can restore a version of page B, overwriting B's content despite having no rights on it.",
+    "request_shape": "POST /api/puck/pages/<my-page>/versions with body {\"versionId\":\"<version of another page>\"} as an authenticated editor who can edit <my-page>.",
+    "evidence": [
+     {
+      "file": "src/api/createPuckApiRoutesVersions.ts",
+      "quote": "  async function POST(\n    request: NextRequest,\n    context: RouteHandlerWithIdContext\n  ): Promise<Response> {\n    try { ... // Restore the version\n      const restoredDoc = await payload.restoreVersion({\n        collection,\n        id: versionId,\n      })",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 8
+   },
+   {
+    "id": "F009",
+    "route_ids": [
+     "GET /admin/puck-editor/:segments* (registered in src/plugin/index.ts)"
+    ],
+    "title": "GET /admin/puck-editor/:segments* (registered in src/plugin/index.ts): The admin view reads the collection and id straight from the URL and calls payload.findBy\u2026",
+    "cwe": "CWE-863",
+    "claim": "The admin view reads the collection and id straight from the URL and calls payload.findByID with draft:true (local API default overrideAccess), without checking that the current user has read access to that document. Any principal allowed into the admin panel can open the editor for any collection document, view its draft content and then use the unauthenticated Puck endpoints to modify it.",
+    "request_shape": "GET /admin/puck-editor/<collection>/<id> as any logged-in admin user (no collection-level access check performed).",
+    "evidence": [
+     {
+      "file": "src/views/PuckEditorView.tsx",
+      "quote": "export async function PuckEditorView({\n  initPageResult,\n  params,\n  searchParams,\n}: PuckEditorViewProps) { ... page = await payload.findByID({\n      collection: collection as any,\n      id: pageId,\n      draft: true, // Always get draft for editing\n      depth: needsRelationships ? 1 : 0,\n      locale,\n    })",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 9
+   }
+  ],
+  "ledger": {
+   "total": 0,
+   "cleared": 0,
+   "flagged": 0,
+   "unsure": 0,
+   "missing": 0
+  },
+  "calls": [
+   {
+    "label": "single",
+    "model": "subq-savant-latest",
+    "response_id": "resp_01a2861873e779e2a09fcfb38453b270",
+    "input_tokens": 120779,
+    "cached_tokens": 0,
+    "output_tokens": 9366,
+    "reasoning_tokens": 7242,
+    "latency_s": 109.43699999991804,
+    "cost_usd": 0.016760900000000002,
+    "ok": true,
+    "error": null
+   }
+  ],
+  "cost_usd": 0.016761,
+  "wall_s": 115.33,
+  "status": "ok",
+  "error": null
+ }
+}

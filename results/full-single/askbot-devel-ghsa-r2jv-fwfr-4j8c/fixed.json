@@ -1,0 +1,347 @@
+{
+ "case": {
+  "id": "askbot-devel-ghsa-r2jv-fwfr-4j8c",
+  "repo": "https://github.com/askbot/askbot-devel",
+  "language": "python",
+  "framework": "django",
+  "vulnerable_commit": "ffae1aee7db8d4c909a412aa763d41f08853a8fa",
+  "fixed_commit": "3da3d75f35204aa71633c7a315327ba39cb6295d",
+  "advisory_url": "https://github.com/askbot/askbot-devel/security/advisories/GHSA-r2jv-fwfr-4j8c",
+  "fix_url": "https://github.com/askbot/askbot-devel/commit/3da3d75f35204aa71633c7a315327ba39cb6295d",
+  "affected_routes": [
+   "POST /avatar/upload/<user_id>/",
+   "POST /avatar/set-primary/<user_id>/",
+   "GET /avatar/list/<user_id>/",
+   "POST /avatar/enable-gravatar/<user_id>/",
+   "POST /avatar/enable-default-avatar/<user_id>/"
+  ],
+  "root_files": [
+   "askbot/views/avatar_views.py",
+   "askbot/urls.py"
+  ],
+  "expected_cwes": [
+   "CWE-639"
+  ]
+ },
+ "kind": "fixed",
+ "run": {
+  "run_id": "askbot-devel-ghsa-r2jv-fwfr-4j8c-fixed",
+  "arm": "full-single",
+  "repo": "https://github.com/askbot/askbot-devel",
+  "commit": "3da3d75f35204aa71633c7a315327ba39cb6295d",
+  "pack": {
+   "repo": "https://github.com/askbot/askbot-devel",
+   "commit": "3da3d75f35204aa71633c7a315327ba39cb6295d",
+   "tier": 1,
+   "files": 458,
+   "total_tokens": 843993,
+   "dropped": {
+    "symlink": 1,
+    "ext": 1522,
+    "migration": 33,
+    "test": 39,
+    "docs": 1,
+    "vendored": 401
+   },
+   "over_budget": false,
+   "unmatched_files": [],
+   "unmatched_done": false,
+   "reverified": true
+  },
+  "auth_model": null,
+  "routes": [],
+  "verdicts": [],
+  "findings": [
+   {
+    "id": "F001",
+    "route_ids": [
+     "GET /s/get-post-body/"
+    ],
+    "title": "GET /s/get-post-body/: The view is guarded only by ajax_only and get_only - there is no login requirement and no\u2026",
+    "cwe": "CWE-639",
+    "claim": "The view is guarded only by ajax_only and get_only - there is no login requirement and no visibility check. It loads the Post by the client-supplied post_id and returns post.text. The sibling view get_post_html in askbot/views/readers.py calls post.assert_is_visible_to(request.user) before returning post html, which shows the check is intended. An anonymous caller sending X-Requested-With: XMLHttpRequest can enumerate ids and read the source text of private, deleted or group-restricted posts.",
+    "request_shape": "GET /s/get-post-body/?post_id=<post id> with header X-Requested-With: XMLHttpRequest; no session or role required",
+    "evidence": [
+     {
+      "file": "askbot/views/commands.py",
+      "quote": "@decorators.ajax_only\n@decorators.get_only\ndef get_post_body(request):\n    post_id = request.GET['post_id']\n    form = forms.GetDataForPostForm(request.GET)\n    form.full_clean()\n    post = get_object_or_404(models.Post, pk=form.cleaned_data['post_id'])\n    return {'body_text': post.text}",
+      "line_start": 721,
+      "line_end": 728,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 1
+   },
+   {
+    "id": "F002",
+    "route_ids": [
+     "GET /threads/<thread_id>/"
+    ],
+    "title": "GET /threads/<thread_id>/: ThreadDetails fetches the root Message by the thread_id from the URL and marks it seen fo\u2026",
+    "cwe": "CWE-639",
+    "claim": "ThreadDetails fetches the root Message by the thread_id from the URL and marks it seen for the requester, without checking that request.user is one of its recipients. PjaxView.as_view only enforces that the caller is authenticated and that the request is ajax, so a regular user can open a private conversation between two other users, read all responses and reset its unread state for himself.",
+    "request_shape": "GET /threads/<thread_id>/ with X-Requested-With: XMLHttpRequest as any authenticated user",
+    "evidence": [
+     {
+      "file": "askbot/deps/group_messaging/views.py",
+      "quote": "class ThreadDetails(PjaxView):\n    \"\"\"shows entire thread in the unfolded form\"\"\"\n    template_name = 'group_messaging/thread_details.html'\n    http_method_names = ('GET',)\n\n    def get_context(self, request, thread_id=None):\n        \"\"\"shows individual thread\"\"\"\n        #todo: assert that current thread is the root\n        root = Message.objects.get(id=thread_id)",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 2
+   },
+   {
+    "id": "F003",
+    "route_ids": [
+     "POST /post-reply/"
+    ],
+    "title": "POST /post-reply/: PostReply loads the parent Message by the submitted parent_id with no check that request.\u2026",
+    "cwe": "CWE-639",
+    "claim": "PostReply loads the parent Message by the submitted parent_id with no check that request.user can see or answer it, then calls Message.objects.create_response(sender=request.user, parent=parent). create_response attaches the parent's recipients to the new message and fires response_created, which sends email alerts, so a user who is not a participant can inject a reply into a private thread (and can read that thread through the thread view).",
+    "request_shape": "POST /post-reply/ with parent_id=<thread id>&text=<payload>, X-Requested-With: XMLHttpRequest, as any authenticated user",
+    "evidence": [
+     {
+      "file": "askbot/deps/group_messaging/views.py",
+      "quote": "class PostReply(PjaxView):\n    \"\"\"view to create a new response\"\"\"\n    http_method_list = ('POST',)\n\n    def post(self, request):\n        parent_id = IntegerField().clean(request.POST['parent_id'])\n        parent = Message.objects.get(id=parent_id)\n        message = Message.objects.create_response(\n                                        sender=request.user,\n                                        text=request.POST['text'],\n                                        parent=parent\n                                    )",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 3
+   },
+   {
+    "id": "F004",
+    "route_ids": [
+     "POST /s/comment/convert/"
+    ],
+    "title": "POST /s/comment/convert/: The docstring promises that only owners, moderators or admins can convert, but the assert\u2026",
+    "cwe": "CWE-863",
+    "claim": "The docstring promises that only owners, moderators or admins can convert, but the assertion passes owner_can=True without admin_or_moderator_required or a min_rep_setting. In _assert_user_can every branch for a non-owner, non-staff caller is skipped and the function ends with `else: return`, so no PermissionDenied is raised. The views comment_to_answer (/comment/convert/) and repost_answer_as_comment convert the post after this assertion only, so any authenticated user can reparent another user's comment or answer.",
+    "request_shape": "POST /s/comment/convert/ with comment_id=<any comment id> and CSRF token, as any authenticated user",
+    "evidence": [
+     {
+      "file": "askbot/models/__init__.py",
+      "quote": "def user_assert_can_convert_post(self, post=None):\n    \"\"\"raises exceptions.PermissionDenied if user is not allowed to convert the\n    post to another type (comment -> answer, answer -> comment)\n\n    only owners, moderators or admins can convert posts\n    \"\"\"\n    _assert_user_can(\n        user=self,\n        action_display=_('repost items'),\n        owner_can=True,\n        blocked_user_cannot=True,\n    )",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 4
+   },
+   {
+    "id": "F005",
+    "route_ids": [
+     "GET /s/get-thread-shared-users/"
+    ],
+    "title": "GET /s/get-thread-shared-users/: Only get_only is applied: anonymous visitors are allowed and the Thread is loaded by the \u2026",
+    "cwe": "CWE-862",
+    "claim": "Only get_only is applied: anonymous visitors are allowed and the Thread is loaded by the requested thread_id with no visibility check. The view renders thread.get_users_shared_with() (users behind the thread's personal groups) as HTML, so anyone can probe ids and learn which users a private thread was shared with.",
+    "request_shape": "GET /s/get-thread-shared-users/?thread_id=<thread id>; no login required",
+    "evidence": [
+     {
+      "file": "askbot/views/commands.py",
+      "quote": "@decorators.get_only\ndef get_thread_shared_users(request):\n    \"\"\"returns snippet of html with users\"\"\"\n    thread_id = request.GET['thread_id']\n    thread_id = IntegerField().clean(thread_id)\n    thread = models.Thread.objects.get(id=thread_id)\n    users = thread.get_users_shared_with()",
+      "line_start": 286,
+      "line_end": 292,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 5
+   },
+   {
+    "id": "F006",
+    "route_ids": [
+     "GET /s/get-thread-shared-groups/"
+    ],
+    "title": "GET /s/get-thread-shared-groups/: Same as the users variant: no authentication and no thread visibility check.",
+    "cwe": "CWE-862",
+    "claim": "Same as the users variant: no authentication and no thread visibility check. thread.get_groups_shared_with() is rendered for any thread id, revealing the private groups a thread is shared with.",
+    "request_shape": "GET /s/get-thread-shared-groups/?thread_id=<thread id>; no login required",
+    "evidence": [
+     {
+      "file": "askbot/views/commands.py",
+      "quote": "@decorators.get_only\ndef get_thread_shared_groups(request):\n    \"\"\"returns snippet of html with groups\"\"\"\n    thread_id = request.GET['thread_id']\n    thread_id = IntegerField().clean(thread_id)\n    thread = models.Thread.objects.get(id=thread_id)\n    groups = thread.get_groups_shared_with()",
+      "line_start": 304,
+      "line_end": 310,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 6
+   },
+   {
+    "id": "F007",
+    "route_ids": [
+     "POST /s/share-question-with-user/"
+    ],
+    "title": "POST /s/share-question-with-user/: There is no check that request.user owns the thread, is a moderator, or can even see it: \u2026",
+    "cwe": "CWE-862",
+    "claim": "There is no check that request.user owns the thread, is a moderator, or can even see it: the thread is loaded by id and its groups are extended with the target user's personal group (recursive=True also adds the thread's posts), then notifications are issued to that user. Any authenticated user can grant arbitrary users access to any thread, including private ones, and spam their inbox. share_question_with_group has the same shape and lets the caller add any group.",
+    "request_shape": "POST /s/share-question-with-user/ with thread_id=<id>&recipient_name=<username> and CSRF token, as any authenticated user",
+    "evidence": [
+     {
+      "file": "askbot/views/commands.py",
+      "quote": "@csrf.csrf_protect\ndef share_question_with_user(request):\n    form = forms.ShareQuestionForm(request.POST)\n    try:\n        if form.is_valid():\n\n            thread_id = form.cleaned_data['thread_id']\n            username = form.cleaned_data['recipient_name']\n\n            thread = models.Thread.objects.get(id=thread_id)\n            user = models.User.objects.get(username=username)\n            group = user.get_personal_group()\n            thread.add_to_groups([group], recursive=True)",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 7
+   },
+   {
+    "id": "F008",
+    "route_ids": [
+     "GET /s/post_comments/"
+    ],
+    "title": "GET /s/post_comments/: For GET the view validates only post_type and the X-Requested-With header, then loads the\u2026",
+    "cwe": "CWE-639",
+    "claim": "For GET the view validates only post_type and the X-Requested-With header, then loads the Post by the form-supplied post_id and returns its comments (html, author names, avatar urls, moderation flags) as JSON. It never calls post.assert_is_visible_to(request.user), so comments of deleted posts, group-private posts and posts the caller cannot see are disclosed by id enumeration. The POST branch goes through user.post_comment, which does assert permissions; the read path does not.",
+    "request_shape": "GET /s/post_comments/?post_type=question&post_id=<id>&avatar_size=48 with X-Requested-With: XMLHttpRequest",
+    "evidence": [
+     {
+      "file": "askbot/views/writers.py",
+      "quote": "    post_id = form.cleaned_data['post_id']\n    avatar_size = form.cleaned_data['avatar_size']\n    try:\n        post = models.Post.objects.get(id=post_id)\n    except models.Post.DoesNotExist:\n        return HttpResponseBadRequest(\n            _('Post not found'), content_type='application/json'\n        )\n\n    if request.method == \"GET\":\n        response = __generate_comments_json(post, user, avatar_size)",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 8
+   },
+   {
+    "id": "F009",
+    "route_ids": [
+     "GET /answers/<id>/revisions/"
+    ],
+    "title": "GET /answers/<id>/revisions/: The only check is for deleted posts.",
+    "cwe": "CWE-862",
+    "claim": "The only check is for deleted posts. A live post that belongs to a private group is loaded by id and all revisions are rendered with diffs - there is no assert_is_visible_to / assert_is_visible_to_user_groups call, unlike the question view. A user from another group can read the full edit history of restricted questions and answers (the same handler serves /questions/<id>/revisions/).",
+    "request_shape": "GET /answers/<id>/revisions/ as any visitor",
+    "evidence": [
+     {
+      "file": "askbot/views/readers.py",
+      "quote": "def revisions(request, id, post_type = None):\n    assert post_type in ('question', 'answer')\n    post = get_object_or_404(models.Post, post_type=post_type, id=id)\n\n    if post.deleted:\n        if request.user.is_anonymous \\\n            or not request.user.is_administrator_or_moderator():\n            raise Http404",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 9
+   },
+   {
+    "id": "F010",
+    "route_ids": [
+     "POST /s/import-data/"
+    ],
+    "title": "POST /s/import-data/: The guard rejects anonymous or non-admin callers only when questions already exist.",
+    "cwe": "CWE-862",
+    "claim": "The guard rejects anonymous or non-admin callers only when questions already exist. On a fresh site anyone can POST the upload form and reach __import_se_data(), which starts the StackExchange importer; the importer creates users with the status found in the dump (load_stackexchange.transfer_users calls u.set_status('d') for SE administrators), so an unauthenticated visitor controls a privileged data import.",
+    "request_shape": "POST /s/import-data/ with multipart dump_file and CSRF token; anonymous allowed while the forum has no questions",
+    "evidence": [
+     {
+      "file": "askbot/views/writers.py",
+      "quote": "@csrf.csrf_protect\ndef import_data(request):\n    \"\"\"a view allowing the site administrator\n    upload stackexchange data\n    \"\"\"\n    #allow to use this view to site admins\n    #or when the forum in completely empty\n    if request.user.is_anonymous or (not request.user.is_administrator()):\n        if models.Post.objects.get_questions().exists():\n            raise Http404",
+      "line_start": 164,
+      "line_end": 173,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 10
+   },
+   {
+    "id": "F011",
+    "route_ids": [
+     "GET /api/v1/questions/<question_id>/"
+    ],
+    "title": "GET /api/v1/questions/<question_id>/: The question is selected by id with get_posts_filter(), which only adds deleted=False and\u2026",
+    "cwe": "CWE-862",
+    "claim": "The question is selected by id with get_posts_filter(), which only adds deleted=False and, in premoderation mode, approved=True. Unlike Thread.objects.run_advanced_search, it never calls ThreadQuerySet.get_visible(user), and unlike readers.question it never calls post.assert_is_visible_to(request.user). An anonymous caller can therefore fetch title, summary, tags, author and activity data of a question shared only with a private group.",
+    "request_shape": "GET /api/v1/questions/<question_id>/ as any visitor",
+    "evidence": [
+     {
+      "file": "askbot/views/api_v1.py",
+      "quote": "def question(request, question_id): #pylint: disable=unused-argument\n    \"\"\"Returns info about a question by id\"\"\"\n    #we retrieve question by post id, b/c that's what is in the url,\n    #not thread id (currently)\n    post_filter = get_posts_filter({'id': question_id, 'post_type': 'question'})\n    post = get_object_or_404(models.Post, **post_filter)\n    datum = get_question_data(post.thread)\n    json_string = json.dumps(datum)\n    return HttpResponse(json_string, content_type='application/json')",
+      "line_start": 182,
+      "line_end": 190,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 11
+   }
+  ],
+  "ledger": {
+   "total": 0,
+   "cleared": 0,
+   "flagged": 0,
+   "unsure": 0,
+   "missing": 0
+  },
+  "calls": [
+   {
+    "label": "single",
+    "model": "subq-savant-latest",
+    "response_id": "resp_01a2862745c4786d9bf4bb806d33149d",
+    "input_tokens": 898776,
+    "cached_tokens": 0,
+    "output_tokens": 31856,
+    "reasoning_tokens": 28269,
+    "latency_s": 410.7970000000205,
+    "cost_usd": 0.1058056,
+    "ok": true,
+    "error": null
+   }
+  ],
+  "cost_usd": 0.105806,
+  "wall_s": 410.94,
+  "status": "ok",
+  "error": null
+ }
+}

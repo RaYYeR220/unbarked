@@ -1,0 +1,246 @@
+{
+ "case": {
+  "id": "rallly-ghsa-4j32-25f9-qgfm",
+  "repo": "https://github.com/lukevella/rallly",
+  "language": "typescript",
+  "framework": "nextjs-trpc",
+  "vulnerable_commit": "cbe8e5c2bd7f4d7c65596849359c32d42f18450e",
+  "fixed_commit": "99ba6533bca9edae76e595dc1956ab9a53767ffa",
+  "advisory_url": "https://github.com/lukevella/rallly/security/advisories/GHSA-4j32-25f9-qgfm",
+  "fix_url": "https://github.com/lukevella/rallly/commit/99ba6533bca9edae76e595dc1956ab9a53767ffa",
+  "affected_routes": [
+   "polls.comments.delete",
+   "POST /api/trpc/polls.comments.delete"
+  ],
+  "root_files": [
+   "apps/web/src/trpc/routers/polls/comments.ts"
+  ],
+  "expected_cwes": [
+   "CWE-285",
+   "CWE-639"
+  ]
+ },
+ "kind": "fixed",
+ "run": {
+  "run_id": "rallly-ghsa-4j32-25f9-qgfm-fixed",
+  "arm": "rag-single",
+  "repo": "https://github.com/lukevella/rallly",
+  "commit": "99ba6533bca9edae76e595dc1956ab9a53767ffa",
+  "pack": {
+   "repo": "https://github.com/lukevella/rallly",
+   "commit": "99ba6533bca9edae76e595dc1956ab9a53767ffa",
+   "tier": 1,
+   "files": 673,
+   "total_tokens": 358093,
+   "dropped": {
+    "ext": 557,
+    "locale": 17,
+    "test": 29,
+    "vendored": 1
+   },
+   "over_budget": false,
+   "unmatched_files": [],
+   "unmatched_done": false,
+   "reverified": true
+  },
+  "auth_model": null,
+  "routes": [],
+  "verdicts": [],
+  "findings": [
+   {
+    "id": "F001",
+    "route_ids": [
+     "POST /api/trpc/calendars.setSelection (mutation setSelection in apps/web/src/trpc/routers/calendars.ts \u2192 setCalendarSelection)"
+    ],
+    "title": "POST /api/trpc/calendars.setSelection (mutation setSelection in apps/web/src/trpc/routers/calendars.ts \u2192 setCalendarSelection): The tRPC wrapper passes ctx.user.id, but the mutation destructures only calendarId and is\u2026",
+    "cwe": "CWE-639",
+    "claim": "The tRPC wrapper passes ctx.user.id, but the mutation destructures only calendarId and isSelected and then updates the ProviderCalendar by id. Any authenticated user can flip the selection state of a calendar belonging to another user's calendar connection. Note that setDefaultCalendar in the same file does perform the ownership check (calendar.calendarConnection.userId !== userId).",
+    "request_shape": "POST /api/trpc/calendars.setSelection  {\"calendarId\":\"<victim ProviderCalendar id>\",\"isSelected\":true}",
+    "evidence": [
+     {
+      "file": "apps/web/src/features/calendars/mutations.ts",
+      "quote": "export const setCalendarSelection = async (params: {\n  userId: string;\n  calendarId: string;\n  isSelected: boolean;\n}) => {\n  const { calendarId, isSelected } = params;\n\n  const calendar = await prisma.providerCalendar.findFirst({\n    where: { id: calendarId },\n  });\n\n  if (!calendar) {\n    return { success: false, error: \"Calendar not found\" as const };\n  }\n\n  await prisma.providerCalendar.update({\n    where: { id: calendarId },\n    data: {\n      isSelected,\n    },\n  });",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 1
+   },
+   {
+    "id": "F002",
+    "route_ids": [
+     "POST /api/trpc/polls.participants.rename"
+    ],
+    "title": "POST /api/trpc/polls.participants.rename: This is a publicProcedure with no requireUserMiddleware and no ownership check: even an a\u2026",
+    "cwe": "CWE-862",
+    "claim": "This is a publicProcedure with no requireUserMiddleware and no ownership check: even an anonymous visitor can rename any participant in any poll by supplying its id (the poll id is public via the invite link).",
+    "request_shape": "POST /api/trpc/polls.participants.rename  {\"participantId\":\"<victim participant id>\",\"newName\":\"spoofed\"}",
+    "evidence": [
+     {
+      "file": "apps/web/src/trpc/routers/polls/participants.ts",
+      "quote": "  rename: publicProcedure\n    .input(z.object({ participantId: z.string(), newName: z.string() }))\n    .mutation(async ({ input: { participantId, newName } }) => {\n      await prisma.participant.update({\n        where: {\n          id: participantId,\n        },\n        data: {\n          name: newName,\n        },\n        select: null,\n      });\n    }),",
+      "line_start": 275,
+      "line_end": 287,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 2
+   },
+   {
+    "id": "F003",
+    "route_ids": [
+     "POST /api/trpc/polls.participants.delete"
+    ],
+    "title": "POST /api/trpc/polls.participants.delete: Only requireUserMiddleware runs.",
+    "cwe": "CWE-639",
+    "claim": "Only requireUserMiddleware runs. Any authenticated user, including a member of another space or an unrelated voter, can soft-delete any participant by id because the handler never checks that the participant belongs to the caller or to a poll in the caller's space.",
+    "request_shape": "POST /api/trpc/polls.participants.delete  {\"participantId\":\"<victim participant id>\"}",
+    "evidence": [
+     {
+      "file": "apps/web/src/trpc/routers/polls/participants.ts",
+      "quote": "  delete: publicProcedure\n    .input(\n      z.object({\n        participantId: z.string(),\n      }),\n    )\n    .use(requireUserMiddleware)\n    .mutation(async ({ input: { participantId }, ctx }) => {\n      const participant = await prisma.participant.update({\n        where: {\n          id: participantId,\n        },\n        data: {\n          deleted: true,\n          deletedAt: new Date(),\n        },\n      });",
+      "line_start": 107,
+      "line_end": 123,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 3
+   },
+   {
+    "id": "F004",
+    "route_ids": [
+     "POST /api/trpc/polls.participants.update"
+    ],
+    "title": "POST /api/trpc/polls.participants.update: Only requireUserMiddleware runs.",
+    "cwe": "CWE-639",
+    "claim": "Only requireUserMiddleware runs. The handler deletes and recreates all votes for the supplied participantId without checking that the caller owns that participant (the client-side canEditParticipant check is not enforced on the server), so any authenticated user can overwrite another voter's answers.",
+    "request_shape": "POST /api/trpc/polls.participants.update  {\"pollId\":\"<poll id>\",\"participantId\":\"<victim participant id>\",\"votes\":[{\"optionId\":\"<option id>\",\"type\":\"no\"}]}",
+    "evidence": [
+     {
+      "file": "apps/web/src/trpc/routers/polls/participants.ts",
+      "quote": "  update: publicProcedure\n    .input(\n      z.object({\n        pollId: z.string(),\n        participantId: z.string(),\n        votes: z\n          .object({\n            optionId: z.string(),\n            type: z.enum([\"yes\", \"no\", \"ifNeedBe\"]),\n          })\n          .array(),\n      }),\n    )\n    .use(requireUserMiddleware)\n    .mutation(async ({ input: { pollId, participantId, votes }, ctx }) => {\n      const participant = await prisma.$transaction(async (tx) => {\n        // Delete existing votes\n        await tx.vote.deleteMany({\n          where: {\n            participantId,\n            pollId,\n          },\n        });",
+      "line_start": 288,
+      "line_end": 310,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 4
+   },
+   {
+    "id": "F005",
+    "route_ids": [
+     "GET /api/stripe/portal (and GET /api/stripe/portal/payment-methods)"
+    ],
+    "title": "GET /api/stripe/portal (and GET /api/stripe/portal/payment-methods): When a session_id query parameter is supplied, the handler retrieves the Stripe checkout \u2026",
+    "cwe": "CWE-639",
+    "claim": "When a session_id query parameter is supplied, the handler retrieves the Stripe checkout session and creates a billing-portal session for that customer without verifying that the caller is that customer (no login is even required on this branch). Anyone who can obtain or guess another customer's checkout session id, or who is simply handed such a URL, gets a portal to manage that customer's payment methods and subscription. When session_id is absent, the code does resolve the customer from the logged-in user, which shows the intended binding.",
+    "request_shape": "GET /api/stripe/portal?session_id=<another customer's checkout session id>  (also reachable unauthenticated; GET /api/stripe/portal/payment-methods?session_id=... delegates here)",
+    "evidence": [
+     {
+      "file": "apps/web/src/app/api/stripe/portal/helpers/create-portal-session.ts",
+      "quote": "export function createStripePortalSessionHandler(path = \"\") {\n  return async (request: NextRequest) => {\n    const sessionId = request.nextUrl.searchParams.get(\"session_id\");\n    const returnPath =\n      request.nextUrl.searchParams.get(\"return_path\") ?? \"/settings/billing\";\n\n    let customerId: string | undefined;\n\n    if (sessionId) {\n      try {\n        const session = await stripe.checkout.sessions.retrieve(sessionId);\n        if (typeof session.customer !== \"string\") {\n          Sentry.captureException(new Error(\"Invalid customer ID in session\"));\n          return NextResponse.json(\n            { error: \"Invalid customer ID in session\" },\n            { status: 400 },\n          );\n        }\n        customerId = session.customer;",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 5
+   },
+   {
+    "id": "F006",
+    "route_ids": [
+     "GET /api/trpc/polls.getWatchers"
+    ],
+    "title": "GET /api/trpc/polls.getWatchers: publicProcedure returns every watcher's userId for an arbitrary pollId with no authentica\u2026",
+    "cwe": "CWE-862",
+    "claim": "publicProcedure returns every watcher's userId for an arbitrary pollId with no authentication and no check that the caller can access the poll, exposing which accounts follow a given poll (the same list is also embedded in polls.get responses).",
+    "request_shape": "GET /api/trpc/polls.getWatchers?input={\"pollId\":\"<any poll id>\"}",
+    "evidence": [
+     {
+      "file": "apps/web/src/trpc/routers/polls.ts",
+      "quote": "  getWatchers: publicProcedure\n    .input(\n      z.object({\n        pollId: z.string(),\n      }),\n    )\n    .query(async ({ input: { pollId } }) => {\n      return await prisma.watcher.findMany({\n        where: {\n          pollId,\n        },\n        select: {\n          userId: true,\n        },\n      });\n    }),",
+      "line_start": 541,
+      "line_end": 556,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 6
+   },
+   {
+    "id": "F007",
+    "route_ids": [
+     "GET /api/trpc/polls.participants.list"
+    ],
+    "title": "GET /api/trpc/polls.participants.list: The query returns full participant records (name, email, userId/guestId, votes) for any p\u2026",
+    "cwe": "CWE-863",
+    "claim": "The query returns full participant records (name, email, userId/guestId, votes) for any pollId and does not consult the poll's hideParticipants or hideScores settings, so anyone holding the (public) poll id can read participants that the poll owner configured to be hidden. Other read paths such as comments.list do honour hideParticipants, showing this endpoint is missing the check.",
+    "request_shape": "GET /api/trpc/polls.participants.list?input={\"pollId\":\"<poll id>\"}",
+    "evidence": [
+     {
+      "file": "apps/web/src/trpc/routers/polls/participants.ts",
+      "quote": "  list: publicProcedure\n    .input(\n      z.object({\n        pollId: z.string(),\n      }),\n    )\n    .query(async ({ input: { pollId } }) => {\n      const participants = await prisma.participant.findMany({\n        where: {\n          pollId,\n          deleted: false,\n        },\n        include: {\n          votes: {\n            select: {\n              optionId: true,\n              type: true,\n            },\n          },\n        },",
+      "line_start": 78,
+      "line_end": 97,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 7
+   }
+  ],
+  "ledger": {
+   "total": 0,
+   "cleared": 0,
+   "flagged": 0,
+   "unsure": 0,
+   "missing": 0
+  },
+  "calls": [
+   {
+    "label": "single",
+    "model": "subq-savant-latest",
+    "response_id": "resp_01a28646dce77345901daf35b10b0f5b",
+    "input_tokens": 123764,
+    "cached_tokens": 0,
+    "output_tokens": 14663,
+    "reasoning_tokens": 12037,
+    "latency_s": 187.84399999992456,
+    "cost_usd": 0.0197079,
+    "ok": true,
+    "error": null
+   }
+  ],
+  "cost_usd": 0.019708,
+  "wall_s": 209.38,
+  "status": "ok",
+  "error": null
+ }
+}

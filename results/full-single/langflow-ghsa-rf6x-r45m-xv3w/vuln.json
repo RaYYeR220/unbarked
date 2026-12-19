@@ -1,0 +1,605 @@
+{
+ "case": {
+  "id": "langflow-ghsa-rf6x-r45m-xv3w",
+  "repo": "https://github.com/langflow-ai/langflow",
+  "language": "python",
+  "framework": "fastapi",
+  "vulnerable_commit": "36eea7ee9db1ce6119dfd85364f870a219ea2f7c",
+  "fixed_commit": "fdc1b3b1448ff3317d73d3e769a6c4a1717f74d7",
+  "advisory_url": "https://github.com/langflow-ai/langflow/security/advisories/GHSA-rf6x-r45m-xv3w",
+  "fix_url": "https://github.com/langflow-ai/langflow/commit/fdc1b3b1448ff3317d73d3e769a6c4a1717f74d7",
+  "affected_routes": [
+   "DELETE /api/v1/api_key/{api_key_id}"
+  ],
+  "root_files": [
+   "src/backend/base/langflow/api/v1/api_key.py",
+   "src/backend/base/langflow/services/database/models/api_key/crud.py"
+  ],
+  "expected_cwes": [
+   "CWE-639"
+  ]
+ },
+ "kind": "vuln",
+ "run": {
+  "run_id": "langflow-ghsa-rf6x-r45m-xv3w-vuln",
+  "arm": "full-single",
+  "repo": "https://github.com/langflow-ai/langflow",
+  "commit": "36eea7ee9db1ce6119dfd85364f870a219ea2f7c",
+  "pack": {
+   "repo": "https://github.com/langflow-ai/langflow",
+   "commit": "36eea7ee9db1ce6119dfd85364f870a219ea2f7c",
+   "tier": 1,
+   "files": 2298,
+   "total_tokens": 3255976,
+   "dropped": {
+    "ext": 898,
+    "docs": 15,
+    "vendored": 18,
+    "test": 821,
+    "migration": 52
+   },
+   "over_budget": false,
+   "unmatched_files": [],
+   "unmatched_done": false
+  },
+  "auth_model": null,
+  "routes": [],
+  "verdicts": [],
+  "findings": [
+   {
+    "id": "F001",
+    "route_ids": [
+     "DELETE /api/v1/api_key/{api_key_id} "
+    ],
+    "title": "DELETE /api/v1/api_key/{api_key_id} : The DELETE handler only requires a logged-in user (get_current_active_user) and passes th\u2026",
+    "cwe": "CWE-639",
+    "claim": "The DELETE handler only requires a logged-in user (get_current_active_user) and passes the path parameter api_key_id straight to delete_api_key, which loads the row with session.get(ApiKey, api_key_id) and deletes it without ever comparing ApiKey.user_id with the caller. Any ordinary user can revoke any other user's (or the superuser's) API key by sending its UUID.",
+    "request_shape": "DELETE /api/v1/api_key/<victim_api_key_uuid> with any authenticated session or API key",
+    "evidence": [
+     {
+      "file": "src/backend/base/langflow/api/v1/api_key.py",
+      "quote": "@router.delete(\"/{api_key_id}\", dependencies=[Depends(auth_utils.get_current_active_user)])\nasync def delete_api_key_route(\n    api_key_id: UUID,\n    db: DbSession,\n):\n    try:\n        await delete_api_key(db, api_key_id)",
+      "line_start": 44,
+      "line_end": 50,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 1
+   },
+   {
+    "id": "F002",
+    "route_ids": [
+     "GET /api/v1/monitor/builds"
+    ],
+    "title": "GET /api/v1/monitor/builds: The handler requires only an authenticated user and calls get_vertex_builds_by_flow_id(se\u2026",
+    "cwe": "CWE-639",
+    "claim": "The handler requires only an authenticated user and calls get_vertex_builds_by_flow_id(session, flow_id) with the caller-supplied flow_id. There is no join or filter on Flow.user_id (unlike the neighbouring /monitor/messages handlers, which join Flow and filter Flow.user_id == current_user.id), so any user can read another user's build history, parameters and outputs by passing that flow's UUID.",
+    "request_shape": "GET /api/v1/monitor/builds?flow_id=<victim_flow_uuid> as any authenticated user",
+    "evidence": [
+     {
+      "file": "src/backend/base/langflow/api/v1/monitor.py",
+      "quote": "@router.get(\"/builds\", dependencies=[Depends(get_current_active_user)])\nasync def get_vertex_builds(flow_id: Annotated[UUID, Query()], session: DbSession) -> VertexBuildMapModel:\n    try:\n        vertex_builds = await get_vertex_builds_by_flow_id(session, flow_id)\n        return VertexBuildMapModel.from_list_of_dicts(vertex_builds)\n    except Exception as e:\n        raise HTTPException(status_code=500, detail=str(e)) from e",
+      "line_start": 27,
+      "line_end": 33,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 2
+   },
+   {
+    "id": "F003",
+    "route_ids": [
+     "DELETE /api/v1/monitor/builds"
+    ],
+    "title": "DELETE /api/v1/monitor/builds: Any authenticated user can permanently delete another user's vertex-build history by pass\u2026",
+    "cwe": "CWE-639",
+    "claim": "Any authenticated user can permanently delete another user's vertex-build history by passing that flow's UUID. The handler only requires a logged-in user and deletes by flow_id without checking that the flow belongs to the caller.",
+    "request_shape": "DELETE /api/v1/monitor/builds?flow_id=<victim_flow_uuid> as any authenticated user",
+    "evidence": [
+     {
+      "file": "src/backend/base/langflow/api/v1/monitor.py",
+      "quote": "@router.delete(\"/builds\", status_code=204, dependencies=[Depends(get_current_active_user)])\nasync def delete_vertex_builds(flow_id: Annotated[UUID, Query()], session: DbSession) -> None:\n    try:\n        await delete_vertex_builds_by_flow_id(session, flow_id)\n    except Exception as e:\n        raise HTTPException(status_code=500, detail=str(e)) from e",
+      "line_start": 36,
+      "line_end": 41,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 3
+   },
+   {
+    "id": "F004",
+    "route_ids": [
+     "GET /api/v1/monitor/transactions"
+    ],
+    "title": "GET /api/v1/monitor/transactions: Any authenticated user can paginate through another user's transaction logs (component in\u2026",
+    "cwe": "CWE-639",
+    "claim": "Any authenticated user can paginate through another user's transaction logs (component inputs/outputs) by passing that flow's UUID; the query filters only on TransactionTable.flow_id and never checks Flow.user_id.",
+    "request_shape": "GET /api/v1/monitor/transactions?flow_id=<victim_flow_uuid> as any authenticated user",
+    "evidence": [
+     {
+      "file": "src/backend/base/langflow/api/v1/monitor.py",
+      "quote": "@router.get(\"/transactions\", dependencies=[Depends(get_current_active_user)])\nasync def get_transactions(\n    flow_id: Annotated[UUID, Query()],\n    session: DbSession,\n    params: Annotated[Params | None, Depends(custom_params)],\n) -> Page[TransactionLogsResponse]:\n    try:\n        stmt = (\n            select(TransactionTable)\n            .where(TransactionTable.flow_id == flow_id)\n            .order_by(col(TransactionTable.timestamp).desc())\n        )",
+      "line_start": 191,
+      "line_end": 202,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 4
+   },
+   {
+    "id": "F005",
+    "route_ids": [
+     "DELETE /api/v1/monitor/messages"
+    ],
+    "title": "DELETE /api/v1/monitor/messages: Any authenticated user can delete arbitrary rows from the message table by ID (IDs are ac\u2026",
+    "cwe": "CWE-639",
+    "claim": "Any authenticated user can delete arbitrary rows from the message table by ID (IDs are accepted in the request body). There is no check that the messages belong to the caller or to one of their flows.",
+    "request_shape": "DELETE /api/v1/monitor/messages with JSON body [\"<message_uuid>\", ...] as any authenticated user",
+    "evidence": [
+     {
+      "file": "src/backend/base/langflow/api/v1/monitor.py",
+      "quote": "@router.delete(\"/messages\", status_code=204, dependencies=[Depends(get_current_active_user)])\nasync def delete_messages(message_ids: list[UUID], session: DbSession) -> None:\n    try:\n        await session.exec(delete(MessageTable).where(MessageTable.id.in_(message_ids)))  # type: ignore[attr-defined]",
+      "line_start": 102,
+      "line_end": 105,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 5
+   },
+   {
+    "id": "F006",
+    "route_ids": [
+     "PUT /api/v1/monitor/messages/{message_id}"
+    ],
+    "title": "PUT /api/v1/monitor/messages/{message_id}: Any authenticated user can read and rewrite another user's chat message (text, sender, fi\u2026",
+    "cwe": "CWE-639",
+    "claim": "Any authenticated user can read and rewrite another user's chat message (text, sender, files, properties) by UUID: the handler loads MessageTable by primary key and updates it without an ownership check.",
+    "request_shape": "PUT /api/v1/monitor/messages/{message_uuid} with {\"text\": \"...\"} as any authenticated user",
+    "evidence": [
+     {
+      "file": "src/backend/base/langflow/api/v1/monitor.py",
+      "quote": "@router.put(\"/messages/{message_id}\", dependencies=[Depends(get_current_active_user)], response_model=MessageRead)\nasync def update_message(\n    message_id: UUID,\n    message: MessageUpdate,\n    session: DbSession,\n):\n    try:\n        db_message = await session.get(MessageTable, message_id)\n    except Exception as e:\n        raise HTTPException(status_code=500, detail=str(e)) from e\n\n    if not db_message:\n        raise HTTPException(status_code=404, detail=\"Message not found\")",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 6
+   },
+   {
+    "id": "F007",
+    "route_ids": [
+     "PATCH /api/v1/monitor/messages/session/{old_session_id}"
+    ],
+    "title": "PATCH /api/v1/monitor/messages/session/{old_session_id}: Any authenticated user can rename a session across all users: the handler selects every m\u2026",
+    "cwe": "CWE-639",
+    "claim": "Any authenticated user can rename a session across all users: the handler selects every message with the given session_id and rewrites it to new_session_id, with no filter on the owning flow or user.",
+    "request_shape": "PATCH /api/v1/monitor/messages/session/{victim_session_id}?new_session_id=<new> as any authenticated user",
+    "evidence": [
+     {
+      "file": "src/backend/base/langflow/api/v1/monitor.py",
+      "quote": "@router.patch(\n    \"/messages/session/{old_session_id}\",\n    dependencies=[Depends(get_current_active_user)],\n)\nasync def update_session_id(\n    old_session_id: str,\n    new_session_id: Annotated[str, Query(..., description=\"The new session ID to update to\")],\n    session: DbSession,\n) -> list[MessageResponse]:\n    try:\n        # Get all messages with the old session ID\n        stmt = select(MessageTable).where(MessageTable.session_id == old_session_id)\n        messages = (await session.exec(stmt)).all()",
+      "line_start": 137,
+      "line_end": 149,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 7
+   },
+   {
+    "id": "F008",
+    "route_ids": [
+     "DELETE /api/v1/monitor/messages/session/{session_id}"
+    ],
+    "title": "DELETE /api/v1/monitor/messages/session/{session_id}: Any authenticated user can delete an entire conversation by session_id; the DELETE remove\u2026",
+    "cwe": "CWE-639",
+    "claim": "Any authenticated user can delete an entire conversation by session_id; the DELETE removes all messages for that session without checking that the session belongs to the caller.",
+    "request_shape": "DELETE /api/v1/monitor/messages/session/{victim_session_id} as any authenticated user",
+    "evidence": [
+     {
+      "file": "src/backend/base/langflow/api/v1/monitor.py",
+      "quote": "@router.delete(\"/messages/session/{session_id}\", status_code=204, dependencies=[Depends(get_current_active_user)])\nasync def delete_messages_session(\n    session_id: str,\n    session: DbSession,\n):\n    try:\n        await session.exec(\n            delete(MessageTable)\n            .where(col(MessageTable.session_id) == session_id)\n            .execution_options(synchronize_session=\"fetch\")\n        )",
+      "line_start": 174,
+      "line_end": 184,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 8
+   },
+   {
+    "id": "F009",
+    "route_ids": [
+     "POST /api/v1/build/{flow_id}/flow"
+    ],
+    "title": "POST /api/v1/build/{flow_id}/flow: build_flow is authenticated but only checks that the flow exists (session.get(Flow, flow_\u2026",
+    "cwe": "CWE-639",
+    "claim": "build_flow is authenticated but only checks that the flow exists (session.get(Flow, flow_id)); it never compares flow.user_id with current_user.id. The flow's data is then loaded and its components executed through start_flow_build/generate_flow_events, so any authenticated user can trigger another user's flow (and write messages into its session) by supplying its UUID. The sibling /api/v1/run/{flow_id_or_name} route does call check_flow_user_permission.",
+    "request_shape": "POST /api/v1/build/{victim_flow_uuid}/flow (optionally with inputs/data body) as any authenticated user",
+    "evidence": [
+     {
+      "file": "src/backend/base/langflow/api/v1/chat.py",
+      "quote": "    # First verify the flow exists\n    async with session_scope() as session:\n        flow = await session.get(Flow, flow_id)\n        if not flow:\n            raise HTTPException(status_code=404, detail=f\"Flow with id {flow_id} not found\")",
+      "line_start": 171,
+      "line_end": 175,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 9
+   },
+   {
+    "id": "F010",
+    "route_ids": [
+     "POST /api/v1/build/{flow_id}/vertices"
+    ],
+    "title": "POST /api/v1/build/{flow_id}/vertices: retrieve_vertices_order only requires authentication and calls build_graph_from_db(flow_i\u2026",
+    "cwe": "CWE-639",
+    "claim": "retrieve_vertices_order only requires authentication and calls build_graph_from_db(flow_id=flow_id, ...); build_graph_from_db_no_cache does session.get(Flow, flow_id) and prepares the graph, so any authenticated user can instantiate and prepare another user's flow by UUID. The prepared graph is then cached under the victim's flow_id.",
+    "request_shape": "POST /api/v1/build/{victim_flow_uuid}/vertices as any authenticated user",
+    "evidence": [
+     {
+      "file": "src/backend/base/langflow/api/v1/chat.py",
+      "quote": "@router.post(\"/build/{flow_id}/vertices\", deprecated=True, dependencies=[Depends(get_current_active_user)])\nasync def retrieve_vertices_order(\n    *,\n    flow_id: uuid.UUID,\n    background_tasks: BackgroundTasks,\n    data: Annotated[FlowDataRequest | None, Body(embed=True)] | None = None,\n    stop_component_id: str | None = None,\n    start_component_id: str | None = None,\n    session: DbSession,\n) -> VerticesOrderResponse:",
+      "line_start": 58,
+      "line_end": 67,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 10
+   },
+   {
+    "id": "F011",
+    "route_ids": [
+     "POST /api/v1/build/{flow_id}/vertices/{vertex_id}"
+    ],
+    "title": "POST /api/v1/build/{flow_id}/vertices/{vertex_id}: build_vertex only requires authentication; it reads the graph from the shared cache by fl\u2026",
+    "cwe": "CWE-639",
+    "claim": "build_vertex only requires authentication; it reads the graph from the shared cache by flow_id (or rebuilds it from the database via build_graph_from_db) and calls graph.build_vertex(...), so any authenticated user can execute another user's flow by UUID.",
+    "request_shape": "POST /api/v1/build/{victim_flow_uuid}/vertices/{vertex_id} as any authenticated user",
+    "evidence": [
+     {
+      "file": "src/backend/base/langflow/api/v1/chat.py",
+      "quote": "@router.post(\"/build/{flow_id}/vertices/{vertex_id}\", deprecated=True)\nasync def build_vertex(\n    *,\n    flow_id: uuid.UUID,\n    vertex_id: str,\n    background_tasks: BackgroundTasks,\n    inputs: Annotated[InputValueRequest | None, Body(embed=True)] = None,\n    files: list[str] | None = None,\n    current_user: CurrentActiveUser,\n) -> VertexBuildResponse:",
+      "line_start": 257,
+      "line_end": 266,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 11
+   },
+   {
+    "id": "F012",
+    "route_ids": [
+     "GET /api/v1/build/{flow_id}/{vertex_id}/stream"
+    ],
+    "title": "GET /api/v1/build/{flow_id}/{vertex_id}/stream: build_vertex_stream only depends on get_current_active_user and passes flow_id to _stream\u2026",
+    "cwe": "CWE-639",
+    "claim": "build_vertex_stream only depends on get_current_active_user and passes flow_id to _stream_vertex, which reads the process-wide chat cache (chat_service.get_cache(flow_id)) and streams/builds the cached vertex. Because the cache is keyed only by flow_id and shared by all users, a user who knows a flow UUID (or arrives while another user's build is cached) can execute vertices of that flow without any ownership check.",
+    "request_shape": "GET /api/v1/build/{flow_uuid}/{vertex_id}/stream as any authenticated user (no body)",
+    "evidence": [
+     {
+      "file": "src/backend/base/langflow/api/v1/chat.py",
+      "quote": "@router.get(\n    \"/build/{flow_id}/{vertex_id}/stream\",\n    response_class=StreamingResponse,\n    deprecated=True,\n    dependencies=[Depends(get_current_active_user)],\n)\nasync def build_vertex_stream(\n    flow_id: uuid.UUID,\n    vertex_id: str,\n):",
+      "line_start": 519,
+      "line_end": 528,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 12
+   },
+   {
+    "id": "F013",
+    "route_ids": [
+     "POST /api/v1/flows/"
+    ],
+    "title": "POST /api/v1/flows/: FlowCreate accepts a client-supplied user_id and _new_flow only sets user_id when it is N\u2026",
+    "cwe": "CWE-639",
+    "claim": "FlowCreate accepts a client-supplied user_id and _new_flow only sets user_id when it is None, so a caller can create a flow owned by another user by putting that user's UUID in the JSON body (folder_id is likewise trusted). /flows/batch/ and /flows/upload/ explicitly overwrite flow.user_id = current_user.id, showing the intended behaviour.",
+    "request_shape": "POST /api/v1/flows/ with {\"name\":\"x\",\"data\":{\"nodes\":[],\"edges\":[]},\"user_id\":\"<victim_user_uuid>\"} as any authenticated user",
+    "evidence": [
+     {
+      "file": "src/backend/base/langflow/api/v1/flows.py",
+      "quote": "async def _new_flow(\n    *,\n    session: AsyncSession,\n    flow: FlowCreate,\n    user_id: UUID,\n    storage_service: StorageService,\n):\n    try:\n        # Validate fs_path if provided (will raise HTTPException if invalid)\n        await _verify_fs_path(flow.fs_path, user_id, storage_service)\n\n        \"\"\"Create a new flow.\"\"\"\n        if flow.user_id is None:\n            flow.user_id = user_id",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 13
+   },
+   {
+    "id": "F014",
+    "route_ids": [
+     "POST /api/v1/projects/"
+    ],
+    "title": "POST /api/v1/projects/: create_project takes flows_list/components_list from the request body and issues update(F\u2026",
+    "cwe": "CWE-639",
+    "claim": "create_project takes flows_list/components_list from the request body and issues update(Flow).where(Flow.id.in_(...)).values(folder_id=new_project.id) with no Flow.user_id == current_user.id filter. Any authenticated user can move another user's flows into their project by listing their UUIDs.",
+    "request_shape": "POST /api/v1/projects/ with {\"name\":\"p\",\"description\":\"\",\"parent_id\":null,\"flows_list\":[\"<victim_flow_uuid>\"]} as any authenticated user",
+    "evidence": [
+     {
+      "file": "src/backend/base/langflow/api/v1/projects.py",
+      "quote": "        if project.components_list:\n            update_statement_components = (\n                update(Flow).where(Flow.id.in_(project.components_list)).values(folder_id=new_project.id)  # type: ignore[attr-defined]\n            )\n            await session.exec(update_statement_components)\n\n        if project.flows_list:\n            update_statement_flows = (\n                update(Flow).where(Flow.id.in_(project.flows_list)).values(folder_id=new_project.id)  # type: ignore[attr-defined]\n            )\n            await session.exec(update_statement_flows)",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 14
+   },
+   {
+    "id": "F015",
+    "route_ids": [
+     "POST /api/v1/upload/{flow_id}"
+    ],
+    "title": "POST /api/v1/upload/{flow_id}: create_upload_file is registered with no authentication dependency at all (unlike /files/\u2026",
+    "cwe": "CWE-862",
+    "claim": "create_upload_file is registered with no authentication dependency at all (unlike /files/upload/{flow_id}, which resolves the flow through get_flow and checks ownership). Anyone can POST a file for an arbitrary flow UUID; save_uploaded_file writes it into the storage folder named after that flow_id.",
+    "request_shape": "POST /api/v1/upload/{victim_flow_uuid} multipart/form-data file=@payload (no auth)",
+    "evidence": [
+     {
+      "file": "src/backend/base/langflow/api/v1/endpoints.py",
+      "quote": "@router.post(\n    \"/upload/{flow_id}\",\n    status_code=HTTPStatus.CREATED,\n    deprecated=True,\n)\nasync def create_upload_file(\n    file: UploadFile,\n    flow_id: UUID,\n) -> UploadFileResponse:\n    \"\"\"Upload a file for a specific flow (Deprecated).\n\n    This endpoint is deprecated and will be removed in a future version.\n    \"\"\"\n    try:\n        flow_id_str = str(flow_id)\n        file_path = await asyncio.to_thread(save_uploaded_file, file, folder_name=flow_id_str)\n\n        return UploadFileResponse(\n            flow_id=flow_id_str,\n            file_path=file_path,\n        )",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 15
+   },
+   {
+    "id": "F016",
+    "route_ids": [
+     "POST /api/v2/registration/"
+    ],
+    "title": "POST /api/v2/registration/: register_user has no auth dependency (the GET on the same router requires get_current_act\u2026",
+    "cwe": "CWE-862",
+    "claim": "register_user has no auth dependency (the GET on the same router requires get_current_active_user) and save_registration replaces the stored registration file. An anonymous visitor can overwrite the registered email (and trigger the email telemetry) at will.",
+    "request_shape": "POST /api/v2/registration/ with {\"email\":\"attacker@example.com\"} (no auth)",
+    "evidence": [
+     {
+      "file": "src/backend/base/langflow/api/v2/registration.py",
+      "quote": "@router.post(\"/\", response_model=RegisterResponse)\nasync def register_user(request: RegisterRequest):\n    \"\"\"Register the single user with email.\n\n    Note: Only one registration is allowed.\n    \"\"\"\n    try:\n        email = request.email\n        # Save to local file (replace existing) not dealing with 201 status for simplicity.\n        if await to_thread(save_registration, email):\n            await _send_email_telemetry(email=email)\n            return RegisterResponse(email=email)",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 16
+   },
+   {
+    "id": "F017",
+    "route_ids": [
+     "POST /api/v1/mcp/"
+    ],
+    "title": "POST /api/v1/mcp/: handle_messages has no user dependency (only an Astra-cloud guard) and forwards the reque\u2026",
+    "cwe": "CWE-862",
+    "claim": "handle_messages has no user dependency (only an Astra-cloud guard) and forwards the request to sse.handle_post_message, which delivers the JSON-RPC payload to the MCP session selected by the session_id query parameter. The matching GET /mcp/sse route requires CurrentActiveMCPUser, so the POST path bypasses authentication entirely.",
+    "request_shape": "POST /api/v1/mcp/?session_id=<mcp_session_id> with a JSON-RPC body (no auth)",
+    "evidence": [
+     {
+      "file": "src/backend/base/langflow/api/v1/mcp.py",
+      "quote": "@router.post(\"/\", dependencies=[Depends(raise_error_if_astra_cloud_env)])\nasync def handle_messages(request: Request):\n    try:\n        await sse.handle_post_message(request.scope, request.receive, request._send)  # noqa: SLF001",
+      "line_start": 147,
+      "line_end": 150,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 17
+   },
+   {
+    "id": "F018",
+    "route_ids": [
+     "POST /api/v1/mcp/project/{project_id}/streamable"
+    ],
+    "title": "POST /api/v1/mcp/project/{project_id}/streamable: handle_project_streamable_http only runs verify_project_auth_conditional.",
+    "cwe": "CWE-863",
+    "claim": "handle_project_streamable_http only runs verify_project_auth_conditional. For a project with OAuth (or 'none') auth settings, verify_project_auth falls through to get_user_by_username(SUPERUSER) and returns the configured superuser without any credential; _dispatch_project_streamable_http then serves the project's MCP tools as that superuser. The SSE handler in the same file additionally requires Folder.user_id == current_user.id, but the streamable path has no such check.",
+    "request_shape": "POST /api/v1/mcp/project/{project_uuid}/streamable with an MCP JSON-RPC body and no credentials (project configured with oauth or none auth)",
+    "evidence": [
+     {
+      "file": "src/backend/base/langflow/api/v1/mcp_projects.py",
+      "quote": "@router.api_route(\"/{project_id}/streamable\", **streamable_http_route_config)\n@router.api_route(\"/{project_id}/streamable/\", **streamable_http_route_config)\nasync def handle_project_streamable_http(\n    project_id: UUID,\n    request: Request,\n    current_user: Annotated[User, Depends(verify_project_auth_conditional)],\n):\n    \"\"\"Handle Streamable HTTP connections for a specific project.\"\"\"\n    return await _dispatch_project_streamable_http(project_id, request, current_user)",
+      "line_start": 461,
+      "line_end": 469,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 18
+   },
+   {
+    "id": "F019",
+    "route_ids": [
+     "POST /api/v1/responses"
+    ],
+    "title": "POST /api/v1/responses: create_response authenticates an API key but resolves the flow with get_flow_by_id_or_end\u2026",
+    "cwe": "CWE-639",
+    "claim": "create_response authenticates an API key but resolves the flow with get_flow_by_id_or_endpoint_name(request.model, ...), which ignores user_id when the identifier parses as a UUID (session.get(Flow, flow_id)). Unlike /api/v1/run/{flow_id_or_name}, nothing calls check_flow_user_permission before run_flow_for_openai_responses/simple_run_flow, so any API-key holder can run another user's flow by UUID.",
+    "request_shape": "POST /api/v1/responses with x-api-key and {\"model\":\"<victim_flow_uuid>\",\"input\":\"hi\"}",
+    "evidence": [
+     {
+      "file": "src/backend/base/langflow/api/v1/openai_responses.py",
+      "quote": "    # Get flow using the model field (which contains flow_id)\n    try:\n        flow = await get_flow_by_id_or_endpoint_name(request.model, str(api_key_user.id))\n    except HTTPException:\n        flow = None",
+      "line_start": 567,
+      "line_end": 571,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 19
+   },
+   {
+    "id": "F020",
+    "route_ids": [
+     "POST /api/v1/build_public_tmp/{flow_id}/flow"
+    ],
+    "title": "POST /api/v1/build_public_tmp/{flow_id}/flow: The endpoint only checks that the requested flow is PUBLIC, then starts a build with the \u2026",
+    "cwe": "CWE-639",
+    "claim": "The endpoint only checks that the requested flow is PUBLIC, then starts a build with the caller-supplied data. In generate_flow_events.create_graph, when data is present it is executed via build_graph_from_data(payload=data.model_dump(), user_id=str(current_user.id), ...), where current_user is the flow owner returned by verify_public_flow_and_get_user. An anonymous visitor with a client_id cookie can therefore run an arbitrary graph as the owner, including components that read the owner's stored credentials via load_from_db.",
+    "request_shape": "POST /api/v1/build_public_tmp/{public_flow_uuid}/flow with cookie client_id=<any> and {\"data\":{\"nodes\":[...],\"edges\":[...]}}",
+    "evidence": [
+     {
+      "file": "src/backend/base/langflow/api/v1/build.py",
+      "quote": "        if not data:\n            return await build_graph_from_db(\n                flow_id=flow_id,\n                session=fresh_session,\n                chat_service=chat_service,\n                user_id=str(current_user.id),\n                session_id=effective_session_id,\n            )\n\n        if not flow_name:\n            result = await fresh_session.exec(select(Flow.name).where(Flow.id == flow_id))\n            flow_name = result.first()\n\n        return await build_graph_from_data(\n            flow_id=flow_id_str,\n            payload=data.model_dump(),\n            user_id=str(current_user.id),\n            flow_name=flow_name,\n            session_id=effective_session_id,\n        )",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 20
+   },
+   {
+    "id": "F021",
+    "route_ids": [
+     "GET /logs"
+    ],
+    "title": "GET /logs: The logs endpoint requires only an authenticated user, not a superuser or admin, yet retu\u2026",
+    "cwe": "CWE-862",
+    "claim": "The logs endpoint requires only an authenticated user, not a superuser or admin, yet returns entries from the process-wide log_buffer that collects log records for the entire server. An ordinary user can read other users' prompts, errors and secrets that end up in logs.",
+    "request_shape": "GET /logs?lines_before=1000 as any authenticated user",
+    "evidence": [
+     {
+      "file": "src/backend/base/langflow/api/log_router.py",
+      "quote": "@log_router.get(\"/logs\", dependencies=[Depends(get_current_active_user)])\nasync def logs(\n    lines_before: Annotated[int, Query(description=\"The number of logs before the timestamp or the last log\")] = 0,\n    lines_after: Annotated[int, Query(description=\"The number of logs after the timestamp\")] = 0,\n    timestamp: Annotated[int, Query(description=\"The timestamp to start getting logs from\")] = 0,\n):",
+      "line_start": 75,
+      "line_end": 80,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 21
+   },
+   {
+    "id": "F022",
+    "route_ids": [
+     "GET /logs-stream"
+    ],
+    "title": "GET /logs-stream: The streaming logs endpoint has the same gap: it requires only an authenticated user and \u2026",
+    "cwe": "CWE-862",
+    "claim": "The streaming logs endpoint has the same gap: it requires only an authenticated user and streams the global log buffer over SSE, exposing server-wide log data (all users' flows, prompts and errors) to any ordinary user.",
+    "request_shape": "GET /logs-stream (SSE) as any authenticated user",
+    "evidence": [
+     {
+      "file": "src/backend/base/langflow/api/log_router.py",
+      "quote": "@log_router.get(\"/logs-stream\", dependencies=[Depends(get_current_active_user)])\nasync def stream_logs(\n    request: Request,\n):",
+      "line_start": 55,
+      "line_end": 58,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 22
+   }
+  ],
+  "ledger": {
+   "total": 0,
+   "cleared": 0,
+   "flagged": 0,
+   "unsure": 0,
+   "missing": 0
+  },
+  "calls": [
+   {
+    "label": "single",
+    "model": "subq-savant-latest",
+    "response_id": "resp_01a28a985beb703eaedba9041a2910e4",
+    "input_tokens": 2857995,
+    "cached_tokens": 0,
+    "output_tokens": 55647,
+    "reasoning_tokens": 48664,
+    "latency_s": 795.7970000000205,
+    "cost_usd": 0.313623,
+    "ok": true,
+    "error": null
+   }
+  ],
+  "cost_usd": 0.313623,
+  "wall_s": 797.67,
+  "status": "ok",
+  "error": null
+ }
+}

@@ -1,0 +1,189 @@
+{
+ "case": {
+  "id": "weblate-ghsa-3pmh-24wp-xpf4",
+  "repo": "https://github.com/WeblateOrg/weblate",
+  "language": "python",
+  "framework": "django-rest-framework",
+  "vulnerable_commit": "a63a2fd3aa40be591d47741b685cc42c9e7ca6ee",
+  "fixed_commit": "84e56f496989d08269b1496fc5e4d97dedb74b36",
+  "advisory_url": "https://github.com/WeblateOrg/weblate/security/advisories/GHSA-3pmh-24wp-xpf4",
+  "fix_url": "https://github.com/WeblateOrg/weblate/commit/84e56f496989d08269b1496fc5e4d97dedb74b36",
+  "affected_routes": [
+   "GET /api/users/",
+   "GET /api/users/{username}/notifications/",
+   "GET /api/users/{username}/notifications/{subscription_id}/",
+   "GET /api/search/"
+  ],
+  "root_files": [
+   "weblate/api/views.py",
+   "weblate/api/serializers.py"
+  ],
+  "expected_cwes": [
+   "CWE-284",
+   "CWE-285",
+   "CWE-639",
+   "CWE-862",
+   "CWE-863"
+  ]
+ },
+ "kind": "fixed",
+ "run": {
+  "run_id": "weblate-ghsa-3pmh-24wp-xpf4-fixed",
+  "arm": "rag-single",
+  "repo": "https://github.com/WeblateOrg/weblate",
+  "commit": "84e56f496989d08269b1496fc5e4d97dedb74b36",
+  "pack": {
+   "repo": "https://github.com/WeblateOrg/weblate",
+   "commit": "84e56f496989d08269b1496fc5e4d97dedb74b36",
+   "tier": 1,
+   "files": 500,
+   "total_tokens": 861702,
+   "dropped": {
+    "symlink": 3,
+    "ext": 1536,
+    "vendored": 25,
+    "docs": 7,
+    "migration": 153,
+    "test": 152
+   },
+   "over_budget": false,
+   "unmatched_files": [],
+   "unmatched_done": false,
+   "reverified": true
+  },
+  "auth_model": null,
+  "routes": [],
+  "verdicts": [],
+  "findings": [
+   {
+    "id": "F001",
+    "route_ids": [
+     "PATCH /api/addons/{pk}/"
+    ],
+    "title": "PATCH /api/addons/{pk}/: AddonViewSet.perm_check only checks a component- or project-scoped permission, and only w\u2026",
+    "cwe": "CWE-862",
+    "claim": "AddonViewSet.perm_check only checks a component- or project-scoped permission, and only when instance.component / instance.project is set. A site-wide add-on (both null, the 'site-wide' case handled in Addon.__str__) therefore passes with no check at all, even though managing site-wide add-ons is guarded by the separate global 'management.addons' permission. Any authenticated user can thus PUT/PATCH the configuration of, or DELETE, a site-wide add-on, and the acting_user is set from the caller before the check.",
+    "request_shape": "PATCH (or PUT/DELETE) /api/addons/<id>/ with a normal user's session/token, <id> being a site-wide add-on, body e.g. {\"configuration\": {...}}",
+    "evidence": [
+     {
+      "file": "weblate/api/views.py",
+      "quote": "def update(self, request: Request, *args, **kwargs):\n        \"\"\"Edit full information about add-on.\"\"\"\n        instance = self.get_object()\n        if instance.component:\n            instance.component.acting_user = request.user\n        if instance.project:\n            instance.project.acting_user = request.user\n        self.perm_check(request, instance)\n        return super().update(request, *args, **kwargs)",
+      "line_start": 2780,
+      "line_end": 2788,
+      "verified": true
+     },
+     {
+      "file": "weblate/api/views.py",
+      "quote": "def perm_check(self, request: Request, instance: Addon) -> None:\n        if instance.component and not request.user.has_perm(\n            \"component.edit\", instance.component\n        ):\n            self.permission_denied(request, \"Can not manage addons\")\n        if instance.project and not request.user.has_perm(\n            \"project.edit\", instance.project\n        ):\n            self.permission_denied(request, \"Can not manage addons\")",
+      "line_start": 2770,
+      "line_end": 2778,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 1
+   },
+   {
+    "id": "F002",
+    "route_ids": [
+     "GET /api/addons/"
+    ],
+    "title": "GET /api/addons/: AddonViewSet is a ReadOnlyModelViewSet over 'Addon.objects.all()' with no get_queryset ov\u2026",
+    "cwe": "CWE-862",
+    "claim": "AddonViewSet is a ReadOnlyModelViewSet over 'Addon.objects.all()' with no get_queryset override, no filter_backends and no permission check on list/retrieve. The only permission logic is in update/destroy. Any caller who can reach the API (anonymous included when the deployment uses the default IsAuthenticatedOrReadOnly) can enumerate every add-on, including add-ons of private projects and site-wide add-ons, and read their configuration/state via GET /api/addons/{pk}/.",
+    "request_shape": "GET /api/addons/ (paginated) or GET /api/addons/<id>/ as an unprivileged authenticated user or anonymous visitor",
+    "evidence": [
+     {
+      "file": "weblate/api/views.py",
+      "quote": "class AddonViewSet(viewsets.ReadOnlyModelViewSet, UpdateModelMixin, DestroyModelMixin):\n    queryset = Addon.objects.all()\n    serializer_class = AddonSerializer",
+      "line_start": 2766,
+      "line_end": 2768,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 2
+   },
+   {
+    "id": "F003",
+    "route_ids": [
+     "GET /api/tasks/{pk}/"
+    ],
+    "title": "GET /api/tasks/{pk}/: TasksViewSet.get_task resolves the Celery task from the user-supplied pk and only derives\u2026",
+    "cwe": "CWE-863",
+    "claim": "TasksViewSet.get_task resolves the Celery task from the user-supplied pk and only derives the related component (and thus only runs the has_perm/can_access_component check) when the task has a usable result. For tasks that are still PENDING or whose result is an Exception, component is set to None and both authorization branches are skipped; retrieve then returns progress, the exception text and the cached task log for any task id. A lower-privileged user can therefore read the result/log of other users' background tasks (e.g. repository updates or add-on runs on components they cannot access).",
+    "request_shape": "GET /api/tasks/<celery-task-id>/ as any caller, targeting a task that is PENDING or failed (state not ready / result is an Exception)",
+    "evidence": [
+     {
+      "file": "weblate/api/views.py",
+      "quote": "def get_task(\n        self, request, pk, permission: str | None = None\n    ) -> tuple[AsyncResult, Component | None]:\n        obj: Model\n        component: Component\n        task = AsyncResult(str(pk))\n        result = task.result\n        if task.state == \"PENDING\" or isinstance(result, Exception):\n            component = None",
+      "line_start": 2705,
+      "line_end": 2713,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 3
+   },
+   {
+    "id": "F004",
+    "route_ids": [
+     "GET /api/users/{username}/statistics/"
+    ],
+    "title": "GET /api/users/{username}/statistics/: UserViewSet.get_queryset returns the whole User table to any authenticated user (the rest\u2026",
+    "cwe": "CWE-862",
+    "claim": "UserViewSet.get_queryset returns the whole User table to any authenticated user (the restriction is applied only in list()), and the statistics action calls self.get_object() and returns UserStatisticsSerializer data without calling perm_check at all. Unlike every other action on this viewset (update/destroy/groups/notifications), a user with no user.view/user.edit permission can read another account's aggregated activity statistics by choosing its username in the URL.",
+    "request_shape": "GET /api/users/<other-username>/statistics/ as an ordinary authenticated user without user.view or user.edit",
+    "evidence": [
+     {
+      "file": "weblate/api/views.py",
+      "quote": "def statistics(self, request: Request, **kwargs):\n        obj = self.get_object()\n\n        serializer = UserStatisticsSerializer(obj, context={\"request\": request})\n\n        return Response(serializer.data)",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 4
+   }
+  ],
+  "ledger": {
+   "total": 0,
+   "cleared": 0,
+   "flagged": 0,
+   "unsure": 0,
+   "missing": 0
+  },
+  "calls": [
+   {
+    "label": "single",
+    "model": "subq-savant-latest",
+    "response_id": "resp_01a28644143376398f97cc0a369a3bc5",
+    "input_tokens": 127091,
+    "cached_tokens": 0,
+    "output_tokens": 33711,
+    "reasoning_tokens": 32371,
+    "latency_s": 385.43799999996554,
+    "cost_usd": 0.0295646,
+    "ok": true,
+    "error": null
+   }
+  ],
+  "cost_usd": 0.029565,
+  "wall_s": 395.53,
+  "status": "ok",
+  "error": null
+ }
+}

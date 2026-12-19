@@ -1,0 +1,115 @@
+{
+ "case": {
+  "id": "strapi-ghsa-495j-h493-42q2",
+  "repo": "https://github.com/strapi/strapi",
+  "language": "typescript",
+  "framework": "koa",
+  "vulnerable_commit": "909d84b5d830742a38482c5986259067f196fd12",
+  "fixed_commit": "0c6e0953ae1e62afae9329de7ae6d6a5e21b95b8",
+  "advisory_url": "https://github.com/strapi/strapi/security/advisories/GHSA-495j-h493-42q2",
+  "fix_url": "https://github.com/strapi/strapi/commit/0c6e0953ae1e62afae9329de7ae6d6a5e21b95b8",
+  "affected_routes": [
+   "GET /api/{content-type}?lookup[...]",
+   "GET /content-manager/collection-types/{uid}?lookup[...]"
+  ],
+  "root_files": [
+   "packages/core/core/src/services/document-service/repository.ts",
+   "packages/core/core/src/services/document-service/draft-and-publish.ts"
+  ],
+  "expected_cwes": [
+   "CWE-639",
+   "CWE-200"
+  ]
+ },
+ "kind": "vuln",
+ "run": {
+  "run_id": "strapi-ghsa-495j-h493-42q2-vuln",
+  "arm": "rag-single",
+  "repo": "https://github.com/strapi/strapi",
+  "commit": "909d84b5d830742a38482c5986259067f196fd12",
+  "pack": {
+   "repo": "https://github.com/strapi/strapi",
+   "commit": "909d84b5d830742a38482c5986259067f196fd12",
+   "tier": 1,
+   "files": 2517,
+   "total_tokens": 1549308,
+   "dropped": {
+    "ext": 1201,
+    "test": 953,
+    "vendored": 3,
+    "too_large": 1,
+    "docs": 199,
+    "fixture": 11,
+    "locale": 97,
+    "migration": 24,
+    "generated": 2
+   },
+   "over_budget": false,
+   "unmatched_files": [],
+   "unmatched_done": false,
+   "reverified": true
+  },
+  "auth_model": null,
+  "routes": [],
+  "verdicts": [],
+  "findings": [
+   {
+    "id": "F001",
+    "route_ids": [
+     "PUT /settings"
+    ],
+    "title": "PUT /settings: The media-library settings update is gated by admin::hasPermissions with the *read* actio\u2026",
+    "cwe": "CWE-863",
+    "claim": "The media-library settings update is gated by admin::hasPermissions with the *read* action ('plugin::upload.settings.read'). A role that was only granted read access to the upload settings therefore passes the policy and reaches admin-settings.updateSettings, which persists the new settings (including provider configuration). No check for plugin::upload.settings.update is made anywhere on the route.",
+    "request_shape": "PUT /upload/settings with a settings JSON body and an admin JWT whose role holds only plugin::upload.settings.read.",
+    "evidence": [
+     {
+      "file": "packages/core/upload/server/src/routes/admin.ts",
+      "quote": "    {\n      method: 'PUT',\n      path: '/settings',\n      handler: 'admin-settings.updateSettings',\n      config: {\n        policies: [\n          'admin::isAuthenticatedAdmin',\n          {\n            name: 'admin::hasPermissions',\n            config: {\n              actions: ['plugin::upload.settings.read'],\n            },\n          },\n        ],\n      },\n    },",
+      "line_start": 20,
+      "line_end": 35,
+      "verified": true
+     },
+     {
+      "file": "packages/core/upload/server/src/routes/admin.ts",
+      "quote": "    {\n      method: 'PUT',\n      path: '/settings',\n      handler: 'admin-settings.updateSettings',\n      config: {\n        policies: [\n          'admin::isAuthenticatedAdmin',\n          {\n            name: 'admin::hasPermissions',\n            config: {\n              actions: ['plugin::upload.settings.read'],\n            },\n          },\n        ],\n      },\n    },",
+      "line_start": 20,
+      "line_end": 35,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 1
+   }
+  ],
+  "ledger": {
+   "total": 0,
+   "cleared": 0,
+   "flagged": 0,
+   "unsure": 0,
+   "missing": 0
+  },
+  "calls": [
+   {
+    "label": "single",
+    "model": "subq-savant-latest",
+    "response_id": "resp_01a286090f967c56a0ba172497211c66",
+    "input_tokens": 123791,
+    "cached_tokens": 0,
+    "output_tokens": 26045,
+    "reasoning_tokens": 25546,
+    "latency_s": 241.31199999991804,
+    "cost_usd": 0.0254016,
+    "ok": true,
+    "error": null
+   }
+  ],
+  "cost_usd": 0.025402,
+  "wall_s": 259.23,
+  "status": "ok",
+  "error": null
+ }
+}

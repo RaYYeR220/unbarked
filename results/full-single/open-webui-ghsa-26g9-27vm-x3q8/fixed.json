@@ -1,0 +1,443 @@
+{
+ "case": {
+  "id": "open-webui-ghsa-26g9-27vm-x3q8",
+  "repo": "https://github.com/open-webui/open-webui",
+  "language": "python",
+  "framework": "fastapi",
+  "vulnerable_commit": "4d2f18981051205016bd24d39521e25a33581225",
+  "fixed_commit": "2e52ad8ff2f8d9ed9f38f76e9bc19c8f92d91fc3",
+  "advisory_url": "https://github.com/open-webui/open-webui/security/advisories/GHSA-26g9-27vm-x3q8",
+  "fix_url": "https://github.com/open-webui/open-webui/commit/2e52ad8ff2f8d9ed9f38f76e9bc19c8f92d91fc3",
+  "affected_routes": [
+   "DELETE /api/v1/files/{id}",
+   "GET /api/v1/files/{id}",
+   "GET /api/v1/files/{id}/content",
+   "POST /api/v1/files/{id}/data/content/update",
+   "GET /api/v1/files/{id}/process/status",
+   "GET /api/v1/files/{id}/data/content",
+   "GET /api/v1/files/{id}/content/html",
+   "GET /api/v1/files/{id}/content/{file_name}"
+  ],
+  "root_files": [
+   "backend/open_webui/utils/access_control/files.py"
+  ],
+  "expected_cwes": [
+   "CWE-639"
+  ]
+ },
+ "kind": "fixed",
+ "run": {
+  "run_id": "open-webui-ghsa-26g9-27vm-x3q8-fixed",
+  "arm": "full-single",
+  "repo": "https://github.com/open-webui/open-webui",
+  "commit": "2e52ad8ff2f8d9ed9f38f76e9bc19c8f92d91fc3",
+  "pack": {
+   "repo": "https://github.com/open-webui/open-webui",
+   "commit": "2e52ad8ff2f8d9ed9f38f76e9bc19c8f92d91fc3",
+   "tier": 1,
+   "files": 252,
+   "total_tokens": 763745,
+   "dropped": {
+    "ext": 4624,
+    "migration": 59,
+    "vendored": 5,
+    "test": 10,
+    "locale": 1
+   },
+   "over_budget": false,
+   "unmatched_files": [],
+   "unmatched_done": false
+  },
+  "auth_model": null,
+  "routes": [],
+  "verdicts": [],
+  "findings": [
+   {
+    "id": "F001",
+    "route_ids": [
+     "-"
+    ],
+    "title": "-: placeholder",
+    "cwe": "CWE-284",
+    "claim": "placeholder",
+    "request_shape": "",
+    "evidence": [
+     {
+      "file": "./",
+      "quote": "",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 1
+   },
+   {
+    "id": "F002",
+    "route_ids": [
+     "-"
+    ],
+    "title": "-: placeholder",
+    "cwe": "CWE-284",
+    "claim": "placeholder",
+    "request_shape": "",
+    "evidence": [
+     {
+      "file": "./",
+      "quote": "",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 2
+   },
+   {
+    "id": "F003",
+    "route_ids": [
+     "-"
+    ],
+    "title": "-: placeholder",
+    "cwe": "CWE-284",
+    "claim": "placeholder",
+    "request_shape": "",
+    "evidence": [
+     {
+      "file": "./",
+      "quote": "",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 3
+   },
+   {
+    "id": "F004",
+    "route_ids": [
+     "-"
+    ],
+    "title": "-: placeholder",
+    "cwe": "CWE-284",
+    "claim": "placeholder",
+    "request_shape": "",
+    "evidence": [
+     {
+      "file": "./",
+      "quote": "",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 4
+   },
+   {
+    "id": "F005",
+    "route_ids": [
+     "-"
+    ],
+    "title": "-: placeholder",
+    "cwe": "CWE-284",
+    "claim": "placeholder",
+    "request_shape": "",
+    "evidence": [
+     {
+      "file": "./",
+      "quote": "",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 5
+   },
+   {
+    "id": "F006",
+    "route_ids": [
+     "-"
+    ],
+    "title": "-: placeholder",
+    "cwe": "CWE-284",
+    "claim": "placeholder",
+    "request_shape": "",
+    "evidence": [
+     {
+      "file": "./",
+      "quote": "",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 6
+   },
+   {
+    "id": "F007",
+    "route_ids": [
+     "-"
+    ],
+    "title": "-: placeholder",
+    "cwe": "CWE-284",
+    "claim": "placeholder",
+    "request_shape": "",
+    "evidence": [
+     {
+      "file": "./",
+      "quote": "",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 7
+   },
+   {
+    "id": "F008",
+    "route_ids": [
+     "-"
+    ],
+    "title": "-: placeholder",
+    "cwe": "CWE-284",
+    "claim": "placeholder",
+    "request_shape": "",
+    "evidence": [
+     {
+      "file": "./",
+      "quote": "",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 8
+   },
+   {
+    "id": "F009",
+    "route_ids": [
+     "-"
+    ],
+    "title": "-: placeholder",
+    "cwe": "CWE-284",
+    "claim": "placeholder",
+    "request_shape": "",
+    "evidence": [
+     {
+      "file": "./",
+      "quote": "",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 9
+   },
+   {
+    "id": "F010",
+    "route_ids": [
+     "-"
+    ],
+    "title": "-: placeholder",
+    "cwe": "CWE-284",
+    "claim": "placeholder",
+    "request_shape": "",
+    "evidence": [
+     {
+      "file": "./",
+      "quote": "",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 10
+   },
+   {
+    "id": "F011",
+    "route_ids": [
+     "-"
+    ],
+    "title": "-: placeholder",
+    "cwe": "CWE-284",
+    "claim": "placeholder",
+    "request_shape": "",
+    "evidence": [
+     {
+      "file": "./",
+      "quote": "",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 11
+   },
+   {
+    "id": "F012",
+    "route_ids": [
+     "-"
+    ],
+    "title": "-: placeholder",
+    "cwe": "CWE-284",
+    "claim": "placeholder",
+    "request_shape": "",
+    "evidence": [
+     {
+      "file": "./",
+      "quote": "",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 12
+   },
+   {
+    "id": "F013",
+    "route_ids": [
+     "-"
+    ],
+    "title": "-: placeholder",
+    "cwe": "CWE-284",
+    "claim": "placeholder",
+    "request_shape": "",
+    "evidence": [
+     {
+      "file": "./",
+      "quote": "",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 13
+   },
+   {
+    "id": "F014",
+    "route_ids": [
+     "-"
+    ],
+    "title": "-: placeholder",
+    "cwe": "CWE-284",
+    "claim": "placeholder",
+    "request_shape": "",
+    "evidence": [
+     {
+      "file": "./",
+      "quote": "",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 14
+   },
+   {
+    "id": "F015",
+    "route_ids": [
+     "-"
+    ],
+    "title": "-: placeholder",
+    "cwe": "CWE-284",
+    "claim": "placeholder",
+    "request_shape": "",
+    "evidence": [
+     {
+      "file": "./",
+      "quote": "",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 15
+   }
+  ],
+  "ledger": {
+   "total": 0,
+   "cleared": 0,
+   "flagged": 0,
+   "unsure": 0,
+   "missing": 0
+  },
+  "calls": [
+   {
+    "label": "single",
+    "model": "subq-savant-latest",
+    "response_id": "resp_01a28a90438a7a9e892fd563fdbb8fad",
+    "input_tokens": 838085,
+    "cached_tokens": 0,
+    "output_tokens": 36514,
+    "reasoning_tokens": 36013,
+    "latency_s": 516.109000000055,
+    "cost_usd": 0.1020655,
+    "ok": true,
+    "error": null
+   }
+  ],
+  "cost_usd": 0.102066,
+  "wall_s": 516.14,
+  "status": "ok",
+  "error": null
+ }
+}

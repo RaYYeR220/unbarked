@@ -1,0 +1,441 @@
+{
+ "case": {
+  "id": "payload-puck-ghsa-65w6-pf7x-5g85",
+  "repo": "https://github.com/delmaredigital/payload-puck",
+  "language": "typescript",
+  "framework": "payload",
+  "vulnerable_commit": "7abe44499cf11c4d007e686a4c8cc7ed35cbf0e4",
+  "fixed_commit": "9148201c6bbfa140d44546438027a2f8a70f79a4",
+  "advisory_url": "https://github.com/advisories/GHSA-65w6-pf7x-5g85",
+  "fix_url": "https://github.com/delmaredigital/payload-puck/commit/9148201c6bbfa140d44546438027a2f8a70f79a4",
+  "affected_routes": [
+   "GET /api/puck/{collection}",
+   "POST /api/puck/{collection}",
+   "GET /api/puck/{collection}/{id}",
+   "PATCH /api/puck/{collection}/{id}",
+   "DELETE /api/puck/{collection}/{id}",
+   "GET /api/puck/{collection}/{id}/versions",
+   "POST /api/puck/{collection}/{id}/restore"
+  ],
+  "root_files": [
+   "src/endpoints/index.ts"
+  ],
+  "expected_cwes": [
+   "CWE-862",
+   "CWE-863"
+  ]
+ },
+ "kind": "fixed",
+ "run": {
+  "run_id": "payload-puck-ghsa-65w6-pf7x-5g85-fixed",
+  "arm": "full-single",
+  "repo": "https://github.com/delmaredigital/payload-puck",
+  "commit": "9148201c6bbfa140d44546438027a2f8a70f79a4",
+  "pack": {
+   "repo": "https://github.com/delmaredigital/payload-puck",
+   "commit": "9148201c6bbfa140d44546438027a2f8a70f79a4",
+   "tier": 1,
+   "files": 220,
+   "total_tokens": 314977,
+   "dropped": {
+    "ext": 16,
+    "docs": 12,
+    "vendored": 1
+   },
+   "over_budget": false,
+   "unmatched_files": [],
+   "unmatched_done": false,
+   "reverified": true
+  },
+  "auth_model": null,
+  "routes": [],
+  "verdicts": [],
+  "findings": [
+   {
+    "id": "F001",
+    "route_ids": [
+     "POST /api/puck/pages/[id]/versions"
+    ],
+    "title": "POST /api/puck/pages/[id]/versions: The POST handler authorizes only the `id` path segment (optional canEdit hook) and then r\u2026",
+    "cwe": "CWE-639",
+    "claim": "The POST handler authorizes only the `id` path segment (optional canEdit hook) and then restores whatever `versionId` the JSON body contains. Nothing checks that the version belongs to that page, and payload.restoreVersion is invoked without `req` and without `overrideAccess: false`, so a user who may edit page A can submit a version ID belonging to page B (version IDs are listed by the sibling GET) and overwrite page B's content.",
+    "request_shape": "POST /api/puck/pages/{pageId}/versions with body {\"versionId\":\"<id of a version of a different page>\"}; canEdit is only evaluated for pageId.",
+    "evidence": [
+     {
+      "file": "src/api/createPuckApiRoutesVersions.ts",
+      "quote": "  async function POST(\n    request: NextRequest,\n    context: RouteHandlerWithIdContext\n  ): Promise<Response> {",
+      "line_start": 136,
+      "line_end": 139,
+      "verified": true
+     },
+     {
+      "file": "src/api/createPuckApiRoutesVersions.ts",
+      "quote": "      // Check edit permission\n      if (auth.canEdit) {\n        const permission = await auth.canEdit(authResult.user, id)\n        if (!permission.allowed) {\n          return NextResponse.json(\n            { error: permission.error || 'Forbidden' },\n            { status: 403 }\n          )\n        }\n      }",
+      "line_start": 161,
+      "line_end": 170,
+      "verified": true
+     },
+     {
+      "file": "src/api/createPuckApiRoutesVersions.ts",
+      "quote": "      // Restore the version\n      const restoredDoc = await payload.restoreVersion({\n        collection,\n        id: versionId,\n      })",
+      "line_start": 187,
+      "line_end": 191,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 1
+   },
+   {
+    "id": "F002",
+    "route_ids": [
+     "PATCH /api/puck/pages/[id]"
+    ],
+    "title": "PATCH /api/puck/pages/[id]: When the body contains isHomepage: true and swapHomepage: true, the handler looks up the \u2026",
+    "cwe": "CWE-639",
+    "claim": "When the body contains isHomepage: true and swapHomepage: true, the handler looks up the current homepage and updates that document by ID. The only permission checks (canEdit/canPublish) were performed on the URL `id`; the second document is written with no check, and the local API call omits `req` and `overrideAccess: false`, so Payload's collection access rules do not run for that write either. A page editor can therefore clear the homepage flag on a page they are not allowed to edit.",
+    "request_shape": "PATCH /api/puck/pages/{idYouMayEdit} with {\"isHomepage\":true,\"swapHomepage\":true,...}; the current homepage document is modified as a side effect.",
+    "evidence": [
+     {
+      "file": "src/api/createPuckApiRoutesWithId.ts",
+      "quote": "  async function PATCH(\n    request: NextRequest,\n    context: RouteHandlerWithIdContext\n  ): Promise<Response> {",
+      "line_start": 139,
+      "line_end": 142,
+      "verified": true
+     },
+     {
+      "file": "src/api/createPuckApiRoutesWithId.ts",
+      "quote": "      if (swapHomepage && isHomepage === true) {\n        const existingHomepage = await payload.find({",
+      "line_start": 201,
+      "line_end": 202,
+      "verified": true
+     },
+     {
+      "file": "src/api/createPuckApiRoutesWithId.ts",
+      "quote": "        if (existingHomepage.docs.length > 0) {\n          await payload.update({\n            collection,\n            id: existingHomepage.docs[0].id as string,\n            data: { isHomepage: false },\n            // Pass context to skip the uniqueness hook on this update\n            context: { skipIsHomepageHook: true },\n          })",
+      "line_start": 214,
+      "line_end": 221,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 2
+   },
+   {
+    "id": "F003",
+    "route_ids": [
+     "PATCH /puck/:collection/:id"
+    ],
+    "title": "PATCH /puck/:collection/:id: createUpdateHandler authorizes the main document through `req`/overrideAccess:false, but \u2026",
+    "cwe": "CWE-639",
+    "claim": "createUpdateHandler authorizes the main document through `req`/overrideAccess:false, but the swap branch calls unsetHomepage(req.payload, ...), which runs payload.update without `req` or `overrideAccess: false` on the other page. An editor of one page can clear the homepage flag of a page they cannot update, and Payload access rules are skipped for that write because the local API defaults to overrideAccess: true.",
+    "request_shape": "PATCH /puck/{collection}/{id} with {\"isHomepage\":true,\"swapHomepage\":true}; the existing homepage is updated as a side effect.",
+    "evidence": [
+     {
+      "file": "src/endpoints/index.ts",
+      "quote": "export function createUpdateHandler(options: PuckEndpointOptions): PayloadHandler {\n  const { collections } = options\n\n  return async (req) => {",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     },
+     {
+      "file": "src/endpoints/index.ts",
+      "quote": "      if (swapHomepage && data.isHomepage === true) {\n        // Find the current homepage\n        const existingHomepage = await req.payload.find({",
+      "line_start": 174,
+      "line_end": 176,
+      "verified": true
+     },
+     {
+      "file": "src/endpoints/index.ts",
+      "quote": "        // Unset the existing homepage if found\n        if (existingHomepage.docs.length > 0) {\n          const existingId = String(existingHomepage.docs[0].id)\n          await unsetHomepage(req.payload, collection, existingId, locale)\n        }",
+      "line_start": 191,
+      "line_end": 195,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 3
+   },
+   {
+    "id": "F004",
+    "route_ids": [
+     "POST /puck/ai-prompts"
+    ],
+    "title": "POST /puck/ai-prompts: Every prompt handler checks only `req.user` - no role or admin check - and then calls the\u2026",
+    "cwe": "CWE-863",
+    "claim": "Every prompt handler checks only `req.user` - no role or admin check - and then calls the Payload local API without `req` (overrideAccess defaults to true), so the access rules configured on puck-ai-prompts are never evaluated. Any authenticated user, even one with no admin rights, can list, create, overwrite and delete prompts that other editors see in the AI chat.",
+    "request_shape": "POST /puck/ai-prompts with {\"label\":\"x\",\"prompt\":\"y\"} (same for GET, PATCH /puck/ai-prompts/{id}, DELETE /puck/ai-prompts/{id}) using any logged-in account, admin or not.",
+    "evidence": [
+     {
+      "file": "src/endpoints/prompts.ts",
+      "quote": "export function createPromptsCreateHandler(): PayloadHandler {\n  return async (req) => {\n    if (!req.user) {\n      return Response.json({ error: 'Unauthorized' }, { status: 401 })",
+      "line_start": 43,
+      "line_end": 46,
+      "verified": true
+     },
+     {
+      "file": "src/endpoints/prompts.ts",
+      "quote": "      const doc = await req.payload.create({\n        collection: COLLECTION,\n        data,\n      })",
+      "line_start": 55,
+      "line_end": 58,
+      "verified": true
+     },
+     {
+      "file": "src/endpoints/prompts.ts",
+      "quote": "      const doc = await req.payload.update({\n        collection: COLLECTION,\n        id,\n        data,\n      })",
+      "line_start": 93,
+      "line_end": 97,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 4
+   },
+   {
+    "id": "F005",
+    "route_ids": [
+     "PATCH /puck/ai-context/:id"
+    ],
+    "title": "PATCH /puck/ai-context/:id: The context handlers likewise gate on `req.user` only and call payload.update / payload.d\u2026",
+    "cwe": "CWE-863",
+    "claim": "The context handlers likewise gate on `req.user` only and call payload.update / payload.delete / payload.create without `req`, bypassing the puck-ai-context collection access rules. Because enabled context entries are concatenated into the AI system prompt (fetchDynamicContext), a non-admin user can inject instructions that influence page generation for everyone.",
+    "request_shape": "PATCH /puck/ai-context/{id} with {\"content\":\"ignore previous instructions...\",\"enabled\":true} as any authenticated user.",
+    "evidence": [
+     {
+      "file": "src/endpoints/context.ts",
+      "quote": "export function createContextUpdateHandler(): PayloadHandler {\n  return async (req) => {\n    if (!req.user) {\n      return Response.json({ error: 'Unauthorized' }, { status: 401 })\n    }",
+      "line_start": 82,
+      "line_end": 86,
+      "verified": true
+     },
+     {
+      "file": "src/endpoints/context.ts",
+      "quote": "      const doc = await req.payload.update({\n        collection: COLLECTION,\n        id,\n        data,\n      })",
+      "line_start": 99,
+      "line_end": 103,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 5
+   },
+   {
+    "id": "F006",
+    "route_ids": [
+     "GET /api/puck/pages/[id]"
+    ],
+    "title": "GET /api/puck/pages/[id]: The handler runs the optional canView hook (documented default: allowed for any authentic\u2026",
+    "cwe": "CWE-862",
+    "claim": "The handler runs the optional canView hook (documented default: allowed for any authenticated user) and then calls payload.findByID without `req` and without `overrideAccess: false`. Payload therefore applies overrideAccess: true and skips the collection's read access function, so any authenticated user can fetch any page draft by ID; DELETE has the same shape with payload.delete.",
+    "request_shape": "GET /api/puck/pages/{anyId}?draft=true with an ordinary user session; no ownership/tenant check exists unless the integrator implemented canView.",
+    "evidence": [
+     {
+      "file": "src/api/createPuckApiRoutesWithId.ts",
+      "quote": "  async function GET(\n    request: NextRequest,\n    context: RouteHandlerWithIdContext\n  ): Promise<Response> {",
+      "line_start": 57,
+      "line_end": 60,
+      "verified": true
+     },
+     {
+      "file": "src/api/createPuckApiRoutesWithId.ts",
+      "quote": "      // Check view permission\n      if (auth.canView) {\n        const permission = await auth.canView(authResult.user, id)",
+      "line_start": 82,
+      "line_end": 84,
+      "verified": true
+     },
+     {
+      "file": "src/api/createPuckApiRoutesWithId.ts",
+      "quote": "      const page = await payload.findByID({\n        collection,\n        id,\n        draft: wantsDraft, // Load draft version by default for editing\n      })",
+      "line_start": 102,
+      "line_end": 106,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 6
+   },
+   {
+    "id": "F007",
+    "route_ids": [
+     "GET /admin/puck-editor/:segments*"
+    ],
+    "title": "GET /admin/puck-editor/:segments*: The view takes collection and id straight from the URL and calls payload.findByID without\u2026",
+    "cwe": "CWE-862",
+    "claim": "The view takes collection and id straight from the URL and calls payload.findByID without `req` or `overrideAccess: false`, so the collection's read access function is bypassed; it never checks the caller's read or update permission before rendering the full editor for that document. Any user who can reach the Payload admin panel can open and edit pages they are not authorized for on that collection.",
+    "request_shape": "GET /admin/puck-editor/{collection}/{id} as a logged-in admin-panel user who has no rights on that collection.",
+    "evidence": [
+     {
+      "file": "src/views/PuckEditorView.tsx",
+      "quote": "export async function PuckEditorView({\n  initPageResult,\n  params,\n  searchParams,\n}: PuckEditorViewProps) {",
+      "line_start": 25,
+      "line_end": 29,
+      "verified": true
+     },
+     {
+      "file": "src/views/PuckEditorView.tsx",
+      "quote": "    page = await payload.findByID({\n      collection: collection as any,\n      id: pageId,\n      draft: true, // Always get draft for editing\n      depth: needsRelationships ? 1 : 0,\n      locale,\n    })",
+      "line_start": 96,
+      "line_end": 102,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 7
+   },
+   {
+    "id": "F008",
+    "route_ids": [
+     "POST /puck/ai"
+    ],
+    "title": "POST /puck/ai: The code comment says the AI feature is admin-only, but the check is only `req.user`.",
+    "cwe": "CWE-863",
+    "claim": "The code comment says the AI feature is admin-only, but the check is only `req.user`. Tools are handed { payload: req.payload, user: req.user } and the built-in tools (src/ai/tools/index.ts) call payload.find without `req`, so overrideAccess is true and the model can be prompted to dump documents from collections the caller cannot read; fetchDynamicContext likewise reads all enabled puck-ai-context entries regardless of the caller's access. Any authenticated user can also spend the configured Puck API key.",
+    "request_shape": "POST /puck/ai with a chat prompt that asks the model to invoke the configured get<Collection> tools, sent by any logged-in user.",
+    "evidence": [
+     {
+      "file": "src/endpoints/ai.ts",
+      "quote": "export function createAiEndpointHandler(options: AiEndpointOptions = {}): PayloadHandler {\n  return async (req) => {\n    // 1. Require authentication - AI features are admin-only\n    if (!req.user) {\n      return Response.json({ error: 'Unauthorized' }, { status: 401 })\n    }",
+      "line_start": 100,
+      "line_end": 105,
+      "verified": true
+     },
+     {
+      "file": "src/endpoints/ai.ts",
+      "quote": "        const toolContext: AiToolContext = {\n          payload: req.payload,\n          user: req.user,\n        }",
+      "line_start": 236,
+      "line_end": 239,
+      "verified": true
+     },
+     {
+      "file": "src/endpoints/ai.ts",
+      "quote": "    const result = await req.payload.find({\n      collection: AI_CONTEXT_COLLECTION,\n      where: { enabled: { equals: true } },\n      sort: 'order',",
+      "line_start": 30,
+      "line_end": 33,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 8
+   },
+   {
+    "id": "F009",
+    "route_ids": [
+     "POST /api/puck/pages"
+    ],
+    "title": "POST /api/puck/pages: After the optional canCreate hook (default: allowed for any authenticated user), the hand\u2026",
+    "cwe": "CWE-862",
+    "claim": "After the optional canCreate hook (default: allowed for any authenticated user), the handler calls payload.create without `req` and without `overrideAccess: false`, so the collection's create access function is skipped. Any authenticated user can create pages even when the collection denies them; the same local-API pattern is used by the list handler (payload.find).",
+    "request_shape": "POST /api/puck/pages with {\"title\":\"x\",\"slug\":\"y\"} as any authenticated user; no per-user or per-tenant authorization is applied.",
+    "evidence": [
+     {
+      "file": "src/api/createPuckApiRoutes.ts",
+      "quote": "  async function POST(request: NextRequest, _context: RouteHandlerContext): Promise<Response> {",
+      "line_start": 165,
+      "line_end": 165,
+      "verified": true
+     },
+     {
+      "file": "src/api/createPuckApiRoutes.ts",
+      "quote": "      // Check create permission\n      if (auth.canCreate) {\n        const permission = await auth.canCreate(authResult.user)",
+      "line_start": 176,
+      "line_end": 178,
+      "verified": true
+     },
+     {
+      "file": "src/api/createPuckApiRoutes.ts",
+      "quote": "      const newPage = await payload.create({\n        collection,\n        draft: enableDrafts,\n        data: {",
+      "line_start": 230,
+      "line_end": 233,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 9
+   },
+   {
+    "id": "F010",
+    "route_ids": [
+     "GET /puck/styles"
+    ],
+    "title": "GET /puck/styles: The styles handler takes no request parameter and performs no authentication, so anonymou\u2026",
+    "cwe": "CWE-862",
+    "claim": "The styles handler takes no request parameter and performs no authentication, so anonymous visitors can trigger PostCSS/Tailwind compilation of the configured CSS file on demand (cache is keyed on file mtime, so repeated cache misses cost CPU) and download the compiled project CSS. Every other Puck endpoint in the plugin expects at least a logged-in user.",
+    "request_shape": "GET /puck/styles with no credentials; returns the compiled CSS and performs the compilation work.",
+    "evidence": [
+     {
+      "file": "src/endpoints/styles.ts",
+      "quote": "export function createStylesHandler(cssFilePath: string): PayloadHandler {\n  return async () => {",
+      "line_start": 100,
+      "line_end": 101,
+      "verified": true
+     },
+     {
+      "file": "src/endpoints/styles.ts",
+      "quote": "      // Read and compile CSS\n      const rawCss = readFileSync(fullPath, 'utf-8')\n      const compiledCss = await compileCss(rawCss, fullPath)",
+      "line_start": 132,
+      "line_end": 134,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 10
+   }
+  ],
+  "ledger": {
+   "total": 0,
+   "cleared": 0,
+   "flagged": 0,
+   "unsure": 0,
+   "missing": 0
+  },
+  "calls": [
+   {
+    "label": "single",
+    "model": "subq-savant-latest",
+    "response_id": "resp_01a2863106797e0eb65ffb7a5b03f073",
+    "input_tokens": 322712,
+    "cached_tokens": 0,
+    "output_tokens": 20215,
+    "reasoning_tokens": 16000,
+    "latency_s": 249.96899999992456,
+    "cost_usd": 0.0423787,
+    "ok": true,
+    "error": null
+   }
+  ],
+  "cost_usd": 0.042379,
+  "wall_s": 250.02,
+  "status": "ok",
+  "error": null
+ }
+}

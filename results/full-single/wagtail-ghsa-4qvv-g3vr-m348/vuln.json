@@ -1,0 +1,418 @@
+{
+ "case": {
+  "id": "wagtail-ghsa-4qvv-g3vr-m348",
+  "repo": "https://github.com/wagtail/wagtail",
+  "language": "python",
+  "framework": "django",
+  "vulnerable_commit": "954c967ff50daaffbace0b18ac9341e35e54a918",
+  "fixed_commit": "01fd3477365a193e6a8270311defb76e890d2719",
+  "advisory_url": "https://github.com/wagtail/wagtail/security/advisories/GHSA-4qvv-g3vr-m348",
+  "fix_url": "https://github.com/wagtail/wagtail/commit/01fd3477365a193e6a8270311defb76e890d2719",
+  "affected_routes": [
+   "POST /admin/pages/<int:page_id>/edit/preview/",
+   "POST /admin/pages/add/<slug:content_type_app_name>/<slug:content_type_model_name>/<int:parent_page_id>/preview/",
+   "POST /admin/snippets/<app_label>/<model_name>/preview/",
+   "POST /admin/snippets/<app_label>/<model_name>/preview/<str:pk>/"
+  ],
+  "root_files": [
+   "wagtail/admin/views/generic/preview.py",
+   "wagtail/admin/views/pages/preview.py"
+  ],
+  "expected_cwes": [
+   "CWE-862"
+  ]
+ },
+ "kind": "vuln",
+ "run": {
+  "run_id": "wagtail-ghsa-4qvv-g3vr-m348-vuln",
+  "arm": "full-single",
+  "repo": "https://github.com/wagtail/wagtail",
+  "commit": "954c967ff50daaffbace0b18ac9341e35e54a918",
+  "pack": {
+   "repo": "https://github.com/wagtail/wagtail",
+   "commit": "954c967ff50daaffbace0b18ac9341e35e54a918",
+   "tier": 1,
+   "files": 798,
+   "total_tokens": 811304,
+   "dropped": {
+    "ext": 3382,
+    "vendored": 22,
+    "test": 513,
+    "fixture": 1,
+    "docs": 2,
+    "migration": 215,
+    "locale": 6
+   },
+   "over_budget": false,
+   "unmatched_files": [],
+   "unmatched_done": false
+  },
+  "auth_model": null,
+  "routes": [],
+  "verdicts": [],
+  "findings": [
+   {
+    "id": "F001",
+    "route_ids": [
+     "GET /admin/api/main/pages/ (and GET /admin/api/main/pages/<int:pk>/)"
+    ],
+    "title": "GET /admin/api/main/pages/ (and GET /admin/api/main/pages/<int:pk>/): The admin pages API is only protected by the global `wagtailadmin.access_admin` permissio\u2026",
+    "cwe": "CWE-862",
+    "claim": "The admin pages API is only protected by the global `wagtailadmin.access_admin` permission applied to all admin URLs, and its base queryset is every Page in the database. Page permissions are applied in exactly one place, `ForExplorerFilter` in wagtail/admin/api/filters.py, and only when the request contains `for_explorer=1`; the public API's `.live()` filter and view-restriction exclusions are also absent because this subclass replaces `get_base_queryset`. An ordinary admin user with no page permissions can therefore list all pages and read any page's detail record (title, url, status, parent, translations, etc.), including private and unpublished pages, by enumerating IDs.",
+    "request_shape": "GET /admin/api/main/pages/?limit=100, then GET /admin/api/main/pages/<id>/ for each id, as an authenticated user with only wagtailadmin.access_admin",
+    "evidence": [
+     {
+      "file": "wagtail/admin/api/views.py",
+      "quote": "    def get_base_queryset(self):\n        \"\"\"\n        Returns a queryset containing all pages that can be seen by this user.\n\n        This is used as the base for get_queryset and is also used to find the\n        parent pages when using the child_of and descendant_of filters as well.\n        \"\"\"\n        return Page.objects.all()",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 1
+   },
+   {
+    "id": "F002",
+    "route_ids": [
+     "GET|POST /admin/forms/submissions/<int:page_id>/delete/"
+    ],
+    "title": "GET|POST /admin/forms/submissions/<int:page_id>/delete/: `DeleteSubmissionsView.dispatch` only checks that the user can administer the form page i\u2026",
+    "cwe": "CWE-639",
+    "claim": "`DeleteSubmissionsView.dispatch` only checks that the user can administer the form page in the URL (`get_forms_for_user(request.user).filter(id=page_id).exists()`), but the submissions that get deleted are selected solely from the client-supplied `selected-submissions` IDs, with no restriction to that page. Submission IDs are sequential integers, so a user with access to one form page can pass the IDs of another form page's submissions (in the query string, even for the POST) and have them deleted.",
+    "request_shape": "POST /admin/forms/submissions/<page_id_user_can_admin>/delete/?selected-submissions=<submission_id_of_another_page>",
+    "evidence": [
+     {
+      "file": "wagtail/contrib/forms/views.py",
+      "quote": "    def get_queryset(self):\n        \"\"\"Returns a queryset for the selected submissions\"\"\"\n        submission_ids = self.request.GET.getlist(\"selected-submissions\")\n        submission_class = self.page.get_submission_class()\n        return submission_class._default_manager.filter(id__in=submission_ids)",
+      "line_start": 133,
+      "line_end": 137,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 2
+   },
+   {
+    "id": "F003",
+    "route_ids": [
+     "GET /admin/images/<int:image_id>/preview/<str:filter_spec>/"
+    ],
+    "title": "GET /admin/images/<int:image_id>/preview/<str:filter_spec>/: `preview` fetches the image by ID and renders it with the requested filter spec without e\u2026",
+    "cwe": "CWE-862",
+    "claim": "`preview` fetches the image by ID and renders it with the requested filter spec without ever calling `permission_policy.user_has_permission_for_instance`, unlike the neighbouring `URLGeneratorView.get` and `GenerateURLView.get` which check 'change'. Any admin user can view (and save) the pixels of images in collections they have no permission for by iterating IDs.",
+    "request_shape": "GET /admin/images/123/preview/max-800x600/",
+    "evidence": [
+     {
+      "file": "wagtail/images/views/images.py",
+      "quote": "def preview(request, image_id, filter_spec):\n    image = get_object_or_404(get_image_model(), id=image_id)\n\n    try:\n        # Temporary image needs to be an instance that Willow can run optimizers on",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 3
+   },
+   {
+    "id": "F004",
+    "route_ids": [
+     "GET /admin/pages/<page_id>/revisions/compare/<revision_id_a>...<revision_id_b>/"
+    ],
+    "title": "GET /admin/pages/<page_id>/revisions/compare/<revision_id_a>...<revision_id_b>/: `RevisionsCompare` is guarded only by `user_has_any_page_permission`, a global capability\u2026",
+    "cwe": "CWE-639",
+    "claim": "`RevisionsCompare` is guarded only by `user_has_any_page_permission`, a global capability test, and `get_object` then loads any Page by primary key. A user with a single permission on an unrelated page can request another page's ID and receive a field-by-field diff of any two of its revisions (the compare view renders revision content through the comparison classes), reading content they cannot otherwise access.",
+    "request_shape": "GET /admin/pages/<other_page_id>/revisions/compare/live...latest/ as a user with e.g. change permission on one unrelated page",
+    "evidence": [
+     {
+      "file": "wagtail/admin/views/pages/revisions.py",
+      "quote": "    @method_decorator(user_passes_test(user_has_any_page_permission))\n    def dispatch(self, request, *args, **kwargs):\n        return super().dispatch(request, *args, **kwargs)\n\n    def get_object(self, queryset=None):\n        return get_object_or_404(Page, id=self.pk).specific",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 4
+   },
+   {
+    "id": "F005",
+    "route_ids": [
+     "GET /admin/pages/<int:page_id>/history/"
+    ],
+    "title": "GET /admin/pages/<int:page_id>/history/: `PageHistoryView` uses the page permission policy with `any_permission_required` (add/cha\u2026",
+    "cwe": "CWE-639",
+    "claim": "`PageHistoryView` uses the page permission policy with `any_permission_required` (add/change/publish/bulk_delete/lock/unlock), which is a policy-level check: it passes if the user has that permission on any page at all. `BaseObjectMixin.get_object` then fetches the arbitrary Page identified by `page_id`. A user with one page permission can read the history (actions, users, timestamps, comment text in entries) of every page in the site.",
+    "request_shape": "GET /admin/pages/<other_page_id>/history/ as a user with change permission on one unrelated page",
+    "evidence": [
+     {
+      "file": "wagtail/admin/views/pages/history.py",
+      "quote": "class PageHistoryView(GenericPageBreadcrumbsMixin, history.HistoryView):\n    template_name = \"wagtailadmin/pages/history.html\"\n    filterset_class = PageHistoryFilterSet\n    model = Page\n    pk_url_kwarg = \"page_id\"\n    permission_policy = page_permission_policy\n    any_permission_required = {\n        \"add\",\n        \"change\",\n        \"publish\",\n        \"bulk_delete\",\n        \"lock\",\n        \"unlock\",\n    }",
+      "line_start": 67,
+      "line_end": 80,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 5
+   },
+   {
+    "id": "F006",
+    "route_ids": [
+     "GET|POST /admin/pages/<int:page_id>/copy/"
+    ],
+    "title": "GET|POST /admin/pages/<int:page_id>/copy/: The view only requires `user_has_any_page_permission` and loads any page by ID.",
+    "cwe": "CWE-862",
+    "claim": "The view only requires `user_has_any_page_permission` and loads any page by ID. When the copy is executed, `CopyPageAction.check` validates `can_copy_to` on the source page, but `PagePermissionTester.can_copy_to` only checks that the page type can be created at the destination and that the user has 'add' permission on the destination - it never checks that the user can read the source. A user with add permission somewhere can therefore open the copy form for any page (its title and slug are shown) and copy that page and, with `copy_subpages`, its whole subtree - including unpublished content - into a section they control.",
+    "request_shape": "GET /admin/pages/<other_page_id>/copy/, then POST with new_parent_page=<page where the user has add permission>&copy_subpages=on",
+    "evidence": [
+     {
+      "file": "wagtail/admin/views/pages/copy.py",
+      "quote": "@user_passes_test(user_has_any_page_permission)\ndef copy(request, page_id):\n    page = Page.objects.get(id=page_id)",
+      "line_start": 15,
+      "line_end": 17,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 6
+   },
+   {
+    "id": "F007",
+    "route_ids": [
+     "GET|POST /admin/collections/<int:collection_id>/privacy/"
+    ],
+    "title": "GET|POST /admin/collections/<int:collection_id>/privacy/: `set_privacy` checks `collection_permission_policy.user_has_permission(request.user, \"cha\u2026",
+    "cwe": "CWE-639",
+    "claim": "`set_privacy` checks `collection_permission_policy.user_has_permission(request.user, \"change\")`, i.e. whether the user has change permission on any collection, then loads the collection from the URL and lets them create/edit/delete its view restriction (including group access). There is no instance-level check such as `collections_user_has_permission_for`. A user with change permission on collection A can change the privacy of collection B.",
+    "request_shape": "GET|POST /admin/collections/<other_collection_id>/privacy/ with restriction_type=groups&groups=...",
+    "evidence": [
+     {
+      "file": "wagtail/admin/views/collection_privacy.py",
+      "quote": "def set_privacy(request, collection_id):\n    collection = get_object_or_404(Collection, id=collection_id)\n    if not collection_permission_policy.user_has_permission(request.user, \"change\"):\n        raise PermissionDenied",
+      "line_start": 10,
+      "line_end": 13,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 7
+   },
+   {
+    "id": "F008",
+    "route_ids": [
+     "GET|POST /admin/translation/submit/page/<int:page_id>/"
+    ],
+    "title": "GET|POST /admin/translation/submit/page/<int:page_id>/: `SubmitPageTranslationView.dispatch` only checks the global `simple_translation.submit_tr\u2026",
+    "cwe": "CWE-862",
+    "claim": "`SubmitPageTranslationView.dispatch` only checks the global `simple_translation.submit_translation` permission, then `get_object` loads any Page by ID and the POST path executes `CopyPageForTranslationAction(...).execute(skip_permission_checks=True)`. A translator with no access to a page can copy that page (optionally with its entire subtree via `include_subtree`) into other locales, which reads/duplicates content they are not entitled to see.",
+    "request_shape": "POST /admin/translation/submit/page/<other_page_id>/ with locales=<locale_id> and include_subtree=on",
+    "evidence": [
+     {
+      "file": "wagtail/contrib/simple_translation/views.py",
+      "quote": "    def dispatch(self, request, *args, **kwargs):\n        if not request.user.has_perms([\"simple_translation.submit_translation\"]):\n            raise PermissionDenied\n\n        self.object = self.get_object()\n        return super().dispatch(request, *args, **kwargs)",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 8
+   },
+   {
+    "id": "F009",
+    "route_ids": [
+     "GET /admin/images/chooser/chosen/<str:pk>/ (and the document/snippet chooser equivalents)"
+    ],
+    "title": "GET /admin/images/chooser/chosen/<str:pk>/ (and the document/snippet chooser equivalents): `ChosenViewMixin.get_object` is a bare primary-key lookup on the model and never consults\u2026",
+    "cwe": "CWE-639",
+    "claim": "`ChosenViewMixin.get_object` is a bare primary-key lookup on the model and never consults the permission policy that the ChooserViewSet passes to the other views. The image chooser's response additionally includes a rendition preview URL, and document/snippet responses include titles and URLs, so any admin user can retrieve object data by ID for objects in collections or snippet types they have no 'choose' permission for.",
+    "request_shape": "GET /admin/images/chooser/chosen/123/ as an admin user without choose permission on that image's collection",
+    "evidence": [
+     {
+      "file": "wagtail/admin/views/generic/chooser.py",
+      "quote": "class ChosenViewMixin(ModelLookupMixin):\n    \"\"\"\n    A view that takes an object ID in the URL and returns a modal workflow response indicating\n    that object has been chosen\n    \"\"\"\n\n    def get_object(self, pk):\n        return self.model_class.objects.get(pk=pk)",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 9
+   },
+   {
+    "id": "F010",
+    "route_ids": [
+     "GET /admin/choose-page/chosen-multiple/"
+    ],
+    "title": "GET /admin/choose-page/chosen-multiple/: The view resolves pages purely from the caller-supplied `id` query parameters and returns\u2026",
+    "cwe": "CWE-639",
+    "claim": "The view resolves pages purely from the caller-supplied `id` query parameters and returns their admin title, public URL, parent ID and admin edit URL. No page-permission filtering or `can_choose_page` check is applied, so any admin user can enumerate page IDs and map them to titles and edit URLs, including private pages and pages they cannot access.",
+    "request_shape": "GET /admin/choose-page/chosen-multiple/?id=1&id=2&id=3",
+    "evidence": [
+     {
+      "file": "wagtail/admin/views/chooser.py",
+      "quote": "    def get(self, request):\n        pks = request.GET.getlist(\"id\")\n        pages = Page.objects.filter(pk__in=pks).specific()\n        result = [\n            {\n                \"id\": page.pk,\n                \"parentId\": page.get_parent().pk,\n                \"adminTitle\": page.get_admin_display_title(),\n                \"editUrl\": reverse(\"wagtailadmin_pages:edit\", args=(page.pk,)),\n                \"url\": page.url,\n            }\n            for page in pages\n        ]\n        return self.render_chosen_response(result)",
+      "line_start": 508,
+      "line_end": 521,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 10
+   },
+   {
+    "id": "F011",
+    "route_ids": [
+     "GET /admin/choose-page/search/"
+    ],
+    "title": "GET /admin/choose-page/search/: `SearchView` searches the whole Page tree (it does not restrict the queryset to pages the\u2026",
+    "cwe": "CWE-862",
+    "claim": "`SearchView` searches the whole Page tree (it does not restrict the queryset to pages the user may see) and then marks every result as choosable, whereas `BrowseView` calls `can_choose_page` for each item. Any admin user can search for and select pages they have no permission for, and the result table exposes their titles, types and status.",
+    "request_shape": "GET /admin/choose-page/search/?q=secret&page_type=wagtailcore.page",
+    "evidence": [
+     {
+      "file": "wagtail/admin/views/chooser.py",
+      "quote": "        for page in pages:\n            page.can_choose = True\n            page.is_parent_page = False",
+      "line_start": 468,
+      "line_end": 470,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 11
+   },
+   {
+    "id": "F012",
+    "route_ids": [
+     "GET /admin/snippets/choose/<app_label>/<model_name>/"
+    ],
+    "title": "GET /admin/snippets/choose/<app_label>/<model_name>/: `BaseChooseView.get_object_list` returns every instance of the model, and the permission \u2026",
+    "cwe": "CWE-862",
+    "claim": "`BaseChooseView.get_object_list` returns every instance of the model, and the permission policy that `ChooserViewSet` passes to the views is only used by `can_create`. `SnippetChooserViewSet`/`BaseSnippetChooseView` in wagtail/snippets/views/chooser.py do not override `get_object_list` (unlike the image and document choosers, which filter with `permission_policy.instances_user_has_any_permission_for`), so any admin user can enumerate all snippets of every registered type, including ones they have no view permission for.",
+    "request_shape": "GET /admin/snippets/choose/<app_label>/<model_name>/ as an admin user without permissions on that snippet model",
+    "evidence": [
+     {
+      "file": "wagtail/admin/views/generic/chooser.py",
+      "quote": "    def get_object_list(self):\n        return self.model_class.objects.all()",
+      "line_start": 135,
+      "line_end": 136,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 12
+   },
+   {
+    "id": "F013",
+    "route_ids": [
+     "GET|POST /admin/snippets/<app_label>/<model_name>/preview/<str:pk>/"
+    ],
+    "title": "GET|POST /admin/snippets/<app_label>/<model_name>/preview/<str:pk>/: The snippet edit-preview view is a bare subclass of the generic `PreviewOnEdit`, which pe\u2026",
+    "cwe": "CWE-862",
+    "claim": "The snippet edit-preview view is a bare subclass of the generic `PreviewOnEdit`, which performs no permission check, while the revision-preview view for the same models explicitly requires the 'change' permission. Any admin user can post form data for an arbitrary snippet PK and have the latest revision of that snippet rendered in the preview, and can read whatever the preview exposes.",
+    "request_shape": "POST/GET /admin/snippets/shop/product/preview/42/ as a user without any product permissions",
+    "evidence": [
+     {
+      "file": "wagtail/snippets/views/snippets.py",
+      "quote": "class PreviewOnEditView(PreviewOnEdit):\n    pass\n\n\nclass PreviewRevisionView(PermissionCheckedMixin, PreviewRevision):\n    permission_required = \"change\"",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 13
+   },
+   {
+    "id": "F014",
+    "route_ids": [
+     "GET|POST /admin/pages/<int:page_id>/edit/preview/"
+    ],
+    "title": "GET|POST /admin/pages/<int:page_id>/edit/preview/: `PreviewOnEdit.dispatch` only checks that the object is `PreviewableMixin`; it never chec\u2026",
+    "cwe": "CWE-862",
+    "claim": "`PreviewOnEdit.dispatch` only checks that the object is `PreviewableMixin`; it never checks `can_edit`/`can_publish`, unlike `view_draft` in wagtail/admin/views/pages/preview.py. The page subclass loads the latest revision of any Page by ID, accepts POSTed form data into the session and renders the page preview, so a user without edit access to a page can drive its preview endpoint.",
+    "request_shape": "POST then GET /admin/pages/<other_page_id>/edit/preview/ as an admin user without edit permission on that page",
+    "evidence": [
+     {
+      "file": "wagtail/admin/views/generic/preview.py",
+      "quote": "    def dispatch(self, request, *args, **kwargs):\n        if not isinstance(self.object, PreviewableMixin):\n            raise Http404\n        return super().dispatch(request, *args, **kwargs)",
+      "line_start": 28,
+      "line_end": 31,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 14
+   }
+  ],
+  "ledger": {
+   "total": 0,
+   "cleared": 0,
+   "flagged": 0,
+   "unsure": 0,
+   "missing": 0
+  },
+  "calls": [
+   {
+    "label": "single",
+    "model": "subq-savant-latest",
+    "response_id": "resp_01a28af681617cafab6e38c24451a145",
+    "input_tokens": 860587,
+    "cached_tokens": 0,
+    "output_tokens": 40036,
+    "reasoning_tokens": 35667,
+    "latency_s": 467.14099999994505,
+    "cost_usd": 0.10607670000000001,
+    "ok": true,
+    "error": null
+   }
+  ],
+  "cost_usd": 0.106077,
+  "wall_s": 468.44,
+  "status": "ok",
+  "error": null
+ }
+}

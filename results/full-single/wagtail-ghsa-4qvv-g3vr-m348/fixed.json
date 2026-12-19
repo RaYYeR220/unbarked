@@ -1,0 +1,371 @@
+{
+ "case": {
+  "id": "wagtail-ghsa-4qvv-g3vr-m348",
+  "repo": "https://github.com/wagtail/wagtail",
+  "language": "python",
+  "framework": "django",
+  "vulnerable_commit": "954c967ff50daaffbace0b18ac9341e35e54a918",
+  "fixed_commit": "01fd3477365a193e6a8270311defb76e890d2719",
+  "advisory_url": "https://github.com/wagtail/wagtail/security/advisories/GHSA-4qvv-g3vr-m348",
+  "fix_url": "https://github.com/wagtail/wagtail/commit/01fd3477365a193e6a8270311defb76e890d2719",
+  "affected_routes": [
+   "POST /admin/pages/<int:page_id>/edit/preview/",
+   "POST /admin/pages/add/<slug:content_type_app_name>/<slug:content_type_model_name>/<int:parent_page_id>/preview/",
+   "POST /admin/snippets/<app_label>/<model_name>/preview/",
+   "POST /admin/snippets/<app_label>/<model_name>/preview/<str:pk>/"
+  ],
+  "root_files": [
+   "wagtail/admin/views/generic/preview.py",
+   "wagtail/admin/views/pages/preview.py"
+  ],
+  "expected_cwes": [
+   "CWE-862"
+  ]
+ },
+ "kind": "fixed",
+ "run": {
+  "run_id": "wagtail-ghsa-4qvv-g3vr-m348-fixed",
+  "arm": "full-single",
+  "repo": "https://github.com/wagtail/wagtail",
+  "commit": "01fd3477365a193e6a8270311defb76e890d2719",
+  "pack": {
+   "repo": "https://github.com/wagtail/wagtail",
+   "commit": "01fd3477365a193e6a8270311defb76e890d2719",
+   "tier": 1,
+   "files": 798,
+   "total_tokens": 811411,
+   "dropped": {
+    "ext": 3382,
+    "vendored": 22,
+    "test": 513,
+    "fixture": 1,
+    "docs": 2,
+    "migration": 215,
+    "locale": 6
+   },
+   "over_budget": false,
+   "unmatched_files": [],
+   "unmatched_done": false,
+   "reverified": true
+  },
+  "auth_model": null,
+  "routes": [],
+  "verdicts": [],
+  "findings": [
+   {
+    "id": "F001",
+    "route_ids": [
+     "GET/POST /admin/pages/<int:page_id>/copy/"
+    ],
+    "title": "GET/POST /admin/pages/<int:page_id>/copy/: The copy view is gated only by `user_has_any_page_permission` and loads the source page b\u2026",
+    "cwe": "CWE-639",
+    "claim": "The copy view is gated only by `user_has_any_page_permission` and loads the source page by ID; the subsequent `CopyPageAction.check()` (wagtail/actions/copy_page.py) validates only `can_copy_to(destination)` and `can_publish_subpage()` on the destination. A user with add permission under any page can therefore copy an arbitrary page (and, with copy_subpages, its whole subtree) into a location they control, read all of its content, and then edit the copies.",
+    "request_shape": "Authenticated admin session with any page permission; GET /admin/pages/<page_id of an inaccessible page>/copy/ and then POST the form with new_parent_page set to a page the user can add under.",
+    "evidence": [
+     {
+      "file": "wagtail/admin/views/pages/copy.py",
+      "quote": "@user_passes_test(user_has_any_page_permission)\ndef copy(request, page_id):\n    page = Page.objects.get(id=page_id)",
+      "line_start": 15,
+      "line_end": 17,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 1
+   },
+   {
+    "id": "F002",
+    "route_ids": [
+     "GET/POST /admin/forms/submissions/<int:page_id>/delete/"
+    ],
+    "title": "GET/POST /admin/forms/submissions/<int:page_id>/delete/: `DeleteSubmissionsView.dispatch` only checks that the user may access submissions of the \u2026",
+    "cwe": "CWE-639",
+    "claim": "`DeleteSubmissionsView.dispatch` only checks that the user may access submissions of the form page in the URL, but `get_queryset` builds the set to delete from caller-supplied `selected-submissions` IDs with no filter on `self.page`. A user with edit access to one form page can delete submissions belonging to any other form page.",
+    "request_shape": "GET /admin/forms/submissions/<page_id the user can edit>/delete/?selected-submissions=<id of a submission of another form page>, then POST the same URL.",
+    "evidence": [
+     {
+      "file": "wagtail/contrib/forms/views.py",
+      "quote": "    def get_queryset(self):\n        \"\"\"Returns a queryset for the selected submissions\"\"\"\n        submission_ids = self.request.GET.getlist(\"selected-submissions\")\n        submission_class = self.page.get_submission_class()\n        return submission_class._default_manager.filter(id__in=submission_ids)",
+      "line_start": 133,
+      "line_end": 137,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 2
+   },
+   {
+    "id": "F003",
+    "route_ids": [
+     "GET /admin/images/<int:image_id>/preview/<str:filter_spec>/"
+    ],
+    "title": "GET /admin/images/<int:image_id>/preview/<str:filter_spec>/: The `preview` view fetches any image by ID and returns a generated rendition without cons\u2026",
+    "cwe": "CWE-862",
+    "claim": "The `preview` view fetches any image by ID and returns a generated rendition without consulting the image permission policy (the sibling `URLGeneratorView`/`GenerateURLView` in the same file call `permission_policy.user_has_permission_for_instance`). Any admin user, even one with no image permissions, can read any image in any collection by guessing IDs and filter specs.",
+    "request_shape": "GET /admin/images/<image_id>/preview/max-800x800/ as an admin user without permission on that image's collection.",
+    "evidence": [
+     {
+      "file": "wagtail/images/views/images.py",
+      "quote": "def preview(request, image_id, filter_spec):\n    image = get_object_or_404(get_image_model(), id=image_id)",
+      "line_start": 291,
+      "line_end": 292,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 3
+   },
+   {
+    "id": "F004",
+    "route_ids": [
+     "GET/POST /admin/collections/<int:collection_id>/privacy/"
+    ],
+    "title": "GET/POST /admin/collections/<int:collection_id>/privacy/: `set_privacy` checks `collection_permission_policy.user_has_permission(user, \"change\")`, \u2026",
+    "cwe": "CWE-639",
+    "claim": "`set_privacy` checks `collection_permission_policy.user_has_permission(user, \"change\")`, which only asks whether the user has change permission on *some* collection, then operates on the collection fetched from the URL. A user who can change one collection can read and rewrite the view restrictions of any collection.",
+    "request_shape": "GET/POST /admin/collections/<collection_id the user has no permission on>/privacy/ as a user with change permission on a different collection.",
+    "evidence": [
+     {
+      "file": "wagtail/admin/views/collection_privacy.py",
+      "quote": "def set_privacy(request, collection_id):\n    collection = get_object_or_404(Collection, id=collection_id)\n    if not collection_permission_policy.user_has_permission(request.user, \"change\"):\n        raise PermissionDenied",
+      "line_start": 10,
+      "line_end": 13,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 4
+   },
+   {
+    "id": "F005",
+    "route_ids": [
+     "GET /admin/api/main/pages/"
+    ],
+    "title": "GET /admin/api/main/pages/: Only SessionAuthentication is applied; `get_base_queryset` returns `Page.objects.all()`, \u2026",
+    "cwe": "CWE-862",
+    "claim": "Only SessionAuthentication is applied; `get_base_queryset` returns `Page.objects.all()`, and `ForExplorerFilter` restricts to `explorable_instances` only when `for_explorer` is set. Any logged-in admin user can list pages (titles, slugs, URLs, status, parent, ancestors, translations) and fetch detail records for pages they have no permission on.",
+    "request_shape": "GET /admin/api/main/pages/?translation_of=<page_id> (or any other filter) with an admin session and no page permissions.",
+    "evidence": [
+     {
+      "file": "wagtail/admin/api/views.py",
+      "quote": "    def get_base_queryset(self):\n        \"\"\"\n        Returns a queryset containing all pages that can be seen by this user.\n\n        This is used as the base for get_queryset and is also used to find the\n        parent pages when using the child_of and descendant_of filters as well.\n        \"\"\"\n        return Page.objects.all()",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 5
+   },
+   {
+    "id": "F006",
+    "route_ids": [
+     "GET /admin/snippets/choose/<app_label>/<model_name>/chosen/<str:pk>/"
+    ],
+    "title": "GET /admin/snippets/choose/<app_label>/<model_name>/chosen/<str:pk>/: `ChosenViewMixin.get_object` looks the object up in the model's full manager; although th\u2026",
+    "cwe": "CWE-639",
+    "claim": "`ChosenViewMixin.get_object` looks the object up in the model's full manager; although the viewset passes a `permission_policy` to the view, the chosen/chosen-multiple views never use it. The chooser listing is permission-filtered (`BaseChooseView.get_object_list`), but hitting the chosen URL directly returns the display title and edit URL for objects the user is not allowed to choose.",
+    "request_shape": "GET /admin/snippets/choose/<app>/<model>/chosen/<pk of an object the user cannot choose>/ with an admin session.",
+    "evidence": [
+     {
+      "file": "wagtail/admin/views/generic/chooser.py",
+      "quote": "    def get_object(self, pk):\n        return self.model_class.objects.get(pk=pk)",
+      "line_start": 497,
+      "line_end": 498,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 6
+   },
+   {
+    "id": "F007",
+    "route_ids": [
+     "GET/POST /admin/translation/submit/page/<int:page_id>/"
+    ],
+    "title": "GET/POST /admin/translation/submit/page/<int:page_id>/: The dispatch check is only for the global `simple_translation.submit_translation` permiss\u2026",
+    "cwe": "CWE-639",
+    "claim": "The dispatch check is only for the global `simple_translation.submit_translation` permission; `get_object` fetches any Page by ID and the POST runs `CopyPageForTranslationAction(...).execute(skip_permission_checks=True)`. A translator with no page-level permission can read a page's content (copied into a locale they can access) and create translations of it.",
+    "request_shape": "POST /admin/translation/submit/page/<page_id of a page the user cannot access>/ with locales selected.",
+    "evidence": [
+     {
+      "file": "wagtail/contrib/simple_translation/views.py",
+      "quote": "    def dispatch(self, request, *args, **kwargs):\n        if not request.user.has_perms([\"simple_translation.submit_translation\"]):\n            raise PermissionDenied\n\n        self.object = self.get_object()\n        return super().dispatch(request, *args, **kwargs)",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 7
+   },
+   {
+    "id": "F008",
+    "route_ids": [
+     "GET /admin/pages/<int:page_id>/revisions/compare/<revision_a>...<revision_b>/"
+    ],
+    "title": "GET /admin/pages/<int:page_id>/revisions/compare/<revision_a>...<revision_b>/: `RevisionsCompare.dispatch` is guarded only by `user_passes_test(user_has_any_page_permis\u2026",
+    "cwe": "CWE-863",
+    "claim": "`RevisionsCompare.dispatch` is guarded only by `user_passes_test(user_has_any_page_permission)` and `get_object` fetches the page by ID; the per-page `can_edit`/`can_publish` checks used by the sibling revision views are absent. Any user with a single page permission can read full content diffs, including revisions of pages in sections they cannot access.",
+    "request_shape": "GET /admin/pages/<page_id of an inaccessible page>/revisions/compare/live...latest/ as a user with edit permission on one unrelated page.",
+    "evidence": [
+     {
+      "file": "wagtail/admin/views/pages/revisions.py",
+      "quote": "    def get_object(self, queryset=None):\n        return get_object_or_404(Page, id=self.pk).specific",
+      "line_start": 177,
+      "line_end": 178,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 8
+   },
+   {
+    "id": "F009",
+    "route_ids": [
+     "GET /admin/pages/<int:page_id>/history/"
+    ],
+    "title": "GET /admin/pages/<int:page_id>/history/: `PageHistoryView` is protected by `any_permission_required` on `page_permission_policy`, \u2026",
+    "cwe": "CWE-863",
+    "claim": "`PageHistoryView` is protected by `any_permission_required` on `page_permission_policy`, which is satisfied by a permission on any page, while `get_object` loads the page purely by ID. A user with one page permission can read the revision log, actors, timestamps and comment text for every other page.",
+    "request_shape": "GET /admin/pages/<inaccessible page_id>/history/ as a user with edit permission on a different page.",
+    "evidence": [
+     {
+      "file": "wagtail/admin/views/pages/history.py",
+      "quote": "    def get_object(self):\n        return get_object_or_404(Page, id=self.pk).specific",
+      "line_start": 89,
+      "line_end": 90,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 9
+   },
+   {
+    "id": "F010",
+    "route_ids": [
+     "GET/POST /admin/images/chooser/<int:image_id>/select_format/"
+    ],
+    "title": "GET/POST /admin/images/chooser/<int:image_id>/select_format/: `ImageSelectFormatView.get`/`post` fetch the image purely by ID and return rendition URLs\u2026",
+    "cwe": "CWE-639",
+    "claim": "`ImageSelectFormatView.get`/`post` fetch the image purely by ID and return rendition URLs and metadata (and accept alt text) without checking `permission_policy` for the image. The image chooser listing only shows images the user may choose, but the endpoint accepts any image ID.",
+    "request_shape": "GET /admin/images/chooser/<image_id the user cannot choose>/select_format/ with an admin session.",
+    "evidence": [
+     {
+      "file": "wagtail/images/views/chooser.py",
+      "quote": "    def get(self, request, image_id):\n        image = get_object_or_404(self.model, id=image_id)",
+      "line_start": 265,
+      "line_end": 266,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 10
+   },
+   {
+    "id": "F011",
+    "route_ids": [
+     "POST /admin/api/main/pages/<pk>/action/copy/"
+    ],
+    "title": "POST /admin/api/main/pages/<pk>/action/copy/: The API action takes the source instance from the unfiltered admin pages queryset and res\u2026",
+    "cwe": "CWE-639",
+    "claim": "The API action takes the source instance from the unfiltered admin pages queryset and resolves an arbitrary destination page by ID; the only authorization is inside `CopyPageAction.check`, which checks `can_copy_to(destination)` (and publish permission on the destination) but never the source page. Any admin user can copy a page they cannot access into a place they control.",
+    "request_shape": "POST /admin/api/main/pages/<inaccessible page_id>/action/copy/ with JSON {\"destination_page_id\": <page id the user can add under>, \"recursive\": true}.",
+    "evidence": [
+     {
+      "file": "wagtail/admin/api/actions/copy.py",
+      "quote": "    def _action_from_data(self, instance, data):\n        destination_page_id = data.get(\"destination_page_id\")\n        if destination_page_id is None:\n            destination = instance.get_parent()\n        else:\n            destination = get_object_or_404(Page, id=destination_page_id)",
+      "line_start": 28,
+      "line_end": 33,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 11
+   },
+   {
+    "id": "F012",
+    "route_ids": [
+     "GET /admin/pages/<int:page_to_move_id>/move/<int:destination_id>/confirm/"
+    ],
+    "title": "GET /admin/pages/<int:page_to_move_id>/move/<int:destination_id>/confirm/: Unlike `move_choose_destination` (which checks `can_move`) and the POST path (which runs \u2026",
+    "cwe": "CWE-862",
+    "claim": "Unlike `move_choose_destination` (which checks `can_move`) and the POST path (which runs `MovePageAction.check` -> `can_move_to`), `move_confirm` performs no permission check before rendering the admin titles of both pages and running the slug-availability check. Any admin user can use it to read titles of arbitrary pages and to probe which slugs exist under a parent.",
+    "request_shape": "GET /admin/pages/<any page id>/move/<any destination id>/confirm/ with an admin session.",
+    "evidence": [
+     {
+      "file": "wagtail/admin/views/pages/move.py",
+      "quote": "def move_confirm(request, page_to_move_id, destination_id):\n    page_to_move = get_object_or_404(Page, id=page_to_move_id).specific\n    # Needs .specific_deferred because the .get_admin_display_title method is called in template\n    destination = get_object_or_404(Page, id=destination_id).specific_deferred",
+      "line_start": 50,
+      "line_end": 53,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 12
+   }
+  ],
+  "ledger": {
+   "total": 0,
+   "cleared": 0,
+   "flagged": 0,
+   "unsure": 0,
+   "missing": 0
+  },
+  "calls": [
+   {
+    "label": "single",
+    "model": "subq-savant-latest",
+    "response_id": "resp_01a2861847e77cf2b75685a2f4a5c5b1",
+    "input_tokens": 857518,
+    "cached_tokens": 0,
+    "output_tokens": 38066,
+    "reasoning_tokens": 34673,
+    "latency_s": 347.0,
+    "cost_usd": 0.1047848,
+    "ok": true,
+    "error": null
+   }
+  ],
+  "cost_usd": 0.104785,
+  "wall_s": 347.14,
+  "status": "ok",
+  "error": null
+ }
+}

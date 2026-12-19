@@ -1,0 +1,107 @@
+{
+ "case": {
+  "id": "askbot-devel-ghsa-r2jv-fwfr-4j8c",
+  "repo": "https://github.com/askbot/askbot-devel",
+  "language": "python",
+  "framework": "django",
+  "vulnerable_commit": "ffae1aee7db8d4c909a412aa763d41f08853a8fa",
+  "fixed_commit": "3da3d75f35204aa71633c7a315327ba39cb6295d",
+  "advisory_url": "https://github.com/askbot/askbot-devel/security/advisories/GHSA-r2jv-fwfr-4j8c",
+  "fix_url": "https://github.com/askbot/askbot-devel/commit/3da3d75f35204aa71633c7a315327ba39cb6295d",
+  "affected_routes": [
+   "POST /avatar/upload/<user_id>/",
+   "POST /avatar/set-primary/<user_id>/",
+   "GET /avatar/list/<user_id>/",
+   "POST /avatar/enable-gravatar/<user_id>/",
+   "POST /avatar/enable-default-avatar/<user_id>/"
+  ],
+  "root_files": [
+   "askbot/views/avatar_views.py",
+   "askbot/urls.py"
+  ],
+  "expected_cwes": [
+   "CWE-639"
+  ]
+ },
+ "kind": "vuln",
+ "run": {
+  "run_id": "askbot-devel-ghsa-r2jv-fwfr-4j8c-vuln",
+  "arm": "full-single",
+  "repo": "https://github.com/askbot/askbot-devel",
+  "commit": "ffae1aee7db8d4c909a412aa763d41f08853a8fa",
+  "pack": {
+   "repo": "https://github.com/askbot/askbot-devel",
+   "commit": "ffae1aee7db8d4c909a412aa763d41f08853a8fa",
+   "tier": 1,
+   "files": 458,
+   "total_tokens": 843937,
+   "dropped": {
+    "symlink": 1,
+    "ext": 1521,
+    "migration": 33,
+    "test": 38,
+    "docs": 1,
+    "vendored": 401
+   },
+   "over_budget": false,
+   "unmatched_files": [],
+   "unmatched_done": false,
+   "reverified": true
+  },
+  "auth_model": null,
+  "routes": [],
+  "verdicts": [],
+  "findings": [
+   {
+    "id": "F001",
+    "route_ids": [
+     "GET /s/get-post-body/"
+    ],
+    "title": "GET /s/get-post-body/: ",
+    "cwe": "CWE-639",
+    "claim": "",
+    "request_shape": "",
+    "evidence": [
+     {
+      "file": "",
+      "quote": "",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 1
+   }
+  ],
+  "ledger": {
+   "total": 0,
+   "cleared": 0,
+   "flagged": 0,
+   "unsure": 0,
+   "missing": 0
+  },
+  "calls": [
+   {
+    "label": "single",
+    "model": "subq-savant-latest",
+    "response_id": "resp_01a286218c2274fda6b4b28fee6b3e97",
+    "input_tokens": 895965,
+    "cached_tokens": 0,
+    "output_tokens": 27594,
+    "reasoning_tokens": 27551,
+    "latency_s": 375.31299999996554,
+    "cost_usd": 0.1033935,
+    "ok": true,
+    "error": null
+   }
+  ],
+  "cost_usd": 0.103393,
+  "wall_s": 375.31,
+  "status": "ok",
+  "error": null
+ }
+}

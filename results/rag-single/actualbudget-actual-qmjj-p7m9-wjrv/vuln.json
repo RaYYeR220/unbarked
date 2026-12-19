@@ -1,0 +1,255 @@
+{
+ "case": {
+  "id": "actualbudget-actual-qmjj-p7m9-wjrv",
+  "repo": "https://github.com/actualbudget/actual",
+  "language": "typescript",
+  "framework": "express",
+  "vulnerable_commit": "ea937d100956ca56689ff852d99c28589e2a7d88",
+  "fixed_commit": "9966c024cb75f57943193cac8e42f401efed9d08",
+  "advisory_url": "https://github.com/actualbudget/actual/security/advisories/GHSA-qmjj-p7m9-wjrv",
+  "fix_url": "https://github.com/actualbudget/actual/commit/9966c024cb75f57943193cac8e42f401efed9d08",
+  "affected_routes": [
+   "POST /sync/sync",
+   "POST /sync/user-get-key",
+   "POST /sync/user-create-key",
+   "POST /sync/reset-user-file",
+   "POST /sync/upload-user-file",
+   "GET /sync/download-user-file",
+   "POST /sync/update-user-filename",
+   "GET /sync/get-user-file-info"
+  ],
+  "root_files": [
+   "packages/sync-server/src/app-sync.ts"
+  ],
+  "expected_cwes": [
+   "CWE-862",
+   "CWE-639"
+  ]
+ },
+ "kind": "vuln",
+ "run": {
+  "run_id": "actualbudget-actual-qmjj-p7m9-wjrv-vuln",
+  "arm": "rag-single",
+  "repo": "https://github.com/actualbudget/actual",
+  "commit": "ea937d100956ca56689ff852d99c28589e2a7d88",
+  "pack": {
+   "repo": "https://github.com/actualbudget/actual",
+   "commit": "ea937d100956ca56689ff852d99c28589e2a7d88",
+   "tier": 1,
+   "files": 1390,
+   "total_tokens": 1327979,
+   "dropped": {
+    "ext": 1719,
+    "generated": 7,
+    "too_large": 1,
+    "test": 168,
+    "vendored": 2,
+    "docs": 16,
+    "migration": 12
+   },
+   "over_budget": false,
+   "unmatched_files": [],
+   "unmatched_done": false,
+   "reverified": true
+  },
+  "auth_model": null,
+  "routes": [],
+  "verdicts": [],
+  "findings": [
+   {
+    "id": "F001",
+    "route_ids": [
+     "GET /download-user-file"
+    ],
+    "title": "GET /download-user-file: Any authenticated user can read any budget file stored on the sync server.",
+    "cwe": "CWE-639",
+    "claim": "Any authenticated user can read any budget file stored on the sync server. The file id is taken straight from the X-ACTUAL-FILE-ID header and the only check is verifyFileExists(fileId, filesService, ...), which takes no user id and merely checks that the row exists; the session user (res.locals.user_id) is never compared to the file owner or to user_access before res.sendFile streams the file. A BASIC user from another workspace who knows or previously had a file id can download it.",
+    "request_shape": "GET /download-user-file with headers X-ACTUAL-TOKEN: <any valid BASIC session token> and X-ACTUAL-FILE-ID: <victim file id>",
+    "evidence": [
+     {
+      "file": "packages/sync-server/src/app-sync.ts",
+      "quote": "app.get('/download-user-file', async (req, res) => {\n  const fileId = req.headers['x-actual-file-id'];\n  if (typeof fileId !== 'string') {\n    // FIXME: Not sure how this cannot be a string when the header is\n    // set.\n    res.status(400).send('Single file ID is required');\n    return;\n  }\n\n  const filesService = new FilesService(getAccountDb());\n  if (!verifyFileExists(fileId, filesService, res, 'User or file not found')) {\n    return;\n  }",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 1
+   },
+   {
+    "id": "F002",
+    "route_ids": [
+     "POST /upload-user-file"
+    ],
+    "title": "POST /upload-user-file: The handler loads the target file with filesService.get(fileId) using only the X-ACTUAL-F\u2026",
+    "cwe": "CWE-639",
+    "claim": "The handler loads the target file with filesService.get(fileId) using only the X-ACTUAL-FILE-ID header, and neither res.locals.user_id nor the file owner is checked before it writes the uploaded bytes to getPathForUserFile(fileId) and updates the file's name, group id and encryption metadata. A user without access to a file can overwrite or corrupt another user's budget file; the sibling /delete-user-file endpoint does check owner/admin, showing the check was simply omitted here.",
+    "request_shape": "POST /upload-user-file with headers X-ACTUAL-TOKEN: <BASIC session>, X-ACTUAL-FILE-ID: <victim file id>, X-ACTUAL-NAME: <name>, X-ACTUAL-GROUP-ID / X-ACTUAL-ENCRYPT-META as needed, body = file bytes",
+    "evidence": [
+     {
+      "file": "packages/sync-server/src/app-sync.ts",
+      "quote": "app.post('/upload-user-file', async (req, res) => {\n  if (typeof req.headers['x-actual-name'] !== 'string') {\n    // FIXME: Not sure how this cannot be a string when the header is\n    // set.\n    res.status(400).send('single x-actual-name is required');\n    return;\n  }\n\n  const name = decodeURIComponent(req.headers['x-actual-name']);\n  const fileId = req.headers['x-actual-file-id'];\n\n  if (!fileId || typeof fileId !== 'string') {\n    res.status(400).send('fileId is required');\n    return;\n  }\n\n  let groupId = req.headers['x-actual-group-id'] || null;\n  const encryptMeta = req.headers['x-actual-encrypt-meta'] || null;\n  const syncFormatVersion = req.headers['x-actual-format'] || null;\n\n  const keyId =\n    encryptMeta && typeof encryptMeta === 'string'\n      ? JSON.parse(encryptMeta).keyId\n      : null;\n\n  const filesService = new FilesService(getAccountDb());\n  let currentFile;\n\n  try {\n    currentFile = filesService.get(fileId);\n  } catch (e) {\n    if (e instanceof FileNotFound) {\n      currentFile = null;\n    } else {\n      throw e;\n    }\n  }\n\n  const errorMessage = validateUploadedFile(groupId, keyId, currentFile);",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 2
+   },
+   {
+    "id": "F003",
+    "route_ids": [
+     "POST /reset-user-file"
+    ],
+    "title": "POST /reset-user-file: fileId comes from the request body and the handler only verifies the file exists, then se\u2026",
+    "cwe": "CWE-639",
+    "claim": "fileId comes from the request body and the handler only verifies the file exists, then sets its group id to null and unlinks the group file from disk. Any authenticated user can destroy the sync data of another user's budget file without owning or having access to it.",
+    "request_shape": "POST /reset-user-file with header X-ACTUAL-TOKEN: <BASIC session> and JSON body {\"fileId\":\"<victim file id>\"}",
+    "evidence": [
+     {
+      "file": "packages/sync-server/src/app-sync.ts",
+      "quote": "app.post('/reset-user-file', async (req, res) => {\n  const { fileId } = req.body || {};\n\n  const filesService = new FilesService(getAccountDb());\n  const file = verifyFileExists(\n    fileId,\n    filesService,\n    res,\n    'User or file not found',\n  );\n\n  if (!file) {\n    return;\n  }\n\n  const groupId = file.groupId;\n\n  filesService.update(fileId, new FileUpdate({ groupId: null }));",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 3
+   },
+   {
+    "id": "F004",
+    "route_ids": [
+     "POST /user-create-key"
+    ],
+    "title": "POST /user-create-key: The target fileId is taken from the body and the handler only checks that the file exists\u2026",
+    "cwe": "CWE-639",
+    "claim": "The target fileId is taken from the body and the handler only checks that the file exists, then overwrites encryptSalt, encryptKeyId and encryptTest on it. Any authenticated user can replace the encryption metadata of another user's file and break that owner's ability to decrypt it.",
+    "request_shape": "POST /user-create-key with header X-ACTUAL-TOKEN: <BASIC session> and JSON body {\"fileId\":\"<victim file id>\",\"keyId\":\"<id>\",\"keySalt\":\"<salt>\",\"testContent\":\"<content>\"}",
+    "evidence": [
+     {
+      "file": "packages/sync-server/src/app-sync.ts",
+      "quote": "app.post('/user-create-key', (req, res) => {\n  const { fileId, keyId, keySalt, testContent } = req.body || {};\n\n  const filesService = new FilesService(getAccountDb());\n\n  if (!verifyFileExists(fileId, filesService, res, 'file not found')) {\n    return;\n  }\n\n  filesService.update(\n    fileId,\n    new FileUpdate({\n      encryptSalt: keySalt,\n      encryptKeyId: keyId,\n      encryptTest: testContent,\n    }),\n  );\n\n  res.send(OK_RESPONSE);\n});",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 4
+   },
+   {
+    "id": "F005",
+    "route_ids": [
+     "GET /admin/users/"
+    ],
+    "title": "GET /admin/users/: validateSessionMiddleware only authenticates the caller; unlike the POST, PATCH and DELET\u2026",
+    "cwe": "CWE-862",
+    "claim": "validateSessionMiddleware only authenticates the caller; unlike the POST, PATCH and DELETE /users handlers in the same file, this GET never calls isAdmin. Any BASIC user can list every user's username, display name, role, enabled and owner flags, which is the data used to pick targets for access changes.",
+    "request_shape": "GET /admin/users/ with header X-ACTUAL-TOKEN: <BASIC user session token>",
+    "evidence": [
+     {
+      "file": "packages/sync-server/src/app-admin.js",
+      "quote": "app.get('/users/', validateSessionMiddleware, (req, res) => {\n  const users = UserService.getAllUsers();\n  res.json(\n    users.map(u => ({\n      ...u,\n      owner: u.owner === 1,\n      enabled: u.enabled === 1,\n    })),\n  );\n});",
+      "line_start": 29,
+      "line_end": 38,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 5
+   },
+   {
+    "id": "F006",
+    "route_ids": [
+     "GET /get-user-file-info"
+    ],
+    "title": "GET /get-user-file-info: The file id comes from the X-ACTUAL-FILE-ID header and only verifyFileExists is called, w\u2026",
+    "cwe": "CWE-639",
+    "claim": "The file id comes from the X-ACTUAL-FILE-ID header and only verifyFileExists is called, with no comparison against the session user. The response then returns the file's name, group id, encryption metadata and the full usersWithAccess list, so any authenticated user can enumerate metadata and collaborators of any file (and use the group id for further sync abuse).",
+    "request_shape": "GET /get-user-file-info with header X-ACTUAL-FILE-ID: <any file id> (plus a valid session token)",
+    "evidence": [
+     {
+      "file": "packages/sync-server/src/app-sync.ts",
+      "quote": "app.get('/get-user-file-info', (req, res) => {\n  const fileId = req.headers['x-actual-file-id'];\n\n  // TODO: Return 422 if fileId is not provided. Need to make sure frontend can handle it\n  // if (!fileId) {\n  //   return res.status(422).send({\n  //     details: 'fileId-required',\n  //     reason: 'unprocessable-entity',\n  //     status: 'error',\n  //   });\n  // }\n\n  const fileService = new FilesService(getAccountDb());\n\n  const file = verifyFileExists(fileId, fileService, res, {\n    status: 'error',\n    reason: 'file-not-found',\n  });",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 6
+   },
+   {
+    "id": "F007",
+    "route_ids": [
+     "POST /update-user-filename"
+    ],
+    "title": "POST /update-user-filename: fileId comes from the body and the handler only checks existence before calling filesServ\u2026",
+    "cwe": "CWE-639",
+    "claim": "fileId comes from the body and the handler only checks existence before calling filesService.update(fileId, new FileUpdate({ name })). Any authenticated user can rename another user's budget file on the server, and the desktop client calls this endpoint for whatever cloudFileId is in its local metadata.",
+    "request_shape": "POST /update-user-filename with header X-ACTUAL-TOKEN: <BASIC session> and JSON body {\"fileId\":\"<victim file id>\",\"name\":\"<new name>\"}",
+    "evidence": [
+     {
+      "file": "packages/sync-server/src/app-sync.ts",
+      "quote": "app.post('/update-user-filename', (req, res) => {\n  const { fileId, name } = req.body || {};\n\n  const filesService = new FilesService(getAccountDb());\n\n  if (!verifyFileExists(fileId, filesService, res, 'file not found')) {\n    return;\n  }\n\n  filesService.update(fileId, new FileUpdate({ name }));\n  res.send(OK_RESPONSE);\n});",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 7
+   }
+  ],
+  "ledger": {
+   "total": 0,
+   "cleared": 0,
+   "flagged": 0,
+   "unsure": 0,
+   "missing": 0
+  },
+  "calls": [
+   {
+    "label": "single",
+    "model": "subq-savant-latest",
+    "response_id": "resp_01a286549c5b777fbed1ef4b37a5f55a",
+    "input_tokens": 119253,
+    "cached_tokens": 119168,
+    "output_tokens": 20445,
+    "reasoning_tokens": 17525,
+    "latency_s": 179.26500000001397,
+    "cost_usd": 0.011422680000000001,
+    "ok": true,
+    "error": null
+   }
+  ],
+  "cost_usd": 0.011423,
+  "wall_s": 852.28,
+  "status": "ok",
+  "error": null
+ }
+}

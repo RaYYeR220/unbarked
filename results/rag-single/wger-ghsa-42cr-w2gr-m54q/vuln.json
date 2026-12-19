@@ -1,0 +1,324 @@
+{
+ "case": {
+  "id": "wger-ghsa-42cr-w2gr-m54q",
+  "repo": "https://github.com/wger-project/wger",
+  "language": "python",
+  "framework": "django-rest-framework",
+  "vulnerable_commit": "035a66161dcbdbac8bbd03adbc1bdb071f233274",
+  "fixed_commit": "e964328784e2ee2830a1991d69fadbce86ac9fbf",
+  "advisory_url": "https://github.com/wger-project/wger/security/advisories/GHSA-42cr-w2gr-m54q",
+  "fix_url": "https://github.com/wger-project/wger/commit/e964328784e2ee2830a1991d69fadbce86ac9fbf",
+  "affected_routes": [
+   "/api/v2/routine/{pk}/date-sequence-display/",
+   "/api/v2/routine/{pk}/date-sequence-gym/",
+   "/api/v2/routine/{pk}/structure/",
+   "/api/v2/routine/{pk}/logs/",
+   "/api/v2/routine/{pk}/stats/"
+  ],
+  "root_files": [
+   "wger/manager/api/views.py",
+   "wger/utils/cache.py",
+   "wger/manager/helpers.py",
+   "wger/manager/signals.py"
+  ],
+  "expected_cwes": [
+   "CWE-639"
+  ]
+ },
+ "kind": "vuln",
+ "run": {
+  "run_id": "wger-ghsa-42cr-w2gr-m54q-vuln",
+  "arm": "rag-single",
+  "repo": "https://github.com/wger-project/wger",
+  "commit": "035a66161dcbdbac8bbd03adbc1bdb071f233274",
+  "pack": {
+   "repo": "https://github.com/wger-project/wger",
+   "commit": "035a66161dcbdbac8bbd03adbc1bdb071f233274",
+   "tier": 1,
+   "files": 351,
+   "total_tokens": 261203,
+   "dropped": {
+    "ext": 513,
+    "vendored": 4,
+    "fixture": 7,
+    "migration": 136,
+    "test": 133
+   },
+   "over_budget": false,
+   "unmatched_files": [],
+   "unmatched_done": false,
+   "reverified": true
+  },
+  "auth_model": null,
+  "routes": [],
+  "verdicts": [],
+  "findings": [
+   {
+    "id": "F001",
+    "route_ids": [
+     "GET /api/v2/nutritionplan/{pk}/nutritional_values/"
+    ],
+    "title": "GET /api/v2/nutritionplan/{pk}/nutritional_values/: This custom action fetches the plan with NutritionPlan.objects.get(pk=pk), bypassing the \u2026",
+    "cwe": "CWE-639",
+    "claim": "This custom action fetches the plan with NutritionPlan.objects.get(pk=pk), bypassing the viewset's get_queryset() filter (user=self.request.user) and any object-permission check. Any authenticated user can read the computed nutritional values (calories, macros) of any other user's private nutrition plan by iterating pk values.",
+    "request_shape": "GET /api/v2/nutritionplan/<other_user_plan_id>/nutritional_values/ with any valid session/JWT/token of a normal user; no body.",
+    "evidence": [
+     {
+      "file": "wger/nutrition/api/views.py",
+      "quote": "    @action(detail=True)\n    def nutritional_values(self, request, pk):\n        \"\"\"\n        Return an overview of the nutritional plan's values\n        \"\"\"\n        serializer = NutritionalValuesSerializer(\n            NutritionPlan.objects.get(pk=pk).get_nutritional_values()['total'],\n        )\n        return Response(serializer.data)",
+      "line_start": 295,
+      "line_end": 303,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 1
+   },
+   {
+    "id": "F002",
+    "route_ids": [
+     "GET /api/v2/meal/{pk}/nutritional_values/"
+    ],
+    "title": "GET /api/v2/meal/{pk}/nutritional_values/: The action loads the meal directly with Meal.objects.get(pk=pk) instead of going through \u2026",
+    "cwe": "CWE-639",
+    "claim": "The action loads the meal directly with Meal.objects.get(pk=pk) instead of going through get_object()/get_queryset() (Meal.objects.filter(plan__user=self.request.user)). A logged-in user can therefore read the nutritional breakdown of a meal that belongs to another user's nutrition plan.",
+    "request_shape": "GET /api/v2/meal/<other_user_meal_id>/nutritional_values/ authenticated as an ordinary user.",
+    "evidence": [
+     {
+      "file": "wger/nutrition/api/views.py",
+      "quote": "    @action(detail=True)\n    def nutritional_values(self, request, pk):\n        \"\"\"\n        Return an overview of the nutritional plan's values\n        \"\"\"\n        serializer = NutritionalValuesSerializer(Meal.objects.get(pk=pk).get_nutritional_values())\n        return Response(serializer.data)",
+      "line_start": 351,
+      "line_end": 357,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 2
+   },
+   {
+    "id": "F003",
+    "route_ids": [
+     "GET /api/v2/mealitem/{pk}/nutritional_values/"
+    ],
+    "title": "GET /api/v2/mealitem/{pk}/nutritional_values/: The action returns MealItem.objects.get(pk=pk).get_nutritional_values() with no ownership\u2026",
+    "cwe": "CWE-639",
+    "claim": "The action returns MealItem.objects.get(pk=pk).get_nutritional_values() with no ownership filter, while the viewset's list/detail queryset is restricted to MealItem.objects.filter(meal__plan__user=self.request.user). Any authenticated user can read the ingredients/values of another user's meal item.",
+    "request_shape": "GET /api/v2/mealitem/<other_user_mealitem_id>/nutritional_values/ authenticated as an ordinary user.",
+    "evidence": [
+     {
+      "file": "wger/nutrition/api/views.py",
+      "quote": "    @action(detail=True)\n    def nutritional_values(self, request, pk):\n        \"\"\"\n        Return an overview of the nutritional plan's values\n        \"\"\"\n        return Response(MealItem.objects.get(pk=pk).get_nutritional_values())",
+      "line_start": 398,
+      "line_end": 403,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 3
+   },
+   {
+    "id": "F004",
+    "route_ids": [
+     "GET/POST /config/<pk>/edit"
+    ],
+    "title": "GET/POST /config/<pk>/edit: GymConfigUpdateView declares permission_required = 'config.change_gymconfig', but it only\u2026",
+    "cwe": "CWE-862",
+    "claim": "GymConfigUpdateView declares permission_required = 'config.change_gymconfig', but it only inherits WgerFormMixin and UpdateView. permission_required is honoured exclusively by PermissionRequiredMixin / WgerPermissionMixin, neither of which is in the MRO, and there is no LoginRequiredMixin. An anonymous visitor can open the form and change the installation-wide default gym, which on save reassigns every user without a gym to that gym and creates GymUserConfig records (see GymConfig.save).",
+    "request_shape": "GET/POST /config/1/edit (pk is ignored, get_object always returns GymConfig pk=1) with field default_gym=<gym id>, no authentication required.",
+    "evidence": [
+     {
+      "file": "wger/config/views/gym_config.py",
+      "quote": "class GymConfigUpdateView(WgerFormMixin, UpdateView):\n    \"\"\"\n    Generic view to edit the gym config table\n    \"\"\"\n\n    model = GymConfig\n    fields = ('default_gym',)\n    permission_required = 'config.change_gymconfig'\n    success_url = reverse_lazy('gym:gym:list')\n    title = gettext_lazy('Edit')\n\n    def get_object(self):\n        \"\"\"\n        Return the only gym config object\n        \"\"\"\n        return GymConfig.objects.get(pk=1)",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 4
+   },
+   {
+    "id": "F005",
+    "route_ids": [
+     "GET /api/v2/routine/{pk}/structure/ (also /logs/, /stats/, /date-sequence-display/, /date-sequence-gym/)"
+    ],
+    "title": "GET /api/v2/routine/{pk}/structure/ (also /logs/, /stats/, /date-sequence-display/, /date-sequence-gym/): Each action reads the shared cache using a key derived only from the routine pk and retur\u2026",
+    "cwe": "CWE-639",
+    "claim": "Each action reads the shared cache using a key derived only from the routine pk and returns the cached payload before ever calling self.get_object(). Ownership is enforced only by RoutinePermission.has_object_permission, which runs inside get_object(); on a cache hit it is never evaluated. Once the legitimate owner has warmed the cache, any authenticated user can request another user's private routine structure, logs and statistics by pk.",
+    "request_shape": "GET /api/v2/routine/<victim_routine_id>/structure/ (or /logs/, /stats/) authenticated as any user, after the owner has fetched the same URL once.",
+    "evidence": [
+     {
+      "file": "wger/manager/api/views.py",
+      "quote": "    @action(detail=True)\n    def structure(self, request, pk):\n        \"\"\"\n        Return the full object structure of the routine.\n        \"\"\"\n        cache_key = CacheKeyMapper.routine_api_structure_key(pk)\n        cached_data = cache.get(cache_key)\n        if cached_data is not None:\n            return Response(cached_data)\n\n        out = RoutineStructureSerializer(self.get_object()).data\n        cache.set(cache_key, out, settings.WGER_SETTINGS['ROUTINE_CACHE_TTL'])\n        return Response(out)",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 5
+   },
+   {
+    "id": "F006",
+    "route_ids": [
+     "POST /email/gym/<gym_pk>/ (EmailListFormPreview, _save stage)"
+    ],
+    "title": "POST /email/gym/<gym_pk>/ (EmailListFormPreview, _save stage): The only authorization for this FormPreview lives in get_context() (gym match + mailer.ch\u2026",
+    "cwe": "CWE-862",
+    "claim": "The only authorization for this FormPreview lives in get_context() (gym match + mailer.change_log), which is executed solely for the preview stage. parse_params() just loads the Gym from the URL, and done() performs the state-changing work - creating a mailer.Log row for the gym and CronEntry rows for every member's email - without re-checking the caller's gym or permission. A gym trainer of gym A can POST the save stage directly for gym B and queue a bulk email to gym B's members under their own account.",
+    "request_shape": "POST to the FormPreview URL for gym_pk=B with the form fields (subject, body) plus the save-stage marker, authenticated as a trainer of a different gym.",
+    "evidence": [
+     {
+      "file": "wger/mailer/views/gym.py",
+      "quote": "    def done(self, request, cleaned_data):\n        \"\"\"\n        Collect appropriate emails and save to database to send for later\n        \"\"\"\n        emails = []\n\n        # Select all users in the gym\n        for member in Gym.objects.get_members(self.gym.pk):\n            if member.email:\n                emails.append(member.email)",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 6
+   },
+   {
+    "id": "F007",
+    "route_ids": [
+     "GET /user/<user_pk>/trainer-login"
+    ],
+    "title": "GET /user/<user_pk>/trainer-login: The 'changing between trainers or managers is not allowed' rule is bound to request.user,\u2026",
+    "cwe": "CWE-863",
+    "claim": "The 'changing between trainers or managers is not allowed' rule is bound to request.user, not to the original trainer identity stored in session['trainer.identity']. A trainer who first impersonates an ordinary member (allowed, same gym) is now request.user without gym.gym_trainer, so the guard is skipped, and they can call trainer-login for a gym manager account of the same gym; django_login() then switches them to that account and, because the target is an admin, deletes the trainer.identity marker, leaving them as a full gym administrator.",
+    "request_shape": "1) GET /user/<member_pk>/trainer-login as a trainer; 2) GET /user/<gym_manager_pk>/trainer-login while impersonating the member.",
+    "evidence": [
+     {
+      "file": "wger/core/views/user.py",
+      "quote": "    user = get_object_or_404(User, pk=user_pk)\n    orig_user_pk = request.user.pk\n\n    # No changing if identity is not set\n    if not request.user.has_perm('gym.gym_trainer') and not request.session.get('trainer.identity'):\n        return HttpResponseForbidden()\n\n    # Changing between trainers or managers is not allowed\n    if request.user.has_perm('gym.gym_trainer') and (\n        user.has_perm('gym.gym_trainer')\n        or user.has_perm('gym.manage_gym')\n        or user.has_perm('gym.manage_gyms')\n    ):\n        return HttpResponseForbidden()",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 7
+   },
+   {
+    "id": "F008",
+    "route_ids": [
+     "POST /api/v2/measurement/"
+    ],
+    "title": "POST /api/v2/measurement/: Read access is scoped by category__user=self.request.user, but the viewset is a plain Mod\u2026",
+    "cwe": "CWE-639",
+    "claim": "Read access is scoped by category__user=self.request.user, but the viewset is a plain ModelViewSet with only IsAuthenticated and has no perform_create (unlike CategoryViewSet) and no owner-object check, so the submitted category foreign key is trusted as-is. A user can create measurement entries (and then list them through their own queryset) inside another user's measurement category, corrupting that user's data.",
+    "request_shape": "POST /api/v2/measurement/ {\"category\": <victim category id>, \"value\": 80, \"date\": \"2024-01-01\"} authenticated as an ordinary user.",
+    "evidence": [
+     {
+      "file": "wger/measurements/api/views.py",
+      "quote": "class MeasurementViewSet(viewsets.ModelViewSet):\n    \"\"\"\n    API endpoint for measurements\n    \"\"\"\n\n    permission_classes = [IsAuthenticated]\n    serializer_class = MeasurementSerializer\n    is_private = True\n    ordering_fields = '__all__'\n    filterset_class = MeasurementEntryFilterSet\n\n    def get_queryset(self):\n        \"\"\"\n        Only allow access to appropriate objects\n        \"\"\"\n        # REST API generation\n        if getattr(self, 'swagger_fake_view', False):\n            return Measurement.objects.none()\n\n        return Measurement.objects.filter(category__user=self.request.user)",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 8
+   },
+   {
+    "id": "F009",
+    "route_ids": [
+     "GET/POST /nutrition/unit-to-ingredient/<pk>/delete/ and /nutrition/unit-to-ingredient/<pk>/edit/"
+    ],
+    "title": "GET/POST /nutrition/unit-to-ingredient/<pk>/delete/ and /nutrition/unit-to-ingredient/<pk>/edit/: Both the update and the delete views are guarded by the add permission ('nutrition.add_in\u2026",
+    "cwe": "CWE-863",
+    "claim": "Both the update and the delete views are guarded by the add permission ('nutrition.add_ingredientweightunit') instead of change/delete permissions. A user who is only supposed to add ingredient weight units can therefore modify or delete existing IngredientWeightUnit rows (global nutrition data) they were never granted rights over.",
+    "request_shape": "DELETE/POST /nutrition/unit-to-ingredient/<pk>/delete/ (or POST /edit/) authenticated as a user holding only nutrition.add_ingredientweightunit.",
+    "evidence": [
+     {
+      "file": "wger/nutrition/views/unit_ingredient.py",
+      "quote": "class WeightUnitIngredientDeleteView(\n    WgerDeleteMixin,\n    LoginRequiredMixin,\n    PermissionRequiredMixin,\n    DeleteView,\n):\n    \"\"\"\n    Generic view to delete a weight unit to ingredient entry\n    \"\"\"\n\n    model = IngredientWeightUnit\n    title = gettext_lazy('Delete?')\n    permission_required = 'nutrition.add_ingredientweightunit'",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 9
+   },
+   {
+    "id": "F010",
+    "route_ids": [
+     "POST /api/v2/register/"
+    ],
+    "title": "POST /api/v2/register/: The viewset was designed to be restricted to users flagged with userprofile.can_add_user \u2026",
+    "cwe": "CWE-862",
+    "claim": "The viewset was designed to be restricted to users flagged with userprofile.can_add_user via the AllowRegisterUser permission, but that permission class is commented out, so the endpoint accepts registrations from any caller (the default WgerPermission treats it as public) and creates active accounts plus tokens regardless of the can_add_user flag.",
+    "request_shape": "POST /api/v2/register/ with username/email/password fields as an anonymous or ordinary user; no can_add_user flag required.",
+    "evidence": [
+     {
+      "file": "wger/core/api/views.py",
+      "quote": "class UserAPIRegistrationViewSet(viewsets.ViewSet):\n    \"\"\"\n    API endpoint\n    \"\"\"\n\n    # permission_classes = (AllowRegisterUser,)\n    serializer_class = UserRegistrationSerializer\n    throttle_scope = 'registration'",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 10
+   }
+  ],
+  "ledger": {
+   "total": 0,
+   "cleared": 0,
+   "flagged": 0,
+   "unsure": 0,
+   "missing": 0
+  },
+  "calls": [
+   {
+    "label": "single",
+    "model": "subq-savant-latest",
+    "response_id": "resp_01a285f81a4d75ba82744208f8c86639",
+    "input_tokens": 122574,
+    "cached_tokens": 0,
+    "output_tokens": 20542,
+    "reasoning_tokens": 17096,
+    "latency_s": 238.829000000027,
+    "cost_usd": 0.0225284,
+    "ok": true,
+    "error": null
+   }
+  ],
+  "cost_usd": 0.022528,
+  "wall_s": 256.67,
+  "status": "ok",
+  "error": null
+ }
+}

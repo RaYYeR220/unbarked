@@ -1,0 +1,4216 @@
+{
+ "case": {
+  "id": "frangoteam-FUXA-ghsa-8ghr-w65f-j3qr",
+  "repo": "https://github.com/frangoteam/FUXA",
+  "language": "javascript",
+  "framework": "express",
+  "vulnerable_commit": "7b2088eaae2be318d962dcba34bfc7a7f26837bd",
+  "fixed_commit": "3c945a03f9942fd45a793ab7e3c2d1f1b15b93bf",
+  "advisory_url": "https://github.com/advisories/GHSA-8ghr-w65f-j3qr",
+  "fix_url": "https://github.com/frangoteam/FUXA/commit/3c945a03f9942fd45a793ab7e3c2d1f1b15b93bf",
+  "affected_routes": [
+   "POST /api/scheduler",
+   "DELETE /api/scheduler"
+  ],
+  "root_files": [
+   "server/api/scheduler/index.js"
+  ],
+  "expected_cwes": [
+   "CWE-862"
+  ]
+ },
+ "kind": "vuln",
+ "run": {
+  "run_id": "frangoteam-FUXA-ghsa-8ghr-w65f-j3qr-vuln",
+  "arm": "rag-fork",
+  "repo": "https://github.com/frangoteam/FUXA",
+  "commit": "7b2088eaae2be318d962dcba34bfc7a7f26837bd",
+  "pack": {
+   "repo": "https://github.com/frangoteam/FUXA",
+   "commit": "7b2088eaae2be318d962dcba34bfc7a7f26837bd",
+   "tier": 1,
+   "files": 394,
+   "total_tokens": 714037,
+   "dropped": {
+    "ext": 1119,
+    "vendored": 42,
+    "test": 9,
+    "locale": 6
+   },
+   "over_budget": false,
+   "unmatched_files": [],
+   "unmatched_done": false
+  },
+  "auth_model": {
+   "principals": [
+    "anonymous visitor (no token; server may still mint a guest JWT)",
+    "guest (JWT id 'guest' or groups ['guest'])",
+    "authenticated user (valid x-access-token JWT)",
+    "admin (groups -1 or 255)",
+    "API-key holder (x-api-key header; granted admin groups)",
+    "Node-RED flow/service (functionGlobalContext fuxa)",
+    "socket.io client (JWT passed in handshake query token)"
+   ],
+   "roles": [
+    "guest",
+    "Viewer (1)",
+    "Operator (2)",
+    "Engineer (4)",
+    "Supervisor (8)",
+    "Manager (16)",
+    "F (32)",
+    "G (64)",
+    "Administrator (128)",
+    "custom Role id (when settings.userRole is enabled)",
+    "numeric permission bitmask (low 8 bits enabled, high 8 bits show)",
+    "permissionRoles.show / permissionRoles.enabled"
+   ],
+   "ownership": "",
+   "guards": [],
+   "route_patterns": [
+    {
+     "regex": "(?m)^\\s*(?:[A-Za-z_$][\\w$]*\\s*\\.\\s*)*(get|post|put|delete|patch)\\s*\\(\\s*['\"]([^'\"]+)['\"]",
+     "globs": [
+      "server/**"
+     ],
+     "method_group": 1,
+     "path_group": 2,
+     "note": "Express HTTP verb route registration: <app>.<method>('/path', ...). Captures the HTTP method and the literal path."
+    },
+    {
+     "regex": "(?m)^\\s*(?:[A-Za-z_$][\\w$]*\\s*\\.\\s*)*use\\s*\\(\\s*['\"]([^'\"]+)['\"]",
+     "globs": [
+      "server/**"
+     ],
+     "method_group": null,
+     "path_group": 1,
+     "note": "Express mounting/static registration with a literal path: <app>.use('/path', ...). Captures the mount path."
+    },
+    {
+     "regex": "(?m)^\\s*socket\\s*\\.\\s*on\\s*\\(\\s*(?:Events\\.IoEventTypes\\.)?([A-Z_][A-Z0-9_]*)",
+     "globs": [
+      "server/runtime/index.js"
+     ],
+     "method_group": null,
+     "path_group": 1,
+     "note": "Socket.io operation handler: socket.on(<event>, ...). Captures the event constant."
+    },
+    {
+     "regex": "(?m)^\\s*(?:runtime\\.io|io)\\s*\\.\\s*on\\s*\\(\\s*['\"]([^'\"]+)['\"]",
+     "globs": [
+      "server/runtime/index.js",
+      "server/runtime/scheduler/scheduler-service.js"
+     ],
+     "method_group": null,
+     "path_group": 1,
+     "note": "Socket.io server connection handler: io.on('connection', ...) or runtime.io.on('connection', ...). Captures the event name."
+    },
+    {
+     "regex": "(?m)^\\s*\\{\\s*path:\\s*'([^']*)'[^}]*\\}",
+     "globs": [
+      "client/src/app/app.routing.ts"
+     ],
+     "method_group": null,
+     "path_group": 1,
+     "note": "Angular client route object in app.routing.ts: { path: '...', component: ... }. Captures the path."
+    }
+   ],
+   "route_files": [
+    "server/api/index.js",
+    "server/api/alarms/index.js",
+    "server/api/apikeys/index.js",
+    "server/api/auth/index.js",
+    "server/api/command/index.js",
+    "server/api/daq/index.js",
+    "server/api/diagnose/index.js",
+    "server/api/plugins/index.js",
+    "server/api/projects/index.js",
+    "server/api/reports/reports.service.ts",
+    "server/api/resources/index.js",
+    "server/api/scheduler/index.js",
+    "server/api/scripts/index.js",
+    "server/api/users/index.js",
+    "server/main.js",
+    "server/runtime/index.js",
+    "server/runtime/scheduler/scheduler-service.js",
+    "server/integrations/node-red/index.js",
+    "client/src/app/app.routing.ts"
+   ],
+   "notes": "test"
+  },
+  "routes": [
+   {
+    "id": "R0001",
+    "method": null,
+    "path": "",
+    "file": "client/src/app/app.routing.ts",
+    "line": 26,
+    "decl": "{ path: '', component: HomeComponent},//, canActivate: [AuthGuard] },"
+   },
+   {
+    "id": "R0002",
+    "method": null,
+    "path": "home",
+    "file": "client/src/app/app.routing.ts",
+    "line": 27,
+    "decl": "{ path: 'home', component: HomeComponent},//, canActivate: [AuthGuard] },"
+   },
+   {
+    "id": "R0003",
+    "method": null,
+    "path": "home/:viewName",
+    "file": "client/src/app/app.routing.ts",
+    "line": 28,
+    "decl": "{ path: 'home/:viewName', component: HomeComponent},//, canActivate: [AuthGuard] },"
+   },
+   {
+    "id": "R0004",
+    "method": null,
+    "path": "editor",
+    "file": "client/src/app/app.routing.ts",
+    "line": 29,
+    "decl": "{ path: 'editor', component: EditorComponent, canActivate: [AuthGuard]},"
+   },
+   {
+    "id": "R0005",
+    "method": null,
+    "path": "lab",
+    "file": "client/src/app/app.routing.ts",
+    "line": 30,
+    "decl": "{ path: 'lab', component: LabComponent, canActivate: [AuthGuard] },"
+   },
+   {
+    "id": "R0006",
+    "method": null,
+    "path": "device",
+    "file": "client/src/app/app.routing.ts",
+    "line": 31,
+    "decl": "{ path: 'device', component: DeviceComponent, canActivate: [AuthGuard] },"
+   },
+   {
+    "id": "R0007",
+    "method": null,
+    "path": "users",
+    "file": "client/src/app/app.routing.ts",
+    "line": 33,
+    "decl": "{ path: 'users', component: UsersComponent, canActivate: [AuthGuard] },"
+   },
+   {
+    "id": "R0008",
+    "method": null,
+    "path": "userRoles",
+    "file": "client/src/app/app.routing.ts",
+    "line": 34,
+    "decl": "{ path: 'userRoles', component: UsersRolesComponent, canActivate: [AuthGuard] },"
+   },
+   {
+    "id": "R0009",
+    "method": null,
+    "path": "alarms",
+    "file": "client/src/app/app.routing.ts",
+    "line": 35,
+    "decl": "{ path: 'alarms', component: AlarmViewComponent, canActivate: [AuthGuard] },"
+   },
+   {
+    "id": "R0010",
+    "method": null,
+    "path": "messages",
+    "file": "client/src/app/app.routing.ts",
+    "line": 36,
+    "decl": "{ path: 'messages', component: AlarmListComponent, canActivate: [AuthGuard] },"
+   },
+   {
+    "id": "R0011",
+    "method": null,
+    "path": "notifications",
+    "file": "client/src/app/app.routing.ts",
+    "line": 37,
+    "decl": "{ path: 'notifications', component: NotificationListComponent, canActivate: [AuthGuard] },"
+   },
+   {
+    "id": "R0012",
+    "method": null,
+    "path": "scripts",
+    "file": "client/src/app/app.routing.ts",
+    "line": 38,
+    "decl": "{ path: 'scripts', component: ScriptListComponent, canActivate: [AuthGuard] },"
+   },
+   {
+    "id": "R0013",
+    "method": null,
+    "path": "reports",
+    "file": "client/src/app/app.routing.ts",
+    "line": 39,
+    "decl": "{ path: 'reports', component: ReportListComponent, canActivate: [AuthGuard] },"
+   },
+   {
+    "id": "R0014",
+    "method": null,
+    "path": "language",
+    "file": "client/src/app/app.routing.ts",
+    "line": 40,
+    "decl": "{ path: 'language', component: LanguageTextListComponent, canActivate: [AuthGuard] },"
+   },
+   {
+    "id": "R0015",
+    "method": null,
+    "path": "logs",
+    "file": "client/src/app/app.routing.ts",
+    "line": 41,
+    "decl": "{ path: 'logs', component: LogsViewComponent, canActivate: [AuthGuard] },"
+   },
+   {
+    "id": "R0016",
+    "method": null,
+    "path": "events",
+    "file": "client/src/app/app.routing.ts",
+    "line": 42,
+    "decl": "{ path: 'events', component: LogsViewComponent, canActivate: [AuthGuard] },"
+   },
+   {
+    "id": "R0017",
+    "method": null,
+    "path": "view",
+    "file": "client/src/app/app.routing.ts",
+    "line": 43,
+    "decl": "{ path: 'view', component: ViewComponent },"
+   },
+   {
+    "id": "R0018",
+    "method": null,
+    "path": "mapsLocations",
+    "file": "client/src/app/app.routing.ts",
+    "line": 44,
+    "decl": "{ path: 'mapsLocations', component: MapsLocationListComponent, canActivate: [AuthGuard] },"
+   },
+   {
+    "id": "R0019",
+    "method": null,
+    "path": "flows",
+    "file": "client/src/app/app.routing.ts",
+    "line": 45,
+    "decl": "{ path: 'flows', component: NodeRedFlowsComponent, canActivate: [AuthGuard] },"
+   },
+   {
+    "id": "R0020",
+    "method": null,
+    "path": "apikeys",
+    "file": "client/src/app/app.routing.ts",
+    "line": 46,
+    "decl": "{ path: 'apikeys', component: ApiKeysListComponent, canActivate: [AuthGuard] },"
+   },
+   {
+    "id": "R0021",
+    "method": null,
+    "path": "plugins",
+    "file": "client/src/app/app.routing.ts",
+    "line": 47,
+    "decl": "{ path: 'plugins', component: PluginsListComponent, canActivate: [AuthGuard] },"
+   },
+   {
+    "id": "R0022",
+    "method": null,
+    "path": "**",
+    "file": "client/src/app/app.routing.ts",
+    "line": 50,
+    "decl": "{ path: '**', redirectTo: '' }"
+   },
+   {
+    "id": "R0023",
+    "method": "GET",
+    "path": "/api/alarms",
+    "file": "server/api/alarms/index.js",
+    "line": 31,
+    "decl": "alarmsApp.get(\"/api/alarms\", secureFnc, function(req, res) {"
+   },
+   {
+    "id": "R0024",
+    "method": "GET",
+    "path": "/api/alarmsHistory",
+    "file": "server/api/alarms/index.js",
+    "line": 61,
+    "decl": "alarmsApp.get(\"/api/alarmsHistory\", secureFnc, function(req, res) {"
+   },
+   {
+    "id": "R0025",
+    "method": "POST",
+    "path": "/api/alarmack",
+    "file": "server/api/alarms/index.js",
+    "line": 89,
+    "decl": "alarmsApp.post(\"/api/alarmack\", secureFnc, function(req, res, next) {"
+   },
+   {
+    "id": "R0026",
+    "method": "POST",
+    "path": "/api/alarmsClear",
+    "file": "server/api/alarms/index.js",
+    "line": 110,
+    "decl": "alarmsApp.post(\"/api/alarmsClear\", secureFnc, function(req, res, next) {"
+   },
+   {
+    "id": "R0027",
+    "method": "GET",
+    "path": "/api/apikeys",
+    "file": "server/api/apikeys/index.js",
+    "line": 31,
+    "decl": "apiKeysApp.get(\"/api/apikeys\", secureFnc, function(req, res) {"
+   },
+   {
+    "id": "R0028",
+    "method": "POST",
+    "path": "/api/apikeys",
+    "file": "server/api/apikeys/index.js",
+    "line": 60,
+    "decl": "apiKeysApp.post(\"/api/apikeys\", secureFnc, function(req, res, next) {"
+   },
+   {
+    "id": "R0029",
+    "method": "DELETE",
+    "path": "/api/apikeys",
+    "file": "server/api/apikeys/index.js",
+    "line": 85,
+    "decl": "apiKeysApp.delete(\"/api/apikeys\", secureFnc, function(req, res, next) {"
+   },
+   {
+    "id": "R0030",
+    "method": "POST",
+    "path": "/api/signin",
+    "file": "server/api/auth/index.js",
+    "line": 100,
+    "decl": "authApp.post('/api/signin', function (req, res, next) {"
+   },
+   {
+    "id": "R0031",
+    "method": "POST",
+    "path": "/api/refresh",
+    "file": "server/api/auth/index.js",
+    "line": 143,
+    "decl": "authApp.post('/api/refresh', async function (req, res, next) {"
+   },
+   {
+    "id": "R0032",
+    "method": "POST",
+    "path": "/api/signout",
+    "file": "server/api/auth/index.js",
+    "line": 200,
+    "decl": "authApp.post('/api/signout', function (req, res, next) {"
+   },
+   {
+    "id": "R0033",
+    "method": "GET",
+    "path": "/api/download",
+    "file": "server/api/command/index.js",
+    "line": 33,
+    "decl": "commandApp.get('/api/download', secureFnc, function(req, res){"
+   },
+   {
+    "id": "R0034",
+    "method": "GET",
+    "path": "/api/getTagValue",
+    "file": "server/api/command/index.js",
+    "line": 76,
+    "decl": "commandApp.get(\"/api/getTagValue\", secureFnc, async function (req, res, next) {"
+   },
+   {
+    "id": "R0035",
+    "method": "POST",
+    "path": "/api/setTagValue",
+    "file": "server/api/command/index.js",
+    "line": 120,
+    "decl": "commandApp.post(\"/api/setTagValue\", secureFnc, async function (req, res, next) {"
+   },
+   {
+    "id": "R0036",
+    "method": "GET",
+    "path": "/api/daq",
+    "file": "server/api/daq/index.js",
+    "line": 32,
+    "decl": "daqApp.get(\"/api/daq\", secureFnc, function(req, res) {"
+   },
+   {
+    "id": "R0037",
+    "method": "GET",
+    "path": "/api/logsdir",
+    "file": "server/api/diagnose/index.js",
+    "line": 33,
+    "decl": "diagnoseApp.get('/api/logsdir', secureFnc, function (req, res) {"
+   },
+   {
+    "id": "R0038",
+    "method": "GET",
+    "path": "/api/logs",
+    "file": "server/api/diagnose/index.js",
+    "line": 62,
+    "decl": "diagnoseApp.get('/api/logs', secureFnc, function (req, res) {"
+   },
+   {
+    "id": "R0039",
+    "method": "GET",
+    "path": "/api/reportsdir",
+    "file": "server/api/diagnose/index.js",
+    "line": 109,
+    "decl": "diagnoseApp.get('/api/reportsdir', secureFnc, function (req, res) {"
+   },
+   {
+    "id": "R0040",
+    "method": "POST",
+    "path": "/api/sendmail",
+    "file": "server/api/diagnose/index.js",
+    "line": 140,
+    "decl": "diagnoseApp.post(\"/api/sendmail\", secureFnc, function (req, res, next) {"
+   },
+   {
+    "id": "R0041",
+    "method": "GET",
+    "path": "/api/version",
+    "file": "server/api/index.js",
+    "line": 102,
+    "decl": "apiApp.get('/api/version', function (req, res) {"
+   },
+   {
+    "id": "R0042",
+    "method": "GET",
+    "path": "/api/settings",
+    "file": "server/api/index.js",
+    "line": 109,
+    "decl": "apiApp.get('/api/settings', function (req, res) {"
+   },
+   {
+    "id": "R0043",
+    "method": "POST",
+    "path": "/api/settings",
+    "file": "server/api/index.js",
+    "line": 131,
+    "decl": "apiApp.post(\"/api/settings\", authMiddleware, function(req, res, next) {"
+   },
+   {
+    "id": "R0044",
+    "method": "POST",
+    "path": "/api/heartbeat",
+    "file": "server/api/index.js",
+    "line": 188,
+    "decl": "apiApp.post('/api/heartbeat', authMiddleware, function (req, res) {"
+   },
+   {
+    "id": "R0045",
+    "method": "GET",
+    "path": "/api/plugins",
+    "file": "server/api/plugins/index.js",
+    "line": 30,
+    "decl": "pluginsApp.get(\"/api/plugins\", secureFnc, function (req, res) {"
+   },
+   {
+    "id": "R0046",
+    "method": "POST",
+    "path": "/api/plugins",
+    "file": "server/api/plugins/index.js",
+    "line": 61,
+    "decl": "pluginsApp.post(\"/api/plugins\", secureFnc, function (req, res, next) {"
+   },
+   {
+    "id": "R0047",
+    "method": "DELETE",
+    "path": "/api/plugins",
+    "file": "server/api/plugins/index.js",
+    "line": 87,
+    "decl": "pluginsApp.delete(\"/api/plugins\", secureFnc, function (req, res, next) {"
+   },
+   {
+    "id": "R0048",
+    "method": "GET",
+    "path": "/api/project",
+    "file": "server/api/projects/index.js",
+    "line": 36,
+    "decl": "prjApp.get(\"/api/project\", secureFnc, function(req, res) {"
+   },
+   {
+    "id": "R0049",
+    "method": "POST",
+    "path": "/api/project",
+    "file": "server/api/projects/index.js",
+    "line": 64,
+    "decl": "prjApp.post(\"/api/project\", secureFnc, function(req, res, next) {"
+   },
+   {
+    "id": "R0050",
+    "method": "POST",
+    "path": "/api/projectData",
+    "file": "server/api/projects/index.js",
+    "line": 92,
+    "decl": "prjApp.post(\"/api/projectData\", secureFnc, function(req, res, next) {"
+   },
+   {
+    "id": "R0051",
+    "method": "GET",
+    "path": "/api/projectdemo",
+    "file": "server/api/projects/index.js",
+    "line": 120,
+    "decl": "prjApp.get(\"/api/projectdemo\", secureFnc, function (req, res) {"
+   },
+   {
+    "id": "R0052",
+    "method": "GET",
+    "path": "/api/device",
+    "file": "server/api/projects/index.js",
+    "line": 136,
+    "decl": "prjApp.get(\"/api/device\", secureFnc, function(req, res) {"
+   },
+   {
+    "id": "R0053",
+    "method": "POST",
+    "path": "/api/device",
+    "file": "server/api/projects/index.js",
+    "line": 168,
+    "decl": "prjApp.post(\"/api/device\", secureFnc, function(req, res, next) {"
+   },
+   {
+    "id": "R0054",
+    "method": "POST",
+    "path": "/api/upload",
+    "file": "server/api/projects/index.js",
+    "line": 194,
+    "decl": "prjApp.post('/api/upload', secureFnc, function (req, res) {"
+   },
+   {
+    "id": "R0055",
+    "method": "GET",
+    "path": "/api/reportsQuery",
+    "file": "server/api/reports/reports.service.ts",
+    "line": 33,
+    "decl": "reportsApp.get('/api/reportsQuery', this.secureFnc, (req: Request, res: Response) => {"
+   },
+   {
+    "id": "R0056",
+    "method": "POST",
+    "path": "/api/reportBuild",
+    "file": "server/api/reports/reports.service.ts",
+    "line": 87,
+    "decl": "reportsApp.post(\"/api/reportBuild\", this.secureFnc, (req, res, next) => {"
+   },
+   {
+    "id": "R0057",
+    "method": "POST",
+    "path": "/api/reportRemoveFile",
+    "file": "server/api/reports/reports.service.ts",
+    "line": 112,
+    "decl": "reportsApp.post(\"/api/reportRemoveFile\", this.secureFnc, (req, res, next) => {"
+   },
+   {
+    "id": "R0058",
+    "method": "GET",
+    "path": "/api/resources/images",
+    "file": "server/api/resources/index.js",
+    "line": 37,
+    "decl": "resourcesApp.get('/api/resources/images', secureFnc, function (req, res) {"
+   },
+   {
+    "id": "R0059",
+    "method": "GET",
+    "path": "/api/resources/resources",
+    "file": "server/api/resources/index.js",
+    "line": 74,
+    "decl": "resourcesApp.get('/api/resources/resources', secureFnc, function (req, res) {"
+   },
+   {
+    "id": "R0060",
+    "method": "POST",
+    "path": "/api/resources/remove",
+    "file": "server/api/resources/index.js",
+    "line": 111,
+    "decl": "resourcesApp.post('/api/resources/remove', secureFnc, function (req, res) {"
+   },
+   {
+    "id": "R0061",
+    "method": "GET",
+    "path": "/api/resources/generateImage",
+    "file": "server/api/resources/index.js",
+    "line": 146,
+    "decl": "resourcesApp.get('/api/resources/generateImage', secureFnc, function (req, res) {"
+   },
+   {
+    "id": "R0062",
+    "method": "GET",
+    "path": "/api/resources/templates",
+    "file": "server/api/resources/index.js",
+    "line": 182,
+    "decl": "resourcesApp.get(\"/api/resources/templates\", secureFnc, function (req, res) {"
+   },
+   {
+    "id": "R0063",
+    "method": "POST",
+    "path": "/api/resources/template",
+    "file": "server/api/resources/index.js",
+    "line": 215,
+    "decl": "resourcesApp.post('/api/resources/template', secureFnc, function (req, res) {"
+   },
+   {
+    "id": "R0064",
+    "method": "DELETE",
+    "path": "/api/resources/templates",
+    "file": "server/api/resources/index.js",
+    "line": 239,
+    "decl": "resourcesApp.delete(\"/api/resources/templates\", secureFnc, function (req, res, next) {"
+   },
+   {
+    "id": "R0065",
+    "method": "GET",
+    "path": "/api/resources/widgets",
+    "file": "server/api/resources/index.js",
+    "line": 263,
+    "decl": "resourcesApp.get('/api/resources/widgets', secureFnc, function (req, res) {"
+   },
+   {
+    "id": "R0066",
+    "method": "POST",
+    "path": "/api/resources/removeWidget",
+    "file": "server/api/resources/index.js",
+    "line": 303,
+    "decl": "resourcesApp.post('/api/resources/removeWidget', secureFnc, function (req, res) {"
+   },
+   {
+    "id": "R0067",
+    "method": "GET",
+    "path": "/api/scheduler",
+    "file": "server/api/scheduler/index.js",
+    "line": 29,
+    "decl": "schedulerApp.get(\"/api/scheduler\", secureFnc, function(req, res) {"
+   },
+   {
+    "id": "R0068",
+    "method": "POST",
+    "path": "/api/scheduler",
+    "file": "server/api/scheduler/index.js",
+    "line": 53,
+    "decl": "schedulerApp.post(\"/api/scheduler\", secureFnc, function(req, res) {"
+   },
+   {
+    "id": "R0069",
+    "method": "DELETE",
+    "path": "/api/scheduler",
+    "file": "server/api/scheduler/index.js",
+    "line": 102,
+    "decl": "schedulerApp.delete(\"/api/scheduler\", secureFnc, function(req, res) {"
+   },
+   {
+    "id": "R0070",
+    "method": "POST",
+    "path": "/api/runscript",
+    "file": "server/api/scripts/index.js",
+    "line": 33,
+    "decl": "scriptsApp.post(\"/api/runscript\", secureFnc, function (req, res, next) {"
+   },
+   {
+    "id": "R0071",
+    "method": "POST",
+    "path": "/api/runSysFunction",
+    "file": "server/api/scripts/index.js",
+    "line": 64,
+    "decl": "scriptsApp.post(\"/api/runSysFunction\", secureFnc, async function (req, res, next) {"
+   },
+   {
+    "id": "R0072",
+    "method": "GET",
+    "path": "/api/users",
+    "file": "server/api/users/index.js",
+    "line": 31,
+    "decl": "usersApp.get(\"/api/users\", secureFnc, function(req, res) {"
+   },
+   {
+    "id": "R0073",
+    "method": "POST",
+    "path": "/api/users",
+    "file": "server/api/users/index.js",
+    "line": 62,
+    "decl": "usersApp.post(\"/api/users\", secureFnc, function(req, res, next) {"
+   },
+   {
+    "id": "R0074",
+    "method": "DELETE",
+    "path": "/api/users",
+    "file": "server/api/users/index.js",
+    "line": 87,
+    "decl": "usersApp.delete(\"/api/users\", secureFnc, function(req, res, next) {"
+   },
+   {
+    "id": "R0075",
+    "method": "GET",
+    "path": "/api/roles",
+    "file": "server/api/users/index.js",
+    "line": 112,
+    "decl": "usersApp.get(\"/api/roles\", secureFnc, function(req, res) {"
+   },
+   {
+    "id": "R0076",
+    "method": "POST",
+    "path": "/api/roles",
+    "file": "server/api/users/index.js",
+    "line": 141,
+    "decl": "usersApp.post(\"/api/roles\", secureFnc, function(req, res, next) {"
+   },
+   {
+    "id": "R0077",
+    "method": "DELETE",
+    "path": "/api/roles",
+    "file": "server/api/users/index.js",
+    "line": 166,
+    "decl": "usersApp.delete(\"/api/roles\", secureFnc, function(req, res, next) {"
+   },
+   {
+    "id": "R0078",
+    "method": "DELETE",
+    "path": "token",
+    "file": "server/integrations/node-red/index.js",
+    "line": 203,
+    "decl": "cleanUrl.searchParams.delete('token');"
+   },
+   {
+    "id": "R0079",
+    "method": null,
+    "path": "/nodered",
+    "file": "server/integrations/node-red/index.js",
+    "line": 219,
+    "decl": "app.use('/nodered', allowDashboard, RED.httpAdmin);"
+   },
+   {
+    "id": "R0080",
+    "method": null,
+    "path": "/dashboard",
+    "file": "server/integrations/node-red/index.js",
+    "line": 220,
+    "decl": "app.use('/dashboard', allowDashboard, RED.httpNode);"
+   },
+   {
+    "id": "R0081",
+    "method": "GET",
+    "path": "/fuxa/devices",
+    "file": "server/integrations/node-red/index.js",
+    "line": 223,
+    "decl": ""
+   },
+   {
+    "id": "R0082",
+    "method": "GET",
+    "path": "/fuxa/scripts",
+    "file": "server/integrations/node-red/index.js",
+    "line": 237,
+    "decl": ""
+   },
+   {
+    "id": "R0083",
+    "method": "GET",
+    "path": "/fuxa/views",
+    "file": "server/integrations/node-red/index.js",
+    "line": 247,
+    "decl": ""
+   },
+   {
+    "id": "R0084",
+    "method": "GET",
+    "path": "/fuxa/alarms",
+    "file": "server/integrations/node-red/index.js",
+    "line": 258,
+    "decl": ""
+   },
+   {
+    "id": "R0085",
+    "method": "GET",
+    "path": "*",
+    "file": "server/integrations/node-red/index.js",
+    "line": 274,
+    "decl": "app.get('*', (req, res, next) => {"
+   },
+   {
+    "id": "R0086",
+    "method": null,
+    "path": "/",
+    "file": "server/main.js",
+    "line": 354,
+    "decl": "app.use('/', express.static(settings.httpStatic));"
+   },
+   {
+    "id": "R0087",
+    "method": null,
+    "path": "/home",
+    "file": "server/main.js",
+    "line": 355,
+    "decl": "app.use('/home', express.static(settings.httpStatic));"
+   },
+   {
+    "id": "R0088",
+    "method": null,
+    "path": "/home/:viewName",
+    "file": "server/main.js",
+    "line": 356,
+    "decl": "app.use('/home/:viewName', express.static(settings.httpStatic));"
+   },
+   {
+    "id": "R0089",
+    "method": null,
+    "path": "/lab",
+    "file": "server/main.js",
+    "line": 357,
+    "decl": "app.use('/lab', express.static(settings.httpStatic));"
+   },
+   {
+    "id": "R0090",
+    "method": null,
+    "path": "/editor",
+    "file": "server/main.js",
+    "line": 358,
+    "decl": "app.use('/editor', express.static(settings.httpStatic));"
+   },
+   {
+    "id": "R0091",
+    "method": null,
+    "path": "/device",
+    "file": "server/main.js",
+    "line": 359,
+    "decl": "app.use('/device', express.static(settings.httpStatic));"
+   },
+   {
+    "id": "R0092",
+    "method": null,
+    "path": "/rodevice",
+    "file": "server/main.js",
+    "line": 360,
+    "decl": "app.use('/rodevice', express.static(settings.httpStatic));"
+   },
+   {
+    "id": "R0093",
+    "method": null,
+    "path": "/users",
+    "file": "server/main.js",
+    "line": 361,
+    "decl": "app.use('/users', express.static(settings.httpStatic));"
+   },
+   {
+    "id": "R0094",
+    "method": null,
+    "path": "/view",
+    "file": "server/main.js",
+    "line": 362,
+    "decl": "app.use('/view', express.static(settings.httpStatic));"
+   },
+   {
+    "id": "R0095",
+    "method": null,
+    "path": "/",
+    "file": "server/main.js",
+    "line": 363,
+    "decl": "app.use('/' + settings.httpUploadFileStatic, express.static(settings.uploadFileDir));"
+   },
+   {
+    "id": "R0096",
+    "method": null,
+    "path": "/_images",
+    "file": "server/main.js",
+    "line": 364,
+    "decl": "app.use('/_images', express.static(settings.imagesFileDir));"
+   },
+   {
+    "id": "R0097",
+    "method": null,
+    "path": "/_widgets",
+    "file": "server/main.js",
+    "line": 365,
+    "decl": "app.use('/_widgets', express.static(settings.widgetsFileDir));"
+   },
+   {
+    "id": "R0098",
+    "method": null,
+    "path": "/snapshots",
+    "file": "server/main.js",
+    "line": 366,
+    "decl": "app.use('/snapshots', express.static(settings.webcamSnapShotsDir))"
+   },
+   {
+    "id": "R0099",
+    "method": null,
+    "path": "/api-docs",
+    "file": "server/main.js",
+    "line": 406,
+    "decl": "app.use('/api-docs', swaggerUi.serve, swaggerUi.setup(swaggerDocument));"
+   },
+   {
+    "id": "R0100",
+    "method": null,
+    "path": "/",
+    "file": "server/main.js",
+    "line": 481,
+    "decl": "app.use('/', FUXA.httpApi);"
+   },
+   {
+    "id": "R0101",
+    "method": null,
+    "path": "connection",
+    "file": "server/runtime/index.js",
+    "line": 108,
+    "decl": ""
+   },
+   {
+    "id": "R0102",
+    "method": null,
+    "path": "DEVICE_STATUS",
+    "file": "server/runtime/index.js",
+    "line": 142,
+    "decl": "socket.on(Events.IoEventTypes.DEVICE_STATUS, (message) => {"
+   },
+   {
+    "id": "R0103",
+    "method": null,
+    "path": "DEVICE_PROPERTY",
+    "file": "server/runtime/index.js",
+    "line": 153,
+    "decl": "socket.on(Events.IoEventTypes.DEVICE_PROPERTY, (message) => {"
+   },
+   {
+    "id": "R0104",
+    "method": null,
+    "path": "DEVICE_VALUES",
+    "file": "server/runtime/index.js",
+    "line": 179,
+    "decl": "socket.on(Events.IoEventTypes.DEVICE_VALUES, (message) => {"
+   },
+   {
+    "id": "R0105",
+    "method": null,
+    "path": "DEVICE_BROWSE",
+    "file": "server/runtime/index.js",
+    "line": 198,
+    "decl": "socket.on(Events.IoEventTypes.DEVICE_BROWSE, (message) => {"
+   },
+   {
+    "id": "R0106",
+    "method": null,
+    "path": "DEVICE_NODE_ATTRIBUTE",
+    "file": "server/runtime/index.js",
+    "line": 219,
+    "decl": "socket.on(Events.IoEventTypes.DEVICE_NODE_ATTRIBUTE, (message) => {"
+   },
+   {
+    "id": "R0107",
+    "method": null,
+    "path": "DAQ_QUERY",
+    "file": "server/runtime/index.js",
+    "line": 237,
+    "decl": "socket.on(Events.IoEventTypes.DAQ_QUERY, (msg) => {"
+   },
+   {
+    "id": "R0108",
+    "method": null,
+    "path": "ALARMS_STATUS",
+    "file": "server/runtime/index.js",
+    "line": 273,
+    "decl": "socket.on(Events.IoEventTypes.ALARMS_STATUS, (message) => {"
+   },
+   {
+    "id": "R0109",
+    "method": null,
+    "path": "HOST_INTERFACES",
+    "file": "server/runtime/index.js",
+    "line": 279,
+    "decl": "socket.on(Events.IoEventTypes.HOST_INTERFACES, (message) => {"
+   },
+   {
+    "id": "R0110",
+    "method": null,
+    "path": "DEVICE_WEBAPI_REQUEST",
+    "file": "server/runtime/index.js",
+    "line": 301,
+    "decl": "socket.on(Events.IoEventTypes.DEVICE_WEBAPI_REQUEST, (message) => {"
+   },
+   {
+    "id": "R0111",
+    "method": null,
+    "path": "DEVICE_TAGS_REQUEST",
+    "file": "server/runtime/index.js",
+    "line": 327,
+    "decl": "socket.on(Events.IoEventTypes.DEVICE_TAGS_REQUEST, (message) => {"
+   },
+   {
+    "id": "R0112",
+    "method": null,
+    "path": "DEVICE_TAGS_SUBSCRIBE",
+    "file": "server/runtime/index.js",
+    "line": 347,
+    "decl": "socket.on(Events.IoEventTypes.DEVICE_TAGS_SUBSCRIBE, (message) => {"
+   },
+   {
+    "id": "R0113",
+    "method": null,
+    "path": "DEVICE_TAGS_UNSUBSCRIBE",
+    "file": "server/runtime/index.js",
+    "line": 360,
+    "decl": "socket.on(Events.IoEventTypes.DEVICE_TAGS_UNSUBSCRIBE, (message) => {"
+   },
+   {
+    "id": "R0114",
+    "method": null,
+    "path": "DEVICE_ENABLE",
+    "file": "server/runtime/index.js",
+    "line": 366,
+    "decl": "socket.on(Events.IoEventTypes.DEVICE_ENABLE, (message) => {"
+   },
+   {
+    "id": "R0115",
+    "method": null,
+    "path": "connection",
+    "file": "server/runtime/scheduler/scheduler-service.js",
+    "line": 36,
+    "decl": "runtime.io.on('connection', (socket) => {"
+   },
+   {
+    "id": "R0116",
+    "method": "GET",
+    "path": "device-readonly (DEVICE_READONLY route)",
+    "file": "client/src/app/app.routing.ts:32",
+    "line": 32,
+    "decl": "{ path: DEVICE_READONLY, component: DeviceComponent, canActivate: [AuthGuard] },"
+   }
+  ],
+  "verdicts": [
+   {
+    "route_id": "R0001",
+    "status": "cleared",
+    "invariant": "Anonymous/guest visitors may open the HMI viewer, but the project payload they receive (views, navigation, widgets) must already be filtered to what their principal is permitted to see.",
+    "enforcement": [
+     {
+      "file": "server/api/projects/index.js",
+      "quote": "        prjApp.get(\"/api/project\", secureFnc, function(req, res) {\n            const permission = checkGroupsFnc(req);\n            runtime.project.getProject(req.userId, permission).then(result => {",
+      "line_start": 37,
+      "line_end": 39,
+      "verified": true
+     }
+    ],
+    "violation": "",
+    "request_shape": "",
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0002",
+    "status": "cleared",
+    "invariant": "Anonymous/guest visitors may open the HMI viewer, but only receive the permission-filtered project.",
+    "enforcement": [
+     {
+      "file": "server/api/projects/index.js",
+      "quote": "        prjApp.get(\"/api/project\", secureFnc, function(req, res) {\n            const permission = checkGroupsFnc(req);\n            runtime.project.getProject(req.userId, permission).then(result => {",
+      "line_start": 37,
+      "line_end": 39,
+      "verified": true
+     }
+    ],
+    "violation": "",
+    "request_shape": "",
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0003",
+    "status": "cleared",
+    "invariant": "A named view is only rendered with data the server already filtered for the requesting principal.",
+    "enforcement": [
+     {
+      "file": "server/api/projects/index.js",
+      "quote": "        prjApp.get(\"/api/project\", secureFnc, function(req, res) {\n            const permission = checkGroupsFnc(req);\n            runtime.project.getProject(req.userId, permission).then(result => {",
+      "line_start": 37,
+      "line_end": 39,
+      "verified": true
+     }
+    ],
+    "violation": "",
+    "request_shape": "",
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0004",
+    "status": "cleared",
+    "invariant": "Editor pages are reachable only by an admin (or when security is disabled); non-admin cannot enter.",
+    "enforcement": [
+     {
+      "file": "client/src/app/auth.guard.ts",
+      "quote": "        if (!this.projectService.isSecurityEnabled()) {\n            return of(true);\n        }\n        if (this.authService.isAdmin()) {\n            return of(true);\n        }",
+      "line_start": 23,
+      "line_end": 30,
+      "verified": true
+     },
+     {
+      "file": "client/src/app/auth.guard.ts",
+      "quote": "                            if (result) {\n                                if (this.authService.isAdmin()) {\n                                    return of(true);\n                                }\n                            }",
+      "line_start": 54,
+      "line_end": 58,
+      "verified": true
+     }
+    ],
+    "violation": "",
+    "request_shape": "",
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0005",
+    "status": "cleared",
+    "invariant": "Only admin (or unsecured deployment) enters the lab editor.",
+    "enforcement": [
+     {
+      "file": "client/src/app/auth.guard.ts",
+      "quote": "        if (!this.projectService.isSecurityEnabled()) {\n            return of(true);\n        }\n        if (this.authService.isAdmin()) {\n            return of(true);\n        }",
+      "line_start": 23,
+      "line_end": 30,
+      "verified": true
+     }
+    ],
+    "violation": "",
+    "request_shape": "",
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0006",
+    "status": "cleared",
+    "invariant": "Only admin (or unsecured deployment) enters the device editor.",
+    "enforcement": [
+     {
+      "file": "client/src/app/auth.guard.ts",
+      "quote": "        if (!this.projectService.isSecurityEnabled()) {\n            return of(true);\n        }\n        if (this.authService.isAdmin()) {\n            return of(true);\n        }",
+      "line_start": 23,
+      "line_end": 30,
+      "verified": true
+     }
+    ],
+    "violation": "",
+    "request_shape": "",
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0007",
+    "status": "cleared",
+    "invariant": "Only admin (or unsecured deployment) reaches user management, and the backing /api/users handlers independently require admin permission.",
+    "enforcement": [
+     {
+      "file": "client/src/app/auth.guard.ts",
+      "quote": "        if (!this.projectService.isSecurityEnabled()) {\n            return of(true);\n        }\n        if (this.authService.isAdmin()) {\n            return of(true);\n        }",
+      "line_start": 23,
+      "line_end": 30,
+      "verified": true
+     }
+    ],
+    "violation": "",
+    "request_shape": "",
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0008",
+    "status": "cleared",
+    "invariant": "Only admin (or unsecured deployment) manages roles.",
+    "enforcement": [
+     {
+      "file": "client/src/app/auth.guard.ts",
+      "quote": "        if (!this.projectService.isSecurityEnabled()) {\n            return of(true);\n        }\n        if (this.authService.isAdmin()) {\n            return of(true);\n        }",
+      "line_start": 23,
+      "line_end": 30,
+      "verified": true
+     }
+    ],
+    "violation": "",
+    "request_shape": "",
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0009",
+    "status": "cleared",
+    "invariant": "Alarm page access is gated; alarm values themselves are filtered by the API using the caller's permission.",
+    "enforcement": [
+     {
+      "file": "client/src/app/auth.guard.ts",
+      "quote": "        if (!this.projectService.isSecurityEnabled()) {\n            return of(true);\n        }\n        if (this.authService.isAdmin()) {\n            return of(true);\n        }",
+      "line_start": 23,
+      "line_end": 30,
+      "verified": true
+     }
+    ],
+    "violation": "",
+    "request_shape": "",
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0010",
+    "status": "cleared",
+    "invariant": "Alarm configuration page is admin-only.",
+    "enforcement": [
+     {
+      "file": "client/src/app/auth.guard.ts",
+      "quote": "        if (!this.projectService.isSecurityEnabled()) {\n            return of(true);\n        }\n        if (this.authService.isAdmin()) {\n            return of(true);\n        }",
+      "line_start": 23,
+      "line_end": 30,
+      "verified": true
+     }
+    ],
+    "violation": "",
+    "request_shape": "",
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0011",
+    "status": "cleared",
+    "invariant": "Notification configuration page is admin-only.",
+    "enforcement": [
+     {
+      "file": "client/src/app/auth.guard.ts",
+      "quote": "        if (!this.projectService.isSecurityEnabled()) {\n            return of(true);\n        }\n        if (this.authService.isAdmin()) {\n            return of(true);\n        }",
+      "line_start": 23,
+      "line_end": 30,
+      "verified": true
+     }
+    ],
+    "violation": "",
+    "request_shape": "",
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0012",
+    "status": "cleared",
+    "invariant": "Script management page is admin-only; the /api/runscript endpoint additionally checks the script's own permission server-side.",
+    "enforcement": [
+     {
+      "file": "client/src/app/auth.guard.ts",
+      "quote": "        if (!this.projectService.isSecurityEnabled()) {\n            return of(true);\n        }\n        if (this.authService.isAdmin()) {\n            return of(true);\n        }",
+      "line_start": 23,
+      "line_end": 30,
+      "verified": true
+     }
+    ],
+    "violation": "",
+    "request_shape": "",
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0013",
+    "status": "cleared",
+    "invariant": "Report configuration page is admin-only.",
+    "enforcement": [
+     {
+      "file": "client/src/app/auth.guard.ts",
+      "quote": "        if (!this.projectService.isSecurityEnabled()) {\n            return of(true);\n        }\n        if (this.authService.isAdmin()) {\n            return of(true);\n        }",
+      "line_start": 23,
+      "line_end": 30,
+      "verified": true
+     }
+    ],
+    "violation": "",
+    "request_shape": "",
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0014",
+    "status": "cleared",
+    "invariant": "Language/text management page is admin-only.",
+    "enforcement": [
+     {
+      "file": "client/src/app/auth.guard.ts",
+      "quote": "        if (!this.projectService.isSecurityEnabled()) {\n            return of(true);\n        }\n        if (this.authService.isAdmin()) {\n            return of(true);\n        }",
+      "line_start": 23,
+      "line_end": 30,
+      "verified": true
+     }
+    ],
+    "violation": "",
+    "request_shape": "",
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0015",
+    "status": "cleared",
+    "invariant": "Diagnostic log page is admin-only in the client, and /api/logs requires admin permission server-side.",
+    "enforcement": [
+     {
+      "file": "client/src/app/auth.guard.ts",
+      "quote": "        if (!this.projectService.isSecurityEnabled()) {\n            return of(true);\n        }\n        if (this.authService.isAdmin()) {\n            return of(true);\n        }",
+      "line_start": 23,
+      "line_end": 30,
+      "verified": true
+     }
+    ],
+    "violation": "",
+    "request_shape": "",
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0016",
+    "status": "cleared",
+    "invariant": "Event log page is admin-only.",
+    "enforcement": [
+     {
+      "file": "client/src/app/auth.guard.ts",
+      "quote": "        if (!this.projectService.isSecurityEnabled()) {\n            return of(true);\n        }\n        if (this.authService.isAdmin()) {\n            return of(true);\n        }",
+      "line_start": 23,
+      "line_end": 30,
+      "verified": true
+     }
+    ],
+    "violation": "",
+    "request_shape": "",
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0017",
+    "status": "cleared",
+    "invariant": "The /view page is a public HMI viewer like /home; content is limited to the permission-filtered project the server returns.",
+    "enforcement": [
+     {
+      "file": "server/api/projects/index.js",
+      "quote": "        prjApp.get(\"/api/project\", secureFnc, function(req, res) {\n            const permission = checkGroupsFnc(req);\n            runtime.project.getProject(req.userId, permission).then(result => {",
+      "line_start": 37,
+      "line_end": 39,
+      "verified": true
+     }
+    ],
+    "violation": "",
+    "request_shape": "",
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0018",
+    "status": "cleared",
+    "invariant": "Maps location management is admin-only.",
+    "enforcement": [
+     {
+      "file": "client/src/app/auth.guard.ts",
+      "quote": "        if (!this.projectService.isSecurityEnabled()) {\n            return of(true);\n        }\n        if (this.authService.isAdmin()) {\n            return of(true);\n        }",
+      "line_start": 23,
+      "line_end": 30,
+      "verified": true
+     }
+    ],
+    "violation": "",
+    "request_shape": "",
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0019",
+    "status": "cleared",
+    "invariant": "Node-RED flows page is admin-only; the Node-RED admin editor itself also requires a valid token or API key.",
+    "enforcement": [
+     {
+      "file": "client/src/app/auth.guard.ts",
+      "quote": "        if (!this.projectService.isSecurityEnabled()) {\n            return of(true);\n        }\n        if (this.authService.isAdmin()) {\n            return of(true);\n        }",
+      "line_start": 23,
+      "line_end": 30,
+      "verified": true
+     }
+    ],
+    "violation": "",
+    "request_shape": "",
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0020",
+    "status": "cleared",
+    "invariant": "API-key management page is admin-only, and the /api/apikeys handlers re-check admin permission server-side.",
+    "enforcement": [
+     {
+      "file": "client/src/app/auth.guard.ts",
+      "quote": "        if (!this.projectService.isSecurityEnabled()) {\n            return of(true);\n        }\n        if (this.authService.isAdmin()) {\n            return of(true);\n        }",
+      "line_start": 23,
+      "line_end": 30,
+      "verified": true
+     }
+    ],
+    "violation": "",
+    "request_shape": "",
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0021",
+    "status": "cleared",
+    "invariant": "Plugin management page is admin-only; /api/plugins also requires admin permission.",
+    "enforcement": [
+     {
+      "file": "client/src/app/auth.guard.ts",
+      "quote": "        if (!this.projectService.isSecurityEnabled()) {\n            return of(true);\n        }\n        if (this.authService.isAdmin()) {\n            return of(true);\n        }",
+      "line_start": 23,
+      "line_end": 30,
+      "verified": true
+     }
+    ],
+    "violation": "",
+    "request_shape": "",
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0022",
+    "status": "cleared",
+    "invariant": "Unknown paths only redirect to the public home route; nothing privileged is disclosed or invoked.",
+    "enforcement": [
+     {
+      "file": "client/src/app/app.routing.ts",
+      "quote": "    { path: '**', redirectTo: '' }",
+      "line_start": 50,
+      "line_end": 50,
+      "verified": true
+     }
+    ],
+    "violation": "",
+    "request_shape": "",
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0023",
+    "status": "cleared",
+    "invariant": "Any authenticated/guest principal may read alarm values, but the manager must return only alarms whose configured permission admits the caller's permission; the caller's permission is derived server-side from the token, never from the request body.",
+    "enforcement": [
+     {
+      "file": "server/api/alarms/index.js",
+      "quote": "                    var filter = req.query.filter ? JSON.parse(req.query.filter) : null;\n                    var result = runtime.alarmsMgr.getAlarmsValues(filter, permission);",
+      "line_start": 36,
+      "line_end": 37,
+      "verified": true
+     }
+    ],
+    "violation": "",
+    "request_shape": "",
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0024",
+    "status": "cleared",
+    "invariant": "Alarm history is returned only for alarms the caller's server-derived permission allows.",
+    "enforcement": [
+     {
+      "file": "server/api/alarms/index.js",
+      "quote": "                runtime.alarmsMgr.getAlarmsHistory(req.query, permission).then(result => {",
+      "line_start": 66,
+      "line_end": 66,
+      "verified": true
+     }
+    ],
+    "violation": "",
+    "request_shape": "",
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0025",
+    "status": "cleared",
+    "invariant": "A caller may acknowledge only alarms their permission admits; the principal is taken from the verified token (req.userId), not from the body.",
+    "enforcement": [
+     {
+      "file": "server/api/alarms/index.js",
+      "quote": "                runtime.alarmsMgr.setAlarmAck(req.body.params, req.userId, permission).then(function(data) {",
+      "line_start": 94,
+      "line_end": 94,
+      "verified": true
+     }
+    ],
+    "violation": "",
+    "request_shape": "",
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0026",
+    "status": "cleared",
+    "invariant": "Clearing alarm data is an administrative action; only admin may perform it.",
+    "enforcement": [
+     {
+      "file": "server/api/alarms/index.js",
+      "quote": "            } else if (!authJwt.haveAdminPermission(permission)) {\n                res.status(401).json({error:\"unauthorized_error\", message: \"Unauthorized!\"});\n                runtime.logger.error(\"api post alarms: Unauthorized\");",
+      "line_start": 113,
+      "line_end": 113,
+      "verified": true
+     }
+    ],
+    "violation": "",
+    "request_shape": "",
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0027",
+    "status": "cleared",
+    "invariant": "API keys are secrets usable as admin-equivalent credentials; only admin may list them.",
+    "enforcement": [
+     {
+      "file": "server/api/apikeys/index.js",
+      "quote": "            } else if (!authJwt.haveAdminPermission(permission)) {\n                res.status(401).json({error:\"unauthorized_error\", message: \"Unauthorized!\"});\n                runtime.logger.error(\"api get apikeys: Unauthorized!\");",
+      "line_start": 34,
+      "line_end": 34,
+      "verified": true
+     }
+    ],
+    "violation": "",
+    "request_shape": "",
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0028",
+    "status": "cleared",
+    "invariant": "Only admin may mint API keys (which the middleware treats as admin).",
+    "enforcement": [
+     {
+      "file": "server/api/apikeys/index.js",
+      "quote": "            } else if (!authJwt.haveAdminPermission(permission)) {\n                res.status(401).json({error:\"unauthorized_error\", message: \"Unauthorized!\"});\n                runtime.logger.error(\"api post apikeys: Unauthorized\");",
+      "line_start": 63,
+      "line_end": 63,
+      "verified": true
+     }
+    ],
+    "violation": "",
+    "request_shape": "",
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0029",
+    "status": "cleared",
+    "invariant": "Only admin may revoke API keys.",
+    "enforcement": [
+     {
+      "file": "server/api/apikeys/index.js",
+      "quote": "            } else if (!authJwt.haveAdminPermission(permission)) {\n                res.status(401).json({error:\"unauthorized_error\", message: \"Unauthorized!\"});\n                runtime.logger.error(\"api delete apikeys: Unauthorized\");",
+      "line_start": 88,
+      "line_end": 88,
+      "verified": true
+     }
+    ],
+    "violation": "",
+    "request_shape": "",
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0030",
+    "status": "cleared",
+    "invariant": "Only a caller presenting valid credentials may receive a user token; anyone may attempt sign-in.",
+    "enforcement": [
+     {
+      "file": "server/api/auth/index.js",
+      "quote": "        authApp.post('/api/signin', function (req, res, next) {\n            runtime.users.findOne(req.body).then(function (userInfo) {\n                if (userInfo && userInfo.length && userInfo[0].password) {\n                    if (bcrypt.compareSync(req.body.password, userInfo[0].password)) {",
+      "line_start": 100,
+      "line_end": 104,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0031",
+    "status": "cleared",
+    "invariant": "Only the holder of a valid, non-expired refresh cookie of type 'refresh' may mint a new access token.",
+    "enforcement": [
+     {
+      "file": "server/api/auth/index.js",
+      "quote": "                const decoded = jwt.verify(refreshToken, secretCode);\n                if (decoded?.type !== 'refresh') {\n                    clearRefreshCookie(res);\n                    return res.status(401).json({ status: 'error', message: 'Invalid refresh token' });\n                }",
+      "line_start": 155,
+      "line_end": 159,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0032",
+    "status": "cleared",
+    "invariant": "Sign-out only clears the caller's own refresh cookie; there is no protected object to act on.",
+    "enforcement": [
+     {
+      "file": "server/api/auth/index.js",
+      "quote": "        authApp.post('/api/signout', function (req, res, next) {\n            if (enableRefreshCookieAuth) {\n                clearRefreshCookie(res);\n            }\n            res.status(204).end();\n        });",
+      "line_start": 200,
+      "line_end": 205,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0033",
+    "status": "cleared",
+    "invariant": "Only an admin may download generated report files.",
+    "enforcement": [
+     {
+      "file": "server/api/command/index.js",
+      "quote": "            } else if (!authJwt.haveAdminPermission(permission)) {\n                res.status(401).json({error:\"unauthorized_error\", message: \"Unauthorized!\"});\n                runtime.logger.error(\"api post command: Unauthorized\");\n            } else {",
+      "line_start": 35,
+      "line_end": 38,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0034",
+    "status": "cleared",
+    "invariant": "Only an admin (or a caller authorized through a named script) may read arbitrary tag values by id.",
+    "enforcement": [
+     {
+      "file": "server/api/command/index.js",
+      "quote": "            } else if (!authJwt.haveAdminPermission(permission) && !runtime.scriptsMgr.isAuthorisedByScriptName(req.query.sourceScriptName, permission)) {\n                res.status(401).json({error:\"unauthorized_error\", message: \"Unauthorized!\"});\n                runtime.logger.error(\"api get getTagValue: Unauthorized\");\n            } else {",
+      "line_start": 78,
+      "line_end": 81,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0035",
+    "status": "cleared",
+    "invariant": "Only an admin may write tag values through the REST API.",
+    "enforcement": [
+     {
+      "file": "server/api/command/index.js",
+      "quote": "            } else if (!authJwt.haveAdminPermission(permission)) {\n                res.status(401).json({error:\"unauthorized_error\", message: \"Unauthorized!\"});\n                runtime.logger.error(\"api post setTagValue: Unauthorized\");\n            } else {",
+      "line_start": 122,
+      "line_end": 125,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0036",
+    "status": "flagged",
+    "invariant": "Reading a tag's current value or DAQ history by caller-supplied tag id must require the same authorization as other tag reads (admin or script-authorized principal), not just a valid/guest token.",
+    "enforcement": [],
+    "violation": "The handler applies only `secureFnc` (which mints a guest JWT for callers with no token) and then reads any tag id from the request without a permission check or tag filter, so an anonymous/guest principal can read live values and stored history of every tag.",
+    "request_shape": "GET /api/daq?query={\"sids\":[\"<anyTagId>\"],\"from\":0,\"to\":1} with no x-access-token header",
+    "evidence": [
+     {
+      "file": "server/api/daq/index.js",
+      "quote": "        daqApp.get(\"/api/daq\", secureFnc, function(req, res) {\n            try {\n                if (req.query && req.query.query) {\n                    var query = JSON.parse(req.query.query);\n                    var dbfncs = [];\n                    for (let i = 0; i < query.sids.length; i++) {\n                        if (query.to === query.from) {  // current values\n                            dbfncs.push([runtime.devices.getTagValue(query.sids[i], true)]);\n                        } else {                        // from history\n                            dbfncs.push(runtime.daqStorage.getNodeValues(query.sids[i], query.from, query.to));\n                        }\n                    }",
+      "line_start": 32,
+      "line_end": 43,
+      "verified": true
+     }
+    ],
+    "siblings": [
+     "R0034",
+     "R0035"
+    ]
+   },
+   {
+    "route_id": "R0037",
+    "status": "cleared",
+    "invariant": "Only an admin may list the server log directory.",
+    "enforcement": [
+     {
+      "file": "server/api/diagnose/index.js",
+      "quote": "            } else if (!authJwt.haveAdminPermission(permission)) {\n                res.status(401).json({ error: \"unauthorized_error\", message: \"Unauthorized!\" });\n                runtime.logger.error(\"api get logsdir: Unauthorized!\");\n            } else {",
+      "line_start": 35,
+      "line_end": 38,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0038",
+    "status": "cleared",
+    "invariant": "Only an admin may download server log files.",
+    "enforcement": [
+     {
+      "file": "server/api/diagnose/index.js",
+      "quote": "            } else if (!authJwt.haveAdminPermission(permission)) {\n                res.status(401).json({ error: \"unauthorized_error\", message: \"Unauthorized!\" });\n                runtime.logger.error(\"api get logs: Unauthorized!\");\n            } else {",
+      "line_start": 64,
+      "line_end": 67,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0039",
+    "status": "cleared",
+    "invariant": "Only an admin may list generated report files for a report.",
+    "enforcement": [
+     {
+      "file": "server/api/diagnose/index.js",
+      "quote": "            } else if (!authJwt.haveAdminPermission(permission)) {\n                res.status(401).json({ error: \"unauthorized_error\", message: \"Unauthorized!\" });\n                runtime.logger.error(\"api get reportdir: Unauthorized!\");\n            } else {",
+      "line_start": 111,
+      "line_end": 114,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0040",
+    "status": "cleared",
+    "invariant": "Only an admin may make the server send mail with supplied SMTP settings.",
+    "enforcement": [
+     {
+      "file": "server/api/diagnose/index.js",
+      "quote": "            } else if (!authJwt.haveAdminPermission(permission)) {\n                res.status(401).json({error:\"unauthorized_error\", message: \"Unauthorized!\"});\n                runtime.logger.error(\"api post sendmail: Unauthorized\");\n            } else {",
+      "line_start": 142,
+      "line_end": 145,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0041",
+    "status": "cleared",
+    "invariant": "The version string is public information and acts on no user object.",
+    "enforcement": [
+     {
+      "file": "server/api/index.js",
+      "quote": "            apiApp.get('/api/version', function (req, res) {\n                res.json(version);\n            });",
+      "line_start": 102,
+      "line_end": 104,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0042",
+    "status": "cleared",
+    "invariant": "The pre-login bootstrap endpoint may be read anonymously but must not return credentials or signing secrets.",
+    "enforcement": [
+     {
+      "file": "server/api/index.js",
+      "quote": "                    let tosend = JSON.parse(JSON.stringify(runtime.settings));\n                    delete tosend.secretCode;\n                    if (tosend.smtp) {\n                        delete tosend.smtp.password;\n                    }\n                    if (tosend.daqstore?.credentials) {\n                        delete tosend.daqstore.credentials;\n                    }",
+      "line_start": 111,
+      "line_end": 118,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0043",
+    "status": "cleared",
+    "invariant": "Only an admin may change global server settings (including security toggles).",
+    "enforcement": [
+     {
+      "file": "server/api/index.js",
+      "quote": "                } else if (!authJwt.haveAdminPermission(permission)) {\n                    res.status(401).json({error:\"unauthorized_error\", message: \"Unauthorized!\"});\n                    runtime.logger.error(\"api post settings: Unauthorized\");\n                } else {",
+      "line_start": 134,
+      "line_end": 137,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0044",
+    "status": "cleared",
+    "invariant": "A heartbeat may only refresh a token for an authenticated principal; guests cannot escalate through it.",
+    "enforcement": [
+     {
+      "file": "server/api/index.js",
+      "quote": "                if (req.body.params) {\n\n                    if (!req.isAuthenticated) {\n                        // guest \u2192 NON puo rinnovare token\n                        return res.status(200).json({\n                            message: 'guest'\n                        });\n                    }\n\n                    const token = authJwt.getNewTokenFromRequest(req);",
+      "line_start": 196,
+      "line_end": 206,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0045",
+    "status": "cleared",
+    "invariant": "Only an admin may list installed/available plugins.",
+    "enforcement": [
+     {
+      "file": "server/api/plugins/index.js",
+      "quote": "            } else if (!authJwt.haveAdminPermission(permission)) {\n                res.status(401).json({ error: \"unauthorized_error\", message: \"Unauthorized!\" });\n                runtime.logger.error(\"api get plugins: Unauthorized!\");\n            } else {",
+      "line_start": 32,
+      "line_end": 35,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0046",
+    "status": "cleared",
+    "invariant": "Only an admin may install a plugin.",
+    "enforcement": [
+     {
+      "file": "server/api/plugins/index.js",
+      "quote": "            } else if (!authJwt.haveAdminPermission(permission)) {\n                res.status(401).json({ error: \"unauthorized_error\", message: \"Unauthorized!\" });\n                runtime.logger.error(\"api post plugins: Unauthorized\");\n            } else {",
+      "line_start": 63,
+      "line_end": 66,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0047",
+    "status": "cleared",
+    "invariant": "Only an admin may remove a plugin.",
+    "enforcement": [
+     {
+      "file": "server/api/plugins/index.js",
+      "quote": "            } else if (!authJwt.haveAdminPermission(permission)) {\n                res.status(401).json({ error: \"unauthorized_error\", message: \"Unauthorized!\" });\n                runtime.logger.error(\"api delete plugins: Unauthorized\");\n            } else {",
+      "line_start": 89,
+      "line_end": 92,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0048",
+    "status": "cleared",
+    "invariant": "Any authenticated/guest viewer may receive only the HMI project portions their permission allows.",
+    "enforcement": [
+     {
+      "file": "server/api/projects/index.js",
+      "quote": "        prjApp.get(\"/api/project\", secureFnc, function(req, res) {\n            const permission = checkGroupsFnc(req);\n            runtime.project.getProject(req.userId, permission).then(result => {",
+      "line_start": 36,
+      "line_end": 38,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0049",
+    "status": "cleared",
+    "invariant": "Only an admin may overwrite the whole project.",
+    "enforcement": [
+     {
+      "file": "server/api/projects/index.js",
+      "quote": "            } else if (!authJwt.haveAdminPermission(permission)) {\n                res.status(401).json({error:\"unauthorized_error\", message: \"Unauthorized!\"});\n                runtime.logger.error(\"api post project: Unauthorized\");\n            } else {",
+      "line_start": 66,
+      "line_end": 69,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0050",
+    "status": "cleared",
+    "invariant": "Only an admin may mutate project data (device/view/script/etc.) through the command endpoint.",
+    "enforcement": [
+     {
+      "file": "server/api/projects/index.js",
+      "quote": "            } else if (!authJwt.haveAdminPermission(permission)) {\n                res.status(401).json({error:\"unauthorized_error\", message: \"Unauthorized!\"});\n                runtime.logger.error(\"api post projectData: Unauthorized\");\n            } else {",
+      "line_start": 94,
+      "line_end": 97,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0051",
+    "status": "cleared",
+    "invariant": "The demo project is static sample data, not a user-owned object.",
+    "enforcement": [
+     {
+      "file": "server/api/projects/index.js",
+      "quote": "        prjApp.get(\"/api/projectdemo\", secureFnc, function (req, res) {\n            const data = runtime.project.getProjectDemo();\n            if (data) {\n                res.json(data);",
+      "line_start": 120,
+      "line_end": 123,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0052",
+    "status": "cleared",
+    "invariant": "Only an admin may read device security properties (connection credentials).",
+    "enforcement": [
+     {
+      "file": "server/api/projects/index.js",
+      "quote": "            } else if (!authJwt.haveAdminPermission(permission)) {\n                res.status(401).json({error:\"unauthorized_error\", message: \"Unauthorized!\"});\n                runtime.logger.error(\"api get device: Unauthorized\");\n            } else {",
+      "line_start": 138,
+      "line_end": 141,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0053",
+    "status": "cleared",
+    "invariant": "Only an admin may change device security properties.",
+    "enforcement": [
+     {
+      "file": "server/api/projects/index.js",
+      "quote": "            } else if (!authJwt.haveAdminPermission(permission)) {\n                res.status(401).json({error:\"unauthorized_error\", message: \"Unauthorized!\"});\n                runtime.logger.error(\"api post device: Unauthorized\");\n            } else {",
+      "line_start": 170,
+      "line_end": 173,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0054",
+    "status": "cleared",
+    "invariant": "Only an admin may upload resource files into the server's upload directory.",
+    "enforcement": [
+     {
+      "file": "server/api/projects/index.js",
+      "quote": "            } else if (!authJwt.haveAdminPermission(permission)) {\n                res.status(401).json({error:\"unauthorized_error\", message: \"Unauthorized!\"});\n                runtime.logger.error(\"api get device: Unauthorized\");\n                return;\n            }",
+      "line_start": 198,
+      "line_end": 202,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0055",
+    "status": "flagged",
+    "invariant": "Listing generated reports (file names, report names, timestamps) is a report-resource read and must require the same admin permission as building or deleting report files.",
+    "enforcement": [],
+    "violation": "The handler computes the caller's groups but only checks for HTTP 403; it never calls haveAdminPermission, so a guest/anonymous caller (secureFnc mints a guest JWT) can enumerate every report file in the reports directory. Its siblings reportBuild and reportRemoveFile do require admin groups.",
+    "request_shape": "GET /api/reportsQuery?query={\"count\":1000} with no x-access-token header",
+    "evidence": [
+     {
+      "file": "server/api/reports/reports.service.ts",
+      "quote": "        reportsApp.get('/api/reportsQuery', this.secureFnc, (req: Request, res: Response) => {\n            var groups = this.checkGroupsFnc(req);\n\t\t\t if (res.statusCode === 403) {\n                this.runtime.logger.error('api get alarms: Tocken Expired');\n            } else {\n                try {\n                    var filter = JSON.parse(req.query.query as string) as ReportsFilterType;",
+      "line_start": 33,
+      "line_end": 39,
+      "verified": true
+     }
+    ],
+    "siblings": [
+     "R0056",
+     "R0057"
+    ]
+   },
+   {
+    "route_id": "R0056",
+    "status": "cleared",
+    "invariant": "Only an admin may force generation of a report.",
+    "enforcement": [
+     {
+      "file": "server/api/reports/reports.service.ts",
+      "quote": "            } else if (authJwt.adminGroups.indexOf(groups) === -1 ) {\n                res.status(401).json({error:\"unauthorized_error\", message: \"Unauthorized!\"});\n                this.runtime.logger.error(\"api post reportBuild: Unauthorized\");\n            } else {",
+      "line_start": 91,
+      "line_end": 94,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0057",
+    "status": "cleared",
+    "invariant": "Only an admin may delete a generated report file.",
+    "enforcement": [
+     {
+      "file": "server/api/reports/reports.service.ts",
+      "quote": "            } else if (authJwt.adminGroups.indexOf(groups) === -1 ) {\n                res.status(401).json({error:\"unauthorized_error\", message: \"Unauthorized!\"});\n                this.runtime.logger.error(\"api post reportRemoveFile: Unauthorized\");\n            } else {",
+      "line_start": 116,
+      "line_end": 119,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0058",
+    "status": "cleared",
+    "invariant": "Only an administrator may list server image resources.",
+    "enforcement": [
+     {
+      "file": "server/api/resources/index.js",
+      "quote": "            const permission = checkGroupsFnc(req);\n            if (res.statusCode === 403) {\n                runtime.logger.error(\"api get resources/images: Tocken Expired\");\n            } else if (!authJwt.haveAdminPermission(permission)) {\n                res.status(401).json({ error: \"unauthorized_error\", message: \"Unauthorized!\" });",
+      "line_start": 38,
+      "line_end": 42,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0059",
+    "status": "flagged",
+    "invariant": "Only an administrator may list server resource files.",
+    "enforcement": [],
+    "violation": "This route is protected only by secureFnc. Unlike every sibling resource endpoint, it never calls checkGroupsFnc or haveAdminPermission, so a guest JWT (or no token at all, which the server treats as guest) can list server resource files.",
+    "request_shape": "GET /api/resources/resources with no token or x-access-token: <guest JWT>",
+    "evidence": [
+     {
+      "file": "server/api/resources/index.js",
+      "quote": "        resourcesApp.get('/api/resources/resources', secureFnc, function (req, res) {\n            try {\n                const resourcesFilter = { fonts: ['ttf'] };",
+      "line_start": 74,
+      "line_end": 76,
+      "verified": true
+     },
+     {
+      "file": "server/api/resources/index.js",
+      "quote": "            const permission = checkGroupsFnc(req);\n            if (res.statusCode === 403) {\n                runtime.logger.error(\"api get resources/images: Tocken Expired\");\n            } else if (!authJwt.haveAdminPermission(permission)) {",
+      "line_start": 38,
+      "line_end": 42,
+      "verified": true
+     }
+    ],
+    "siblings": [
+     "R0058",
+     "R0060",
+     "R0061",
+     "R0062",
+     "R0063",
+     "R0064",
+     "R0065",
+     "R0066"
+    ]
+   },
+   {
+    "route_id": "R0060",
+    "status": "cleared",
+    "invariant": "Only an administrator may remove server resource files.",
+    "enforcement": [
+     {
+      "file": "server/api/resources/index.js",
+      "quote": "            const permission = checkGroupsFnc(req);\n            if (res.statusCode === 403) {\n                runtime.logger.error(\"api post device: Tocken Expired\");\n            } else if (!authJwt.haveAdminPermission(permission)) {",
+      "line_start": 112,
+      "line_end": 115,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0061",
+    "status": "cleared",
+    "invariant": "Only an administrator may generate chart images through the server.",
+    "enforcement": [
+     {
+      "file": "server/api/resources/index.js",
+      "quote": "            const permission = checkGroupsFnc(req);\n            if (res.statusCode === 403) {\n                runtime.logger.error(\"api get resources/generateImage: Tocken Expired\");\n            } else if (!authJwt.haveAdminPermission(permission)) {",
+      "line_start": 147,
+      "line_end": 150,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0062",
+    "status": "cleared",
+    "invariant": "Only an administrator may list stored templates.",
+    "enforcement": [
+     {
+      "file": "server/api/resources/index.js",
+      "quote": "            const permission = checkGroupsFnc(req);\n            if (res.statusCode === 403) {\n                runtime.logger.error(\"api get templates: Tocken Expired\");\n            } else if (!authJwt.haveAdminPermission(permission)) {",
+      "line_start": 183,
+      "line_end": 186,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0063",
+    "status": "cleared",
+    "invariant": "Only an administrator may create or overwrite stored templates.",
+    "enforcement": [
+     {
+      "file": "server/api/resources/index.js",
+      "quote": "            const permission = checkGroupsFnc(req);\n            if (res.statusCode === 403) {\n                runtime.logger.error(\"api post device: Tocken Expired\");\n            } else if (!authJwt.haveAdminPermission(permission)) {",
+      "line_start": 216,
+      "line_end": 219,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0064",
+    "status": "cleared",
+    "invariant": "Only an administrator may delete stored templates.",
+    "enforcement": [
+     {
+      "file": "server/api/resources/index.js",
+      "quote": "            const permission = checkGroupsFnc(req);\n            if (res.statusCode === 403) {\n                runtime.logger.error(\"api delete templates: Tocken Expired\");\n            } else if (!authJwt.haveAdminPermission(permission)) {",
+      "line_start": 240,
+      "line_end": 243,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0065",
+    "status": "cleared",
+    "invariant": "Only an administrator may list server widget files.",
+    "enforcement": [
+     {
+      "file": "server/api/resources/index.js",
+      "quote": "            const permission = checkGroupsFnc(req);\n            if (res.statusCode === 403) {\n                runtime.logger.error(\"api get resources/widgets: Tocken Expired\");\n            } else if (!authJwt.haveAdminPermission(permission)) {",
+      "line_start": 264,
+      "line_end": 267,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0066",
+    "status": "cleared",
+    "invariant": "Only an administrator may delete server widget files.",
+    "enforcement": [
+     {
+      "file": "server/api/resources/index.js",
+      "quote": "            const permission = checkGroupsFnc(req);\n            if (res.statusCode === 403) {\n                runtime.logger.error(\"api resources/removeWidget: Tocken Expired\");\n            } else if (!authJwt.haveAdminPermission(permission)) {",
+      "line_start": 304,
+      "line_end": 307,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0067",
+    "status": "flagged",
+    "invariant": "A guest must not be able to read scheduler configuration or device actions.",
+    "enforcement": [],
+    "violation": "GET /api/scheduler has no permission or guest check, so a guest JWT can read any scheduler id and its configured device actions. The POST and DELETE siblings on the same resource explicitly reject guests.",
+    "request_shape": "GET /api/scheduler?id=<scheduler-id> with no token or x-access-token: <guest JWT>",
+    "evidence": [
+     {
+      "file": "server/api/scheduler/index.js",
+      "quote": "        schedulerApp.get(\"/api/scheduler\", secureFnc, function(req, res) {\n            try {\n                if (req.query && req.query.id) {\n                    var schedulerId = req.query.id;",
+      "line_start": 29,
+      "line_end": 32,
+      "verified": true
+     },
+     {
+      "file": "server/api/scheduler/index.js",
+      "quote": "            const isGuest = authJwt.isGuestUser(req.userId, req.userGroups);\n            if (runtime.settings?.secureEnabled && isGuest) {\n                res.status(401).json({error:\"unauthorized_error\", message: \"Unauthorized!\"});\n                runtime.logger.error(\"api post scheduler: Unauthorized guest\");\n                return;\n            }",
+      "line_start": 57,
+      "line_end": 62,
+      "verified": true
+     }
+    ],
+    "siblings": [
+     "R0068",
+     "R0069"
+    ]
+   },
+   {
+    "route_id": "R0068",
+    "status": "cleared",
+    "invariant": "A guest must not be able to create or modify scheduler data.",
+    "enforcement": [
+     {
+      "file": "server/api/scheduler/index.js",
+      "quote": "            const isGuest = authJwt.isGuestUser(req.userId, req.userGroups);\n            if (runtime.settings?.secureEnabled && isGuest) {\n                res.status(401).json({error:\"unauthorized_error\", message: \"Unauthorized!\"});\n                runtime.logger.error(\"api post scheduler: Unauthorized guest\");\n                return;\n            }",
+      "line_start": 57,
+      "line_end": 62,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0069",
+    "status": "cleared",
+    "invariant": "A guest must not be able to delete scheduler data.",
+    "enforcement": [
+     {
+      "file": "server/api/scheduler/index.js",
+      "quote": "            const isGuest = authJwt.isGuestUser(req.userId, req.userGroups);\n            if (runtime.settings?.secureEnabled && isGuest) {\n                res.status(401).json({error:\"unauthorized_error\", message: \"Unauthorized!\"});\n                runtime.logger.error(\"api delete scheduler: Unauthorized guest\");\n                return;\n            }",
+      "line_start": 107,
+      "line_end": 112,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0070",
+    "status": "cleared",
+    "invariant": "A user may run a script only if the script is authorised for that user; test-mode execution additionally requires an administrator.",
+    "enforcement": [
+     {
+      "file": "server/api/scripts/index.js",
+      "quote": "            } else if (script?.test && (!req.isAuthenticated || !authJwt.haveAdminPermission(permission))) {\n                res.status(401).json({ error: \"unauthorized_error\", message: \"Unauthorized!\" });\n                runtime.logger.error(\"api post runscript: Unauthorized test mode\");\n            } else if (!runtime.scriptsMgr.isAuthorised(script, permission)) {",
+      "line_start": 37,
+      "line_end": 40,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0071",
+    "status": "cleared",
+    "invariant": "Only an administrator may invoke server system functions.",
+    "enforcement": [
+     {
+      "file": "server/api/scripts/index.js",
+      "quote": "            } else if (authJwt.adminGroups.indexOf(groups) === -1 ) {\n                res.status(400).json({error:\"unauthorized_error\", message: \"Unauthorized!\"});\n                runtime.logger.error(\"api post runSysFunction: Unauthorized\");\n            } else {",
+      "line_start": 68,
+      "line_end": 71,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0072",
+    "status": "cleared",
+    "invariant": "Only an administrator may list users.",
+    "enforcement": [
+     {
+      "file": "server/api/users/index.js",
+      "quote": "            const permission = checkGroupsFnc(req);\n            if (res.statusCode === 403) {\n                runtime.logger.error(\"api get users: Tocken Expired\");\n            } else if (!authJwt.haveAdminPermission(permission)) {",
+      "line_start": 32,
+      "line_end": 35,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0073",
+    "status": "cleared",
+    "invariant": "Only an administrator may create or modify users.",
+    "enforcement": [
+     {
+      "file": "server/api/users/index.js",
+      "quote": "            const permission = checkGroupsFnc(req);\n            if (res.statusCode === 403) {\n                runtime.logger.error(\"api post users: Tocken Expired\");\n            } else if (!authJwt.haveAdminPermission(permission)) {",
+      "line_start": 63,
+      "line_end": 66,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0074",
+    "status": "cleared",
+    "invariant": "Only an administrator may delete users.",
+    "enforcement": [
+     {
+      "file": "server/api/users/index.js",
+      "quote": "            const permission = checkGroupsFnc(req);\n            if (res.statusCode === 403) {\n                runtime.logger.error(\"api delete users: Tocken Expired\");\n            } else if (!authJwt.haveAdminPermission(permission)) {",
+      "line_start": 88,
+      "line_end": 91,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0075",
+    "status": "cleared",
+    "invariant": "Only an administrator may list roles.",
+    "enforcement": [
+     {
+      "file": "server/api/users/index.js",
+      "quote": "            const permission = checkGroupsFnc(req);\n            if (res.statusCode === 403) {\n                runtime.logger.error(\"api get roles: Tocken Expired\");\n            } else if (!authJwt.haveAdminPermission(permission)) {",
+      "line_start": 113,
+      "line_end": 116,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0076",
+    "status": "cleared",
+    "invariant": "Only an administrator may create or modify roles.",
+    "enforcement": [
+     {
+      "file": "server/api/users/index.js",
+      "quote": "            const permission = checkGroupsFnc(req);\n            if (res.statusCode === 403) {\n                runtime.logger.error(\"api post roles: Tocken Expired\");\n            } else if (!authJwt.haveAdminPermission(permission)) {",
+      "line_start": 142,
+      "line_end": 145,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0077",
+    "status": "cleared",
+    "invariant": "Only an administrator may delete roles.",
+    "enforcement": [
+     {
+      "file": "server/api/users/index.js",
+      "quote": "            const permission = checkGroupsFnc(req);\n            if (res.statusCode === 403) {\n                runtime.logger.error(\"api delete roles: Tocken Expired\");\n            } else if (!authJwt.haveAdminPermission(permission)) {",
+      "line_start": 167,
+      "line_end": 170,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0078",
+    "status": "cleared",
+    "invariant": "Removing the token from the URL must not itself grant access.",
+    "enforcement": [
+     {
+      "file": "server/integrations/node-red/index.js",
+      "quote": "                    if (req.method === 'GET') {\n                        const cleanUrl = new URL(req.originalUrl, `http://${req.headers.host}`);\n                        cleanUrl.searchParams.delete('token');\n                        return res.redirect(cleanUrl.pathname + cleanUrl.search);\n                    }",
+      "line_start": 202,
+      "line_end": 206,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0079",
+    "status": "flagged",
+    "invariant": "Only administrators may reach the Node-RED admin/editor surface when security is enabled.",
+    "enforcement": [],
+    "violation": "The /nodered mount accepts any JWT that verifies, without checking admin groups or rejecting guest. A guest JWT is signed with the same secret, so a guest gains Node-RED admin/editor access.",
+    "request_shape": "GET /nodered/ with x-access-token: <guest JWT> (or ?token=<guest JWT>)",
+    "evidence": [
+     {
+      "file": "server/integrations/node-red/index.js",
+      "quote": "    app.use('/nodered', allowDashboard, RED.httpAdmin);",
+      "line_start": 219,
+      "line_end": 219,
+      "verified": true
+     },
+     {
+      "file": "server/integrations/node-red/index.js",
+      "quote": "        const headerToken = req.headers['x-access-token'];\n        const queryToken = req.query?.token;\n        const cookieToken = getCookieValue(req, 'nodered_auth');\n        // Prefer explicit tokens over cookie to avoid stale cookie blocking valid logins\n        const token = headerToken || queryToken || cookieToken;\n        if (!token) {\n            return res.status(401).json({ error: \"unauthorized_error\", message: \"Authentication required!\" });\n        }\n\n        return authJwt.verify(token)\n            .then(() => {",
+      "line_start": 188,
+      "line_end": 200,
+      "verified": true
+     }
+    ],
+    "siblings": []
+   },
+   {
+    "route_id": "R0080",
+    "status": "flagged",
+    "invariant": "When security is enabled, Node-RED dashboard HTTP endpoints should not be anonymously reachable unless explicitly configured.",
+    "enforcement": [],
+    "violation": "allowDashboard returns next() for every /dashboard request before any authentication check, so an anonymous visitor can reach the Node-RED dashboard and its HTTP endpoints even in secure mode.",
+    "request_shape": "GET /dashboard/... with no token",
+    "evidence": [
+     {
+      "file": "server/integrations/node-red/index.js",
+      "quote": "    app.use('/dashboard', allowDashboard, RED.httpNode);",
+      "line_start": 220,
+      "line_end": 220,
+      "verified": true
+     },
+     {
+      "file": "server/integrations/node-red/index.js",
+      "quote": "        if (req.baseUrl === '/dashboard') return next();",
+      "line_start": 162,
+      "line_end": 162,
+      "verified": true
+     }
+    ],
+    "siblings": [
+     "R0079"
+    ]
+   },
+   {
+    "route_id": "R0081",
+    "status": "flagged",
+    "invariant": "Only administrators should read project device metadata from the Node-RED admin API.",
+    "enforcement": [],
+    "violation": "This admin metadata handler has no authorization check of its own and is mounted under /nodered, whose allowDashboard middleware only verifies JWT signature. A guest JWT can read device metadata.",
+    "request_shape": "GET /nodered/fuxa/devices with x-access-token: <guest JWT>",
+    "evidence": [
+     {
+      "file": "server/integrations/node-red/index.js",
+      "quote": "    RED.httpAdmin.get('/fuxa/devices', function(req, res) {\n        const devices = runtime.project.getDevices();",
+      "line_start": 223,
+      "line_end": 224,
+      "verified": true
+     },
+     {
+      "file": "server/integrations/node-red/index.js",
+      "quote": "        return authJwt.verify(token)\n            .then(() => {",
+      "line_start": 199,
+      "line_end": 200,
+      "verified": true
+     }
+    ],
+    "siblings": []
+   },
+   {
+    "route_id": "R0082",
+    "status": "flagged",
+    "invariant": "Only administrators should read script metadata from the Node-RED admin API.",
+    "enforcement": [],
+    "violation": "This admin metadata handler has no authorization check of its own and is mounted under /nodered, whose allowDashboard middleware only verifies JWT signature. A guest JWT can read script metadata.",
+    "request_shape": "GET /nodered/fuxa/scripts with x-access-token: <guest JWT>",
+    "evidence": [
+     {
+      "file": "server/integrations/node-red/index.js",
+      "quote": "    RED.httpAdmin.get('/fuxa/scripts', async function(req, res) {\n        try {\n            const scripts = await runtime.project.getScripts();",
+      "line_start": 237,
+      "line_end": 239,
+      "verified": true
+     },
+     {
+      "file": "server/integrations/node-red/index.js",
+      "quote": "        return authJwt.verify(token)\n            .then(() => {",
+      "line_start": 199,
+      "line_end": 200,
+      "verified": true
+     }
+    ],
+    "siblings": []
+   },
+   {
+    "route_id": "R0083",
+    "status": "flagged",
+    "invariant": "Only administrators should read view metadata from the Node-RED admin API.",
+    "enforcement": [],
+    "violation": "This admin metadata handler has no authorization check of its own and is mounted under /nodered, whose allowDashboard middleware only verifies JWT signature. A guest JWT can read view metadata.",
+    "request_shape": "GET /nodered/fuxa/views with x-access-token: <guest JWT>",
+    "evidence": [
+     {
+      "file": "server/integrations/node-red/index.js",
+      "quote": "    RED.httpAdmin.get('/fuxa/views', async function(req, res) {\n        try {\n            const project = await runtime.project.getProject();",
+      "line_start": 247,
+      "line_end": 249,
+      "verified": true
+     },
+     {
+      "file": "server/integrations/node-red/index.js",
+      "quote": "        return authJwt.verify(token)\n            .then(() => {",
+      "line_start": 199,
+      "line_end": 200,
+      "verified": true
+     }
+    ],
+    "siblings": []
+   },
+   {
+    "route_id": "R0084",
+    "status": "flagged",
+    "invariant": "Only administrators should read alarm metadata from the Node-RED admin API.",
+    "enforcement": [],
+    "violation": "This admin metadata handler has no authorization check of its own and is mounted under /nodered, whose allowDashboard middleware only verifies JWT signature. A guest JWT can read alarm metadata.",
+    "request_shape": "GET /nodered/fuxa/alarms with x-access-token: <guest JWT>",
+    "evidence": [
+     {
+      "file": "server/integrations/node-red/index.js",
+      "quote": "    RED.httpAdmin.get('/fuxa/alarms', async function(req, res) {\n        try {\n            const alarms = await runtime.project.getAlarms();",
+      "line_start": 258,
+      "line_end": 260,
+      "verified": true
+     },
+     {
+      "file": "server/integrations/node-red/index.js",
+      "quote": "        return authJwt.verify(token)\n            .then(() => {",
+      "line_start": 199,
+      "line_end": 200,
+      "verified": true
+     }
+    ],
+    "siblings": []
+   },
+   {
+    "route_id": "R0085",
+    "status": "cleared",
+    "invariant": "The SPA catch-all must not serve protected API or integration content.",
+    "enforcement": [
+     {
+      "file": "server/integrations/node-red/index.js",
+      "quote": "            if (req.path.startsWith('/api/') ||\n                req.path.includes('.') ||\n                req.path.startsWith('/nodered') ||\n                req.path.startsWith('/dashboard')) {\n                return next();\n            }\n            res.sendFile(path.join(settings.httpStatic, 'index.html'));",
+      "line_start": 274,
+      "line_end": 281,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0086",
+    "status": "cleared",
+    "invariant": "Any visitor may fetch the public Angular client bundle (HTML/JS/CSS); no user- or tenant-specific object is served here.",
+    "enforcement": [
+     {
+      "file": "server/main.js",
+      "quote": "app.use('/', express.static(settings.httpStatic));",
+      "line_start": 354,
+      "line_end": 354,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0087",
+    "status": "cleared",
+    "invariant": "Any visitor may fetch the SPA entry for the /home client route; all data behind it is loaded through /api or socket.io, which are checked separately.",
+    "enforcement": [
+     {
+      "file": "server/main.js",
+      "quote": "app.use('/home', express.static(settings.httpStatic));",
+      "line_start": 355,
+      "line_end": 355,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0088",
+    "status": "cleared",
+    "invariant": "Any visitor may fetch the SPA entry for a named view; the view's content is delivered by the project API, not by this static mount.",
+    "enforcement": [
+     {
+      "file": "server/main.js",
+      "quote": "app.use('/home/:viewName', express.static(settings.httpStatic));",
+      "line_start": 356,
+      "line_end": 356,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0089",
+    "status": "cleared",
+    "invariant": "Any visitor may fetch the SPA entry for /lab; no protected object is served statically.",
+    "enforcement": [
+     {
+      "file": "server/main.js",
+      "quote": "app.use('/lab', express.static(settings.httpStatic));",
+      "line_start": 357,
+      "line_end": 357,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0090",
+    "status": "cleared",
+    "invariant": "Any visitor may fetch the SPA entry for /editor; editor data is fetched through the API/socket layers that carry the authorization checks.",
+    "enforcement": [
+     {
+      "file": "server/main.js",
+      "quote": "app.use('/editor', express.static(settings.httpStatic));",
+      "line_start": 358,
+      "line_end": 358,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0091",
+    "status": "cleared",
+    "invariant": "Any visitor may fetch the SPA entry for /device; device data itself is returned by /api/device and the socket handlers.",
+    "enforcement": [
+     {
+      "file": "server/main.js",
+      "quote": "app.use('/device', express.static(settings.httpStatic));",
+      "line_start": 359,
+      "line_end": 359,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0092",
+    "status": "cleared",
+    "invariant": "Any visitor may fetch the SPA entry for the read-only device route; it exposes no data by itself.",
+    "enforcement": [
+     {
+      "file": "server/main.js",
+      "quote": "app.use('/rodevice', express.static(settings.httpStatic));",
+      "line_start": 360,
+      "line_end": 360,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0093",
+    "status": "cleared",
+    "invariant": "Any visitor may fetch the SPA entry for /users; the user list comes from /api/users, which requires admin.",
+    "enforcement": [
+     {
+      "file": "server/main.js",
+      "quote": "app.use('/users', express.static(settings.httpStatic));",
+      "line_start": 361,
+      "line_end": 361,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0094",
+    "status": "cleared",
+    "invariant": "Any visitor may fetch the SPA entry for /view; view content is delivered through the API.",
+    "enforcement": [
+     {
+      "file": "server/main.js",
+      "quote": "app.use('/view', express.static(settings.httpStatic));",
+      "line_start": 362,
+      "line_end": 362,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0095",
+    "status": "cleared",
+    "invariant": "Uploaded media is publicly readable (it is referenced by HMI views); writes go through POST /api/upload which requires admin.",
+    "enforcement": [
+     {
+      "file": "server/main.js",
+      "quote": "app.use('/' + settings.httpUploadFileStatic, express.static(settings.uploadFileDir));",
+      "line_start": 363,
+      "line_end": 363,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0096",
+    "status": "cleared",
+    "invariant": "Image assets used by HMI views are public; the management endpoints under /api/resources require auth/admin.",
+    "enforcement": [
+     {
+      "file": "server/main.js",
+      "quote": "app.use('/_images', express.static(settings.imagesFileDir));",
+      "line_start": 364,
+      "line_end": 364,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0097",
+    "status": "cleared",
+    "invariant": "Widget SVG assets are public; widget management endpoints under /api/resources require auth/admin.",
+    "enforcement": [
+     {
+      "file": "server/main.js",
+      "quote": "app.use('/_widgets', express.static(settings.widgetsFileDir));",
+      "line_start": 365,
+      "line_end": 365,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0098",
+    "status": "cleared",
+    "invariant": "Webcam snapshot files are served as static media referenced by tag values; the capture itself is triggered only by authenticated socket writes.",
+    "enforcement": [
+     {
+      "file": "server/main.js",
+      "quote": "app.use('/snapshots', express.static(settings.webcamSnapShotsDir))",
+      "line_start": 366,
+      "line_end": 366,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0099",
+    "status": "cleared",
+    "invariant": "API documentation is exposed only when the operator enables it; it describes the API and carries no per-principal object.",
+    "enforcement": [
+     {
+      "file": "server/main.js",
+      "quote": "app.use('/api-docs', swaggerUi.serve, swaggerUi.setup(swaggerDocument));",
+      "line_start": 406,
+      "line_end": 406,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0100",
+    "status": "cleared",
+    "invariant": "This is only the mount point of the API router; authorization is performed inside each router (secureFnc + checkGroupsFnc).",
+    "enforcement": [
+     {
+      "file": "server/main.js",
+      "quote": "app.use('/', FUXA.httpApi);",
+      "line_start": 481,
+      "line_end": 481,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0101",
+    "status": "cleared",
+    "invariant": "A socket connection is accepted only with a verifiable JWT; a guest/anonymous principal is marked unauthenticated so write handlers can reject it.",
+    "enforcement": [
+     {
+      "file": "server/runtime/index.js",
+      "quote": "if (settings.secureEnabled) {\n            try {\n                const decoded = jwt.verify(token, api.authJwt.secretCode);\n                socket.userId = decoded.id;\n                socket.userGroups = decoded.groups;\n                socket.isAuthenticated = decoded.id && decoded.id !== 'guest';",
+      "line_start": 132,
+      "line_end": 139,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0102",
+    "status": "cleared",
+    "invariant": "Device connection status is broadcast to every connected client anyway (updateDeviceStatus does io.emit), so this handler exposes no data a client does not already receive.",
+    "enforcement": [
+     {
+      "file": "server/runtime/index.js",
+      "quote": "socket.on(Events.IoEventTypes.DEVICE_STATUS, (message) => {\n            if (message === 'get') {\n                var adevs = devices.getDevicesStatus();\n                for (var id in adevs) {\n                    updateDeviceStatus({ id: id, status: adevs[id] });\n                }\n            } else {\n                updateDeviceStatus(message);\n            }\n        });",
+      "line_start": 142,
+      "line_end": 151,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0103",
+    "status": "cleared",
+    "invariant": "Only an authenticated (non-guest) socket may request device property support when security is enabled.",
+    "enforcement": [
+     {
+      "file": "server/runtime/index.js",
+      "quote": "if (!isSocketWriteAuthorized(socket)) {\n                    logger.warn(`${Events.IoEventTypes.DEVICE_PROPERTY}: unauthorized request from ${socket.userId || 'guest'}`);\n                    return;\n                }",
+      "line_start": 155,
+      "line_end": 157,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0104",
+    "status": "cleared",
+    "invariant": "Tag writes require an authenticated (non-guest) socket; reads are filtered per socket subscription.",
+    "enforcement": [
+     {
+      "file": "server/runtime/index.js",
+      "quote": "} else if (message.cmd === 'set' && message.var) {\n                    if (!isSocketWriteAuthorized(socket)) {\n                        logger.warn(`${Events.IoEventTypes.DEVICE_VALUES}: unauthorized write attempt from ${socket.userId || 'guest'}`);\n                        return;\n                    }",
+      "line_start": 182,
+      "line_end": 185,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0105",
+    "status": "flagged",
+    "invariant": "Device browsing (an editor-level operation) should be limited to an authenticated, non-guest principal, and results should return only to the requester.",
+    "enforcement": [],
+    "violation": "The DEVICE_BROWSE handler performs no isSocketWriteAuthorized check (unlike sibling handlers in the same connection callback), so a guest can enumerate any device's node tree, and the result is broadcast with io.emit to every client.",
+    "request_shape": "Anonymous visitor (guest JWT from getGuestToken) opens a socket and emits: socket.emit('device-browse', { device: '<any deviceId>', node: 'RootFolder' })",
+    "evidence": [
+     {
+      "file": "server/runtime/index.js",
+      "quote": "socket.on(Events.IoEventTypes.DEVICE_BROWSE, (message) => {\n            try {\n                if (message) {\n                    if (message.device) {\n                        devices.browseDevice(message.device, message.node, function (nodes) {\n                            io.emit(Events.IoEventTypes.DEVICE_BROWSE, nodes);",
+      "line_start": 198,
+      "line_end": 204,
+      "verified": true
+     },
+     {
+      "file": "server/runtime/index.js",
+      "quote": "if (!isSocketWriteAuthorized(socket)) {\n                    logger.warn(`${Events.IoEventTypes.DEVICE_PROPERTY}: unauthorized request from ${socket.userId || 'guest'}`);\n                    return;\n                }",
+      "line_start": 155,
+      "line_end": 157,
+      "verified": true
+     }
+    ],
+    "siblings": [
+     "R0103",
+     "R0110",
+     "R0114"
+    ]
+   },
+   {
+    "route_id": "R0106",
+    "status": "flagged",
+    "invariant": "Reading node attributes of a device is an editor-level operation and should require an authenticated non-guest principal.",
+    "enforcement": [],
+    "violation": "No authorization check guards node-attribute reads, so a guest socket can query attributes of any device node; the response is also broadcast with io.emit.",
+    "request_shape": "Anonymous visitor emits: socket.emit('device-node-attribute', { device: '<deviceId>', node: '<nodeId>' })",
+    "evidence": [
+     {
+      "file": "server/runtime/index.js",
+      "quote": "socket.on(Events.IoEventTypes.DEVICE_NODE_ATTRIBUTE, (message) => {\n            try {\n                if (message) {\n                    if (message.device) {\n                        devices.readNodeAttribute(message.device, message.node).then(result => {\n                            io.emit(Events.IoEventTypes.DEVICE_NODE_ATTRIBUTE, message);",
+      "line_start": 219,
+      "line_end": 232,
+      "verified": true
+     },
+     {
+      "file": "server/runtime/index.js",
+      "quote": "if (!isSocketWriteAuthorized(socket)) {\n                    logger.warn(`${Events.IoEventTypes.DEVICE_PROPERTY}: unauthorized request from ${socket.userId || 'guest'}`);\n                    return;\n                }",
+      "line_start": 155,
+      "line_end": 157,
+      "verified": true
+     }
+    ],
+    "siblings": [
+     "R0103",
+     "R0110",
+     "R0114"
+    ]
+   },
+   {
+    "route_id": "R0107",
+    "status": "flagged",
+    "invariant": "Historical DAQ data should only be readable by a principal entitled to it; when security is enabled a guest must not be able to query arbitrary tag history.",
+    "enforcement": [],
+    "violation": "The DAQ_QUERY handler never calls isSocketWriteAuthorized or any permission check (unlike the REST /api/daq endpoint, which is behind secureFnc), so any socket, including a guest, can read historical values of any tag; the results are even broadcast to all clients with io.emit.",
+    "request_shape": "Anonymous visitor emits: socket.emit('daq-query', { gid: 'x', sids: ['<any tagId>'], from: 0, to: Date.now() })",
+    "evidence": [
+     {
+      "file": "server/runtime/index.js",
+      "quote": "socket.on(Events.IoEventTypes.DAQ_QUERY, (msg) => {\n            try {\n                if (msg && msg.from && msg.to && msg.sids && msg.sids.length) {\n                    const TIME_CHUNK_SIZE = 60 * 60 * 1000 * 6; // Dimensione del chunk in millisecondi (ad esempio, 1 ora)\n                    const timeChunks = utils.chunkTimeRange(msg.from, msg.to, msg.chunked ? TIME_CHUNK_SIZE : 0);",
+      "line_start": 237,
+      "line_end": 267,
+      "verified": true
+     },
+     {
+      "file": "server/runtime/index.js",
+      "quote": "for (let i = 0; i < msg.sids.length; i++) {\n                                    dbfncs.push(daqstorage.getNodeValues(msg.sids[i], chunk.start, chunk.end));\n                                }\n                                const values = await Promise.all(dbfncs);\n                                io.emit(Events.IoEventTypes.DAQ_RESULT, {",
+      "line_start": 254,
+      "line_end": 260,
+      "verified": true
+     }
+    ],
+    "siblings": []
+   },
+   {
+    "route_id": "R0108",
+    "status": "cleared",
+    "invariant": "Alarm status is HMI display data broadcast to every client anyway; the handler exposes nothing beyond it.",
+    "enforcement": [
+     {
+      "file": "server/runtime/index.js",
+      "quote": "socket.on(Events.IoEventTypes.ALARMS_STATUS, (message) => {\n            if (message === 'get') {\n                updateAlarmsStatus();\n            }\n        });",
+      "line_start": 273,
+      "line_end": 277,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0109",
+    "status": "flagged",
+    "invariant": "Host-level information (network interfaces of the server machine) should not be disclosed to an unauthenticated guest.",
+    "enforcement": [],
+    "violation": "The HOST_INTERFACES handler has no authorization check, so a guest can enumerate the server host's network interfaces, and the answer is broadcast to all clients with io.emit.",
+    "request_shape": "Anonymous visitor emits: socket.emit('host-interfaces', 'get')",
+    "evidence": [
+     {
+      "file": "server/runtime/index.js",
+      "quote": "socket.on(Events.IoEventTypes.HOST_INTERFACES, (message) => {\n            try {\n                if (message === 'get') {\n                    message = {};\n                    utils.getHostInterfaces().then(result => {\n                        message.result = result;\n                        io.emit(Events.IoEventTypes.HOST_INTERFACES, message);",
+      "line_start": 279,
+      "line_end": 289,
+      "verified": true
+     },
+     {
+      "file": "server/runtime/index.js",
+      "quote": "if (!isSocketWriteAuthorized(socket)) {\n                    logger.warn(`${Events.IoEventTypes.DEVICE_PROPERTY}: unauthorized request from ${socket.userId || 'guest'}`);\n                    return;\n                }",
+      "line_start": 155,
+      "line_end": 157,
+      "verified": true
+     }
+    ],
+    "siblings": [
+     "R0103",
+     "R0110",
+     "R0114"
+    ]
+   },
+   {
+    "route_id": "R0110",
+    "status": "cleared",
+    "invariant": "Only an authenticated (non-guest) socket may trigger a WebAPI device request when security is enabled.",
+    "enforcement": [
+     {
+      "file": "server/runtime/index.js",
+      "quote": "if (!isSocketWriteAuthorized(socket)) {\n                    logger.warn(`${Events.IoEventTypes.DEVICE_WEBAPI_REQUEST}: unauthorized request from ${socket.userId || 'guest'}`);\n                    return;\n                }",
+      "line_start": 303,
+      "line_end": 305,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0111",
+    "status": "flagged",
+    "invariant": "Requesting a device's tag configuration is an editor-level action and should require an authenticated non-guest principal.",
+    "enforcement": [],
+    "violation": "No authorization check guards DEVICE_TAGS_REQUEST, so a guest can dump the tag list of any device, and the result is broadcast to every client via io.emit.",
+    "request_shape": "Anonymous visitor emits: socket.emit('device-tags-request', { deviceId: '<deviceId>' })",
+    "evidence": [
+     {
+      "file": "server/runtime/index.js",
+      "quote": "socket.on(Events.IoEventTypes.DEVICE_TAGS_REQUEST, (message) => {\n            try {\n                if (message && message.deviceId) {\n                    devices.getDeviceTagsResult(message.deviceId).then(result => {\n                        message.result = result;\n                        io.emit(Events.IoEventTypes.DEVICE_TAGS_REQUEST, message);",
+      "line_start": 327,
+      "line_end": 338,
+      "verified": true
+     },
+     {
+      "file": "server/runtime/index.js",
+      "quote": "if (!isSocketWriteAuthorized(socket)) {\n                    logger.warn(`${Events.IoEventTypes.DEVICE_PROPERTY}: unauthorized request from ${socket.userId || 'guest'}`);\n                    return;\n                }",
+      "line_start": 155,
+      "line_end": 157,
+      "verified": true
+     }
+    ],
+    "siblings": [
+     "R0103",
+     "R0110",
+     "R0114"
+    ]
+   },
+   {
+    "route_id": "R0112",
+    "status": "flagged",
+    "invariant": "A socket should only receive tag values it is entitled to (its view's tags); the subscription list must not be an unchecked client-supplied filter.",
+    "enforcement": [],
+    "violation": "The client fully controls socket.tagsClientSubscriptions and, with sendLastValue, immediately receives the current value of every tag it names; since the subscription filter is the only gate on broadcastAll=false delivery, a guest can read any tag value.",
+    "request_shape": "Anonymous visitor emits: socket.emit('device-tags-subscribe', { tagsId: ['<any tagId>', '<another tagId>'], sendLastValue: true }) and then receives their values",
+    "evidence": [
+     {
+      "file": "server/runtime/index.js",
+      "quote": "socket.on(Events.IoEventTypes.DEVICE_TAGS_SUBSCRIBE, (message) => {\n            try {\n                socket.tagsClientSubscriptions = message.tagsId\n                if (message.sendLastValue) {\n                    var adevs = devices.getDevicesValues();\n                    for (var id in adevs) {\n                        updateDeviceValues({ id: id, values: adevs[id] || {}});\n                    }\n                }",
+      "line_start": 347,
+      "line_end": 358,
+      "verified": true
+     },
+     {
+      "file": "server/runtime/index.js",
+      "quote": "const tags = Object.values(event.values).filter((tag) => {\n                    return socket.tagsClientSubscriptions.includes(tag.id);\n                });\n                socket.emit(Events.IoEventTypes.DEVICE_VALUES, {\n                    id: event.id,\n                    values: tagsToSend(tags)\n                });",
+      "line_start": 536,
+      "line_end": 542,
+      "verified": true
+     }
+    ],
+    "siblings": []
+   },
+   {
+    "route_id": "R0113",
+    "status": "cleared",
+    "invariant": "Unsubscribe performs no action on any object; there is nothing to authorize.",
+    "enforcement": [
+     {
+      "file": "server/runtime/index.js",
+      "quote": "socket.on(Events.IoEventTypes.DEVICE_TAGS_UNSUBSCRIBE, (message) => {\n            try {\n            } catch (err) {\n                logger.error(`${Events.IoEventTypes.DEVICE_TAGS_UNSUBSCRIBE}: ${err}`);\n            }\n        });",
+      "line_start": 360,
+      "line_end": 364,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0114",
+    "status": "cleared",
+    "invariant": "Enabling/disabling a device is a write action reserved to authenticated (non-guest) sockets.",
+    "enforcement": [
+     {
+      "file": "server/runtime/index.js",
+      "quote": "socket.on(Events.IoEventTypes.DEVICE_ENABLE, (message) => {\n            try {\n                if (!isSocketWriteAuthorized(socket)) {\n                    logger.warn(`${Events.IoEventTypes.DEVICE_ENABLE}: unauthorized enable attempt from ${socket.userId || 'guest'}`);\n                    return;\n                }",
+      "line_start": 366,
+      "line_end": 370,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0115",
+    "status": "cleared",
+    "invariant": "Scheduler initial-state notification is server-side logic that pushes the stored schedule state to the connecting client; the socket supplies no object selector.",
+    "enforcement": [
+     {
+      "file": "server/runtime/scheduler/scheduler-service.js",
+      "quote": "runtime.io.on('connection', (socket) => {\n        setAllInitialStates();\n    });",
+      "line_start": 36,
+      "line_end": 38,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0116",
+    "status": "cleared",
+    "invariant": "The read-only device view is reachable only through the same guard as the device editor.",
+    "enforcement": [
+     {
+      "file": "client/src/app/app.routing.ts",
+      "quote": "    { path: DEVICE_READONLY, component: DeviceComponent, canActivate: [AuthGuard] },",
+      "line_start": 32,
+      "line_end": 32,
+      "verified": true
+     }
+    ],
+    "violation": "",
+    "request_shape": "",
+    "evidence": [],
+    "siblings": []
+   }
+  ],
+  "findings": [
+   {
+    "id": "F002",
+    "route_ids": [
+     "R0055"
+    ],
+    "title": "GET /api/reportsQuery: The handler computes the caller's groups but only checks for HTTP 403; it never calls hav\u2026",
+    "cwe": "CWE-863",
+    "claim": "The handler computes the caller's groups but only checks for HTTP 403; it never calls haveAdminPermission, so a guest/anonymous caller (secureFnc mints a guest JWT) can enumerate every report file in the reports directory. Its siblings reportBuild and reportRemoveFile do require admin groups.",
+    "request_shape": "GET /api/reportsQuery?query={\"count\":1000} with no x-access-token header",
+    "evidence": [
+     {
+      "file": "server/api/reports/reports.service.ts",
+      "quote": "        reportsApp.get('/api/reportsQuery', this.secureFnc, (req: Request, res: Response) => {\n            var groups = this.checkGroupsFnc(req);\n\t\t\t if (res.statusCode === 403) {\n                this.runtime.logger.error('api get alarms: Tocken Expired');\n            } else {\n                try {\n                    var filter = JSON.parse(req.query.query as string) as ReportsFilterType;",
+      "line_start": 33,
+      "line_end": 39,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "Checked server/api/reports/reports.service.ts:33-90. The handler assigns `var groups = this.checkGroupsFnc(req);` and only branches on `if (res.statusCode === 403)`, with no haveAdminPermission/adminGroups check, while the sibling reportBuild (line 91) and reportRemoveFile (line 113) do check. secureFnc accepts a guest JWT, and the handler then lists every file in reportsDir. No blocking code found.",
+    "p_vuln": 0.994208574295044,
+    "severity": 0.5168978422880173,
+    "rank": 1
+   },
+   {
+    "id": "F014",
+    "route_ids": [
+     "R0109"
+    ],
+    "title": "HOST_INTERFACES: The HOST_INTERFACES handler has no authorization check, so a guest can enumerate the serv\u2026",
+    "cwe": "CWE-862",
+    "claim": "The HOST_INTERFACES handler has no authorization check, so a guest can enumerate the server host's network interfaces, and the answer is broadcast to all clients with io.emit.",
+    "request_shape": "Anonymous visitor emits: socket.emit('host-interfaces', 'get')",
+    "evidence": [
+     {
+      "file": "server/runtime/index.js",
+      "quote": "socket.on(Events.IoEventTypes.HOST_INTERFACES, (message) => {\n            try {\n                if (message === 'get') {\n                    message = {};\n                    utils.getHostInterfaces().then(result => {\n                        message.result = result;\n                        io.emit(Events.IoEventTypes.HOST_INTERFACES, message);",
+      "line_start": 279,
+      "line_end": 285,
+      "verified": true
+     },
+     {
+      "file": "server/runtime/index.js",
+      "quote": "if (!isSocketWriteAuthorized(socket)) {\n                    logger.warn(`${Events.IoEventTypes.DEVICE_PROPERTY}: unauthorized request from ${socket.userId || 'guest'}`);\n                    return;\n                }",
+      "line_start": 155,
+      "line_end": 158,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "Checked server/runtime/index.js:279-297. HOST_INTERFACES just calls utils.getHostInterfaces() for message === 'get' and emits the result; no isSocketWriteAuthorized or permission check. Guest sockets are allowed by the connection handler.",
+    "p_vuln": 0.9932429194450378,
+    "severity": 0.47011183900758624,
+    "rank": 2
+   },
+   {
+    "id": "F005",
+    "route_ids": [
+     "R0079"
+    ],
+    "title": "/nodered: The /nodered mount accepts any JWT that verifies, without checking admin groups or reject\u2026",
+    "cwe": "CWE-863",
+    "claim": "The /nodered mount accepts any JWT that verifies, without checking admin groups or rejecting guest. A guest JWT is signed with the same secret, so a guest gains Node-RED admin/editor access.",
+    "request_shape": "GET /nodered/ with x-access-token: <guest JWT> (or ?token=<guest JWT>)",
+    "evidence": [
+     {
+      "file": "server/integrations/node-red/index.js",
+      "quote": "    app.use('/nodered', allowDashboard, RED.httpAdmin);",
+      "line_start": 219,
+      "line_end": 219,
+      "verified": true
+     },
+     {
+      "file": "server/integrations/node-red/index.js",
+      "quote": "        const headerToken = req.headers['x-access-token'];\n        const queryToken = req.query?.token;\n        const cookieToken = getCookieValue(req, 'nodered_auth');\n        // Prefer explicit tokens over cookie to avoid stale cookie blocking valid logins\n        const token = headerToken || queryToken || cookieToken;\n        if (!token) {\n            return res.status(401).json({ error: \"unauthorized_error\", message: \"Authentication required!\" });\n        }\n\n        return authJwt.verify(token)\n            .then(() => {",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "Checked server/integrations/node-red/index.js:157-220. allowDashboard only calls authJwt.verify(token) (signature check) and never checks groups or rejects guests; a guest JWT is signed by the same secretCode. No admin-group check exists around RED.httpAdmin. Cannot refute with verbatim blocking code.",
+    "p_vuln": 0.9841958284378052,
+    "severity": 0.9817990176379681,
+    "rank": 3
+   },
+   {
+    "id": "F013",
+    "route_ids": [
+     "R0107"
+    ],
+    "title": "DAQ_QUERY: The DAQ_QUERY handler never calls isSocketWriteAuthorized or any permission check (unlike\u2026",
+    "cwe": "CWE-862",
+    "claim": "The DAQ_QUERY handler never calls isSocketWriteAuthorized or any permission check (unlike the REST /api/daq endpoint, which is behind secureFnc), so any socket, including a guest, can read historical values of any tag; the results are even broadcast to all clients with io.emit.",
+    "request_shape": "Anonymous visitor emits: socket.emit('daq-query', { gid: 'x', sids: ['<any tagId>'], from: 0, to: Date.now() })",
+    "evidence": [
+     {
+      "file": "server/runtime/index.js",
+      "quote": "socket.on(Events.IoEventTypes.DAQ_QUERY, (msg) => {\n            try {\n                if (msg && msg.from && msg.to && msg.sids && msg.sids.length) {\n                    const TIME_CHUNK_SIZE = 60 * 60 * 1000 * 6; // Dimensione del chunk in millisecondi (ad esempio, 1 ora)\n                    const timeChunks = utils.chunkTimeRange(msg.from, msg.to, msg.chunked ? TIME_CHUNK_SIZE : 0);",
+      "line_start": 237,
+      "line_end": 241,
+      "verified": true
+     },
+     {
+      "file": "server/runtime/index.js",
+      "quote": "for (let i = 0; i < msg.sids.length; i++) {\n                                    dbfncs.push(daqstorage.getNodeValues(msg.sids[i], chunk.start, chunk.end));\n                                }\n                                const values = await Promise.all(dbfncs);\n                                io.emit(Events.IoEventTypes.DAQ_RESULT, {",
+      "line_start": 247,
+      "line_end": 251,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "Checked server/runtime/index.js:237-270. DAQ_QUERY has no authorization check; it reads daqstorage.getNodeValues for arbitrary msg.sids and emits results to all clients. The only restriction is the msg.from/msg.to/sids presence check. Guest socket is accepted at connection time.",
+    "p_vuln": 0.9827044606208801,
+    "severity": 0.49168139905668795,
+    "rank": 4
+   },
+   {
+    "id": "F003",
+    "route_ids": [
+     "R0059"
+    ],
+    "title": "GET /api/resources/resources: This route is protected only by secureFnc.",
+    "cwe": "CWE-862",
+    "claim": "This route is protected only by secureFnc. Unlike every sibling resource endpoint, it never calls checkGroupsFnc or haveAdminPermission, so a guest JWT (or no token at all, which the server treats as guest) can list server resource files.",
+    "request_shape": "GET /api/resources/resources with no token or x-access-token: <guest JWT>",
+    "evidence": [
+     {
+      "file": "server/api/resources/index.js",
+      "quote": "        resourcesApp.get('/api/resources/resources', secureFnc, function (req, res) {\n            try {\n                const resourcesFilter = { fonts: ['ttf'] };",
+      "line_start": 74,
+      "line_end": 76,
+      "verified": true
+     },
+     {
+      "file": "server/api/resources/index.js",
+      "quote": "            const permission = checkGroupsFnc(req);\n            if (res.statusCode === 403) {\n                runtime.logger.error(\"api get resources/images: Tocken Expired\");\n            } else if (!authJwt.haveAdminPermission(permission)) {",
+      "line_start": 38,
+      "line_end": 41,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "Checked server/api/resources/index.js:74-127. This route is declared only with secureFnc and never calls checkGroupsFnc or haveAdminPermission, unlike every sibling in the same file (e.g. images at line 32, remove at line 114, generateImage at line 149). secureFnc (verifyApiOrToken -> verifyToken) accepts a guest/no-token caller, after which the handler lists files from resourcesFileDir. No other gate found.",
+    "p_vuln": 0.9805904626846313,
+    "severity": 0.3476894525811076,
+    "rank": 5
+   },
+   {
+    "id": "F007",
+    "route_ids": [
+     "R0081"
+    ],
+    "title": "GET /fuxa/devices: This admin metadata handler has no authorization check of its own and is mounted under /n\u2026",
+    "cwe": "CWE-862",
+    "claim": "This admin metadata handler has no authorization check of its own and is mounted under /nodered, whose allowDashboard middleware only verifies JWT signature. A guest JWT can read device metadata.",
+    "request_shape": "GET /nodered/fuxa/devices with x-access-token: <guest JWT>",
+    "evidence": [
+     {
+      "file": "server/integrations/node-red/index.js",
+      "quote": "    RED.httpAdmin.get('/fuxa/devices', function(req, res) {\n        const devices = runtime.project.getDevices();",
+      "line_start": 224,
+      "line_end": 225,
+      "verified": true
+     },
+     {
+      "file": "server/integrations/node-red/index.js",
+      "quote": "        return authJwt.verify(token)\n            .then(() => {",
+      "line_start": 193,
+      "line_end": 194,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "Checked server/integrations/node-red/index.js:223-236. The handler has no authorization logic and is reached through the /nodered mount whose allowDashboard middleware only verifies JWT signature; a guest JWT verifies. It returns device names and tag lists. No group check anywhere.",
+    "p_vuln": 0.9748656749725342,
+    "severity": 0.4037942597642541,
+    "rank": 6
+   },
+   {
+    "id": "F004",
+    "route_ids": [
+     "R0067"
+    ],
+    "title": "GET /api/scheduler: GET /api/scheduler has no permission or guest check, so a guest JWT can read any schedule\u2026",
+    "cwe": "CWE-639",
+    "claim": "GET /api/scheduler has no permission or guest check, so a guest JWT can read any scheduler id and its configured device actions. The POST and DELETE siblings on the same resource explicitly reject guests.",
+    "request_shape": "GET /api/scheduler?id=<scheduler-id> with no token or x-access-token: <guest JWT>",
+    "evidence": [
+     {
+      "file": "server/api/scheduler/index.js",
+      "quote": "        schedulerApp.get(\"/api/scheduler\", secureFnc, function(req, res) {\n            try {\n                if (req.query && req.query.id) {\n                    var schedulerId = req.query.id;",
+      "line_start": 29,
+      "line_end": 32,
+      "verified": true
+     },
+     {
+      "file": "server/api/scheduler/index.js",
+      "quote": "            const isGuest = authJwt.isGuestUser(req.userId, req.userGroups);\n            if (runtime.settings?.secureEnabled && isGuest) {\n                res.status(401).json({error:\"unauthorized_error\", message: \"Unauthorized!\"});\n                runtime.logger.error(\"api post scheduler: Unauthorized guest\");\n                return;\n            }",
+      "line_start": 58,
+      "line_end": 63,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "Checked server/api/scheduler/index.js:29-48 (GET). It has no isGuestUser/haveAdminPermission check; by contrast the POST (line 63) and DELETE (line 121) handlers in the same file explicitly reject guests. secureFnc accepts a guest JWT, and getSchedulerData is called with the caller-supplied id without any ownership/scope check. Cannot refute.",
+    "p_vuln": 0.9741184115409851,
+    "severity": 0.4880429534241557,
+    "rank": 7
+   },
+   {
+    "id": "F011",
+    "route_ids": [
+     "R0105"
+    ],
+    "title": "DEVICE_BROWSE: The DEVICE_BROWSE handler performs no isSocketWriteAuthorized check (unlike sibling handl\u2026",
+    "cwe": "CWE-862",
+    "claim": "The DEVICE_BROWSE handler performs no isSocketWriteAuthorized check (unlike sibling handlers in the same connection callback), so a guest can enumerate any device's node tree, and the result is broadcast with io.emit to every client.",
+    "request_shape": "Anonymous visitor (guest JWT from getGuestToken) opens a socket and emits: socket.emit('device-browse', { device: '<any deviceId>', node: 'RootFolder' })",
+    "evidence": [
+     {
+      "file": "server/runtime/index.js",
+      "quote": "socket.on(Events.IoEventTypes.DEVICE_BROWSE, (message) => {\n            try {\n                if (message) {\n                    if (message.device) {\n                        devices.browseDevice(message.device, message.node, function (nodes) {\n                            io.emit(Events.IoEventTypes.DEVICE_BROWSE, nodes);",
+      "line_start": 198,
+      "line_end": 203,
+      "verified": true
+     },
+     {
+      "file": "server/runtime/index.js",
+      "quote": "if (!isSocketWriteAuthorized(socket)) {\n                    logger.warn(`${Events.IoEventTypes.DEVICE_PROPERTY}: unauthorized request from ${socket.userId || 'guest'}`);\n                    return;\n                }",
+      "line_start": 155,
+      "line_end": 158,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "Checked server/runtime/index.js:150-383. DEVICE_BROWSE (line 198) has no isSocketWriteAuthorized check, whereas sibling handlers DEVICE_PROPERTY (157), DEVICE_VALUES set (191), DEVICE_WEBAPI_REQUEST (309) and DEVICE_ENABLE (373) do. The socket connection code only verifies the token and does not reject guests. Result is emitted with io.emit. Cannot refute.",
+    "p_vuln": 0.9699278473854065,
+    "severity": 0.4783228049054742,
+    "rank": 8
+   },
+   {
+    "id": "F001",
+    "route_ids": [
+     "R0036"
+    ],
+    "title": "GET /api/daq: The handler applies only `secureFnc` (which mints a guest JWT for callers with no token) \u2026",
+    "cwe": "CWE-639",
+    "claim": "The handler applies only `secureFnc` (which mints a guest JWT for callers with no token) and then reads any tag id from the request without a permission check or tag filter, so an anonymous/guest principal can read live values and stored history of every tag.",
+    "request_shape": "GET /api/daq?query={\"sids\":[\"<anyTagId>\"],\"from\":0,\"to\":1} with no x-access-token header",
+    "evidence": [
+     {
+      "file": "server/api/daq/index.js",
+      "quote": "        daqApp.get(\"/api/daq\", secureFnc, function(req, res) {\n            try {\n                if (req.query && req.query.query) {\n                    var query = JSON.parse(req.query.query);\n                    var dbfncs = [];\n                    for (let i = 0; i < query.sids.length; i++) {\n                        if (query.to === query.from) {  // current values\n                            dbfncs.push([runtime.devices.getTagValue(query.sids[i], true)]);\n                        } else {                        // from history\n                            dbfncs.push(runtime.daqStorage.getNodeValues(query.sids[i], query.from, query.to));\n                        }\n                    }",
+      "line_start": 32,
+      "line_end": 43,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "Checked server/api/daq/index.js:12-79 and server/api/index.js:70-75. daqApi is initialised with authMiddleware = verifyApiOrToken(runtime); for a request without x-access-token that middleware falls through to authJwt.verifyToken, which mints/accepts a guest JWT (server/api/jwt-helper.js:46-73,126-136) and calls next(). The handler never calls checkGroupsFnc or haveAdminPermission and feeds query.sids directly into runtime.devices.getTagValue / runtime.daqStorage.getNodeValues. No downstream filter exists in runtime/devices/index.js or the daq storage excerpt. Cannot refute.",
+    "p_vuln": 0.9637765288352966,
+    "severity": 0.49440794764086604,
+    "rank": 9
+   },
+   {
+    "id": "F012",
+    "route_ids": [
+     "R0106"
+    ],
+    "title": "DEVICE_NODE_ATTRIBUTE: No authorization check guards node-attribute reads, so a guest socket can query attribute\u2026",
+    "cwe": "CWE-862",
+    "claim": "No authorization check guards node-attribute reads, so a guest socket can query attributes of any device node; the response is also broadcast with io.emit.",
+    "request_shape": "Anonymous visitor emits: socket.emit('device-node-attribute', { device: '<deviceId>', node: '<nodeId>' })",
+    "evidence": [
+     {
+      "file": "server/runtime/index.js",
+      "quote": "socket.on(Events.IoEventTypes.DEVICE_NODE_ATTRIBUTE, (message) => {\n            try {\n                if (message) {\n                    if (message.device) {\n                        devices.readNodeAttribute(message.device, message.node).then(result => {\n                            io.emit(Events.IoEventTypes.DEVICE_NODE_ATTRIBUTE, message);",
+      "line_start": 219,
+      "line_end": 224,
+      "verified": true
+     },
+     {
+      "file": "server/runtime/index.js",
+      "quote": "if (!isSocketWriteAuthorized(socket)) {\n                    logger.warn(`${Events.IoEventTypes.DEVICE_PROPERTY}: unauthorized request from ${socket.userId || 'guest'}`);\n                    return;\n                }",
+      "line_start": 155,
+      "line_end": 158,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "Checked server/runtime/index.js:219-235. DEVICE_NODE_ATTRIBUTE calls devices.readNodeAttribute with the client-supplied device/node and no permission check or guest rejection; response is broadcast with io.emit. No blocker found.",
+    "p_vuln": 0.9599727988243103,
+    "severity": 0.45010530622676015,
+    "rank": 10
+   },
+   {
+    "id": "F016",
+    "route_ids": [
+     "R0112"
+    ],
+    "title": "DEVICE_TAGS_SUBSCRIBE: The client fully controls socket.tagsClientSubscriptions and, with sendLastValue, immedia\u2026",
+    "cwe": "CWE-639",
+    "claim": "The client fully controls socket.tagsClientSubscriptions and, with sendLastValue, immediately receives the current value of every tag it names; since the subscription filter is the only gate on broadcastAll=false delivery, a guest can read any tag value.",
+    "request_shape": "Anonymous visitor emits: socket.emit('device-tags-subscribe', { tagsId: ['<any tagId>', '<another tagId>'], sendLastValue: true }) and then receives their values",
+    "evidence": [
+     {
+      "file": "server/runtime/index.js",
+      "quote": "socket.on(Events.IoEventTypes.DEVICE_TAGS_SUBSCRIBE, (message) => {\n            try {\n                socket.tagsClientSubscriptions = message.tagsId\n                if (message.sendLastValue) {\n                    var adevs = devices.getDevicesValues();\n                    for (var id in adevs) {\n                        updateDeviceValues({ id: id, values: adevs[id] || {}});\n                    }\n                }",
+      "line_start": 347,
+      "line_end": 355,
+      "verified": true
+     },
+     {
+      "file": "server/runtime/index.js",
+      "quote": "const tags = Object.values(event.values).filter((tag) => {\n                    return socket.tagsClientSubscriptions.includes(tag.id);\n                });\n                socket.emit(Events.IoEventTypes.DEVICE_VALUES, {\n                    id: event.id,\n                    values: tagsToSend(tags)\n                });",
+      "line_start": 534,
+      "line_end": 540,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "Checked server/runtime/index.js:347-357 plus updateDeviceValues (529-552). The handler stores the client-supplied message.tagsId into socket.tagsClientSubscriptions and, with sendLastValue, pushes all current device values through updateDeviceValues, whose only filter is socket.tagsClientSubscriptions.includes(tag.id). A guest can therefore name any tag and receive its value. No other gate exists.",
+    "p_vuln": 0.9504390358924866,
+    "severity": 0.485965792555362,
+    "rank": 11
+   },
+   {
+    "id": "F015",
+    "route_ids": [
+     "R0111"
+    ],
+    "title": "DEVICE_TAGS_REQUEST: No authorization check guards DEVICE_TAGS_REQUEST, so a guest can dump the tag list of an\u2026",
+    "cwe": "CWE-639",
+    "claim": "No authorization check guards DEVICE_TAGS_REQUEST, so a guest can dump the tag list of any device, and the result is broadcast to every client via io.emit.",
+    "request_shape": "Anonymous visitor emits: socket.emit('device-tags-request', { deviceId: '<deviceId>' })",
+    "evidence": [
+     {
+      "file": "server/runtime/index.js",
+      "quote": "socket.on(Events.IoEventTypes.DEVICE_TAGS_REQUEST, (message) => {\n            try {\n                if (message && message.deviceId) {\n                    devices.getDeviceTagsResult(message.deviceId).then(result => {\n                        message.result = result;\n                        io.emit(Events.IoEventTypes.DEVICE_TAGS_REQUEST, message);",
+      "line_start": 327,
+      "line_end": 332,
+      "verified": true
+     },
+     {
+      "file": "server/runtime/index.js",
+      "quote": "if (!isSocketWriteAuthorized(socket)) {\n                    logger.warn(`${Events.IoEventTypes.DEVICE_PROPERTY}: unauthorized request from ${socket.userId || 'guest'}`);\n                    return;\n                }",
+      "line_start": 155,
+      "line_end": 158,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "Checked server/runtime/index.js:327-345. DEVICE_TAGS_REQUEST calls devices.getDeviceTagsResult(message.deviceId) for any device id without a permission check and broadcasts the result with io.emit. No scoping found.",
+    "p_vuln": 0.947546660900116,
+    "severity": 0.4337112857028842,
+    "rank": 12
+   },
+   {
+    "id": "F009",
+    "route_ids": [
+     "R0083"
+    ],
+    "title": "GET /fuxa/views: This admin metadata handler has no authorization check of its own and is mounted under /n\u2026",
+    "cwe": "CWE-862",
+    "claim": "This admin metadata handler has no authorization check of its own and is mounted under /nodered, whose allowDashboard middleware only verifies JWT signature. A guest JWT can read view metadata.",
+    "request_shape": "GET /nodered/fuxa/views with x-access-token: <guest JWT>",
+    "evidence": [
+     {
+      "file": "server/integrations/node-red/index.js",
+      "quote": "    RED.httpAdmin.get('/fuxa/views', async function(req, res) {\n        try {\n            const project = await runtime.project.getProject();",
+      "line_start": 248,
+      "line_end": 250,
+      "verified": true
+     },
+     {
+      "file": "server/integrations/node-red/index.js",
+      "quote": "        return authJwt.verify(token)\n            .then(() => {",
+      "line_start": 193,
+      "line_end": 194,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "Checked server/integrations/node-red/index.js:247-257. Handler reads the project and returns all view ids/names; no checkGroupsFnc or admin check, only the signature-verifying allowDashboard middleware, which a guest JWT satisfies.",
+    "p_vuln": 0.9385019540786743,
+    "severity": 0.2486967658624053,
+    "rank": 13
+   },
+   {
+    "id": "F010",
+    "route_ids": [
+     "R0084"
+    ],
+    "title": "GET /fuxa/alarms: This admin metadata handler has no authorization check of its own and is mounted under /n\u2026",
+    "cwe": "CWE-862",
+    "claim": "This admin metadata handler has no authorization check of its own and is mounted under /nodered, whose allowDashboard middleware only verifies JWT signature. A guest JWT can read alarm metadata.",
+    "request_shape": "GET /nodered/fuxa/alarms with x-access-token: <guest JWT>",
+    "evidence": [
+     {
+      "file": "server/integrations/node-red/index.js",
+      "quote": "    RED.httpAdmin.get('/fuxa/alarms', async function(req, res) {\n        try {\n            const alarms = await runtime.project.getAlarms();",
+      "line_start": 259,
+      "line_end": 261,
+      "verified": true
+     },
+     {
+      "file": "server/integrations/node-red/index.js",
+      "quote": "        return authJwt.verify(token)\n            .then(() => {",
+      "line_start": 193,
+      "line_end": 194,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "Checked server/integrations/node-red/index.js:258-269. Handler calls runtime.project.getAlarms() and returns alarm ids/names with no authorization check; allowDashboard accepts a guest JWT.",
+    "p_vuln": 0.9364986419677734,
+    "severity": 0.27895739767700434,
+    "rank": 14
+   },
+   {
+    "id": "F008",
+    "route_ids": [
+     "R0082"
+    ],
+    "title": "GET /fuxa/scripts: This admin metadata handler has no authorization check of its own and is mounted under /n\u2026",
+    "cwe": "CWE-862",
+    "claim": "This admin metadata handler has no authorization check of its own and is mounted under /nodered, whose allowDashboard middleware only verifies JWT signature. A guest JWT can read script metadata.",
+    "request_shape": "GET /nodered/fuxa/scripts with x-access-token: <guest JWT>",
+    "evidence": [
+     {
+      "file": "server/integrations/node-red/index.js",
+      "quote": "    RED.httpAdmin.get('/fuxa/scripts', async function(req, res) {\n        try {\n            const scripts = await runtime.project.getScripts();",
+      "line_start": 238,
+      "line_end": 240,
+      "verified": true
+     },
+     {
+      "file": "server/integrations/node-red/index.js",
+      "quote": "        return authJwt.verify(token)\n            .then(() => {",
+      "line_start": 193,
+      "line_end": 194,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "Checked server/integrations/node-red/index.js:237-246. Same mount and middleware as F007; handler only calls runtime.project.getScripts() and returns id/name metadata, with no permission check. Guest JWT passes allowDashboard.",
+    "p_vuln": 0.8855684995651245,
+    "severity": 0.19024599436670542,
+    "rank": 15
+   },
+   {
+    "id": "F006",
+    "route_ids": [
+     "R0080"
+    ],
+    "title": "/dashboard: allowDashboard returns next() for every /dashboard request before any authentication chec\u2026",
+    "cwe": "CWE-862",
+    "claim": "allowDashboard returns next() for every /dashboard request before any authentication check, so an anonymous visitor can reach the Node-RED dashboard and its HTTP endpoints even in secure mode.",
+    "request_shape": "GET /dashboard/... with no token",
+    "evidence": [
+     {
+      "file": "server/integrations/node-red/index.js",
+      "quote": "    app.use('/dashboard', allowDashboard, RED.httpNode);",
+      "line_start": 220,
+      "line_end": 220,
+      "verified": true
+     },
+     {
+      "file": "server/integrations/node-red/index.js",
+      "quote": "        if (req.baseUrl === '/dashboard') return next();",
+      "line_start": 163,
+      "line_end": 163,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "Checked server/integrations/node-red/index.js:157-220. `if (req.baseUrl === '/dashboard') return next();` executes before the secureEnabled check, so /dashboard is fully anonymous in secure mode. The comment says this is intentional ('Public dashboard UI and its HTTP APIs'), but there is no code that blocks the described request, so per the rules keep=true; note it may be a design decision rather than a bug.",
+    "p_vuln": 0.18027330935001373,
+    "severity": 0.4047319293022156,
+    "rank": 16
+   }
+  ],
+  "ledger": {
+   "total": 116,
+   "cleared": 100,
+   "flagged": 16,
+   "unsure": 0,
+   "missing": 0
+  },
+  "calls": [
+   {
+    "label": "fork-2",
+    "model": "subq-savant-latest",
+    "response_id": "resp_01a28b0e04a8719eb9873702c53519b3",
+    "input_tokens": 125467,
+    "cached_tokens": 0,
+    "output_tokens": 30220,
+    "reasoning_tokens": 24411,
+    "latency_s": 331.53100000007544,
+    "cost_usd": 0.0276567,
+    "ok": true,
+    "error": null
+   },
+   {
+    "label": "fork-1",
+    "model": "subq-savant-latest",
+    "response_id": "resp_01a28b0e043d7f33bcbfb839dcdbfcc1",
+    "input_tokens": 127146,
+    "cached_tokens": 0,
+    "output_tokens": 26163,
+    "reasoning_tokens": 21069,
+    "latency_s": 416.98499999998603,
+    "cost_usd": 0.0257961,
+    "ok": true,
+    "error": null
+   },
+   {
+    "label": "fork-3",
+    "model": "subq-savant-latest",
+    "response_id": "resp_01a28b1289e57b3285637654248c26cc",
+    "input_tokens": 125194,
+    "cached_tokens": 0,
+    "output_tokens": 22451,
+    "reasoning_tokens": 16304,
+    "latency_s": 249.2029999999795,
+    "cost_usd": 0.023744900000000003,
+    "ok": true,
+    "error": null
+   },
+   {
+    "label": "refute",
+    "model": "subq-savant-latest",
+    "response_id": "resp_01a28b2a810b71c99624d933cb1af9f5",
+    "input_tokens": 125408,
+    "cached_tokens": 0,
+    "output_tokens": 3356,
+    "reasoning_tokens": 2206,
+    "latency_s": 53.89099999994505,
+    "cost_usd": 0.014218800000000002,
+    "ok": true,
+    "error": null
+   },
+   {
+    "label": "snap-F009",
+    "model": "subq-snap-1.3",
+    "response_id": null,
+    "input_tokens": 780,
+    "cached_tokens": 0,
+    "output_tokens": 0,
+    "reasoning_tokens": 0,
+    "latency_s": 1.875,
+    "cost_usd": 3.12e-05,
+    "ok": true,
+    "error": null
+   },
+   {
+    "label": "snap-F003",
+    "model": "subq-snap-1.3",
+    "response_id": null,
+    "input_tokens": 892,
+    "cached_tokens": 0,
+    "output_tokens": 0,
+    "reasoning_tokens": 0,
+    "latency_s": 5.047000000020489,
+    "cost_usd": 3.568e-05,
+    "ok": true,
+    "error": null
+   },
+   {
+    "label": "snap-F008",
+    "model": "subq-snap-1.3",
+    "response_id": null,
+    "input_tokens": 791,
+    "cached_tokens": 0,
+    "output_tokens": 0,
+    "reasoning_tokens": 0,
+    "latency_s": 2.593999999924563,
+    "cost_usd": 3.164e-05,
+    "ok": true,
+    "error": null
+   },
+   {
+    "label": "snap-F001",
+    "model": "subq-snap-1.3",
+    "response_id": null,
+    "input_tokens": 915,
+    "cached_tokens": 0,
+    "output_tokens": 0,
+    "reasoning_tokens": 0,
+    "latency_s": 6.141000000061467,
+    "cost_usd": 3.66e-05,
+    "ok": true,
+    "error": null
+   },
+   {
+    "label": "snap-F006",
+    "model": "subq-snap-1.3",
+    "response_id": null,
+    "input_tokens": 841,
+    "cached_tokens": 0,
+    "output_tokens": 0,
+    "reasoning_tokens": 0,
+    "latency_s": 3.734000000054948,
+    "cost_usd": 3.364e-05,
+    "ok": true,
+    "error": null
+   },
+   {
+    "label": "snap-F007",
+    "model": "subq-snap-1.3",
+    "response_id": null,
+    "input_tokens": 795,
+    "cached_tokens": 0,
+    "output_tokens": 0,
+    "reasoning_tokens": 0,
+    "latency_s": 3.280999999959022,
+    "cost_usd": 3.18e-05,
+    "ok": true,
+    "error": null
+   },
+   {
+    "label": "snap-F010",
+    "model": "subq-snap-1.3",
+    "response_id": null,
+    "input_tokens": 781,
+    "cached_tokens": 0,
+    "output_tokens": 0,
+    "reasoning_tokens": 0,
+    "latency_s": 1.5,
+    "cost_usd": 3.124e-05,
+    "ok": true,
+    "error": null
+   },
+   {
+    "label": "snap-F004",
+    "model": "subq-snap-1.3",
+    "response_id": null,
+    "input_tokens": 888,
+    "cached_tokens": 0,
+    "output_tokens": 0,
+    "reasoning_tokens": 0,
+    "latency_s": 4.780999999959022,
+    "cost_usd": 3.5520000000000006e-05,
+    "ok": true,
+    "error": null
+   },
+   {
+    "label": "snap-F002",
+    "model": "subq-snap-1.3",
+    "response_id": null,
+    "input_tokens": 831,
+    "cached_tokens": 0,
+    "output_tokens": 0,
+    "reasoning_tokens": 0,
+    "latency_s": 5.780999999959022,
+    "cost_usd": 3.324e-05,
+    "ok": true,
+    "error": null
+   },
+   {
+    "label": "snap-F005",
+    "model": "subq-snap-1.3",
+    "response_id": null,
+    "input_tokens": 721,
+    "cached_tokens": 0,
+    "output_tokens": 0,
+    "reasoning_tokens": 0,
+    "latency_s": 4.39000000001397,
+    "cost_usd": 2.884e-05,
+    "ok": true,
+    "error": null
+   },
+   {
+    "label": "fork-1",
+    "model": "subq-savant-1.4",
+    "response_id": "resp_01a28b49a29e71f48e6dfe6cf77212de",
+    "input_tokens": 122803,
+    "cached_tokens": 0,
+    "output_tokens": 15903,
+    "reasoning_tokens": 9425,
+    "latency_s": 209.28200000000652,
+    "cost_usd": 0.020231800000000005,
+    "ok": true,
+    "error": null
+   },
+   {
+    "label": "refute",
+    "model": "subq-savant-1.4",
+    "response_id": "resp_01a28b4ce4637ad684a82f57e66fb887",
+    "input_tokens": 123378,
+    "cached_tokens": 0,
+    "output_tokens": 6683,
+    "reasoning_tokens": 5019,
+    "latency_s": 98.68700000003446,
+    "cost_usd": 0.0156793,
+    "ok": true,
+    "error": null
+   },
+   {
+    "label": "snap-F007",
+    "model": "subq-snap-1.3",
+    "response_id": null,
+    "input_tokens": 766,
+    "cached_tokens": 0,
+    "output_tokens": 0,
+    "reasoning_tokens": 0,
+    "latency_s": 4.906000000075437,
+    "cost_usd": 3.064e-05,
+    "ok": true,
+    "error": null
+   },
+   {
+    "label": "snap-F013",
+    "model": "subq-snap-1.3",
+    "response_id": null,
+    "input_tokens": 957,
+    "cached_tokens": 0,
+    "output_tokens": 0,
+    "reasoning_tokens": 0,
+    "latency_s": 2.625,
+    "cost_usd": 3.828e-05,
+    "ok": true,
+    "error": null
+   },
+   {
+    "label": "snap-F009",
+    "model": "subq-snap-1.3",
+    "response_id": null,
+    "input_tokens": 784,
+    "cached_tokens": 0,
+    "output_tokens": 0,
+    "reasoning_tokens": 0,
+    "latency_s": 4.155999999959022,
+    "cost_usd": 3.136e-05,
+    "ok": true,
+    "error": null
+   },
+   {
+    "label": "snap-F005",
+    "model": "subq-snap-1.3",
+    "response_id": null,
+    "input_tokens": 689,
+    "cached_tokens": 0,
+    "output_tokens": 0,
+    "reasoning_tokens": 0,
+    "latency_s": 5.811999999918044,
+    "cost_usd": 2.7560000000000004e-05,
+    "ok": true,
+    "error": null
+   },
+   {
+    "label": "snap-F016",
+    "model": "subq-snap-1.3",
+    "response_id": null,
+    "input_tokens": 976,
+    "cached_tokens": 0,
+    "output_tokens": 0,
+    "reasoning_tokens": 0,
+    "latency_s": 1.6099999999860302,
+    "cost_usd": 3.904e-05,
+    "ok": true,
+    "error": null
+   },
+   {
+    "label": "snap-F004",
+    "model": "subq-snap-1.3",
+    "response_id": null,
+    "input_tokens": 888,
+    "cached_tokens": 0,
+    "output_tokens": 0,
+    "reasoning_tokens": 0,
+    "latency_s": 6.296999999904074,
+    "cost_usd": 3.5520000000000006e-05,
+    "ok": true,
+    "error": null
+   },
+   {
+    "label": "snap-F015",
+    "model": "subq-snap-1.3",
+    "response_id": null,
+    "input_tokens": 870,
+    "cached_tokens": 0,
+    "output_tokens": 0,
+    "reasoning_tokens": 0,
+    "latency_s": 2.062999999965541,
+    "cost_usd": 3.4800000000000006e-05,
+    "ok": true,
+    "error": null
+   },
+   {
+    "label": "snap-F008",
+    "model": "subq-snap-1.3",
+    "response_id": null,
+    "input_tokens": 781,
+    "cached_tokens": 0,
+    "output_tokens": 0,
+    "reasoning_tokens": 0,
+    "latency_s": 4.75,
+    "cost_usd": 3.124e-05,
+    "ok": true,
+    "error": null
+   },
+   {
+    "label": "snap-F001",
+    "model": "subq-snap-1.3",
+    "response_id": null,
+    "input_tokens": 906,
+    "cached_tokens": 0,
+    "output_tokens": 0,
+    "reasoning_tokens": 0,
+    "latency_s": 7.48499999998603,
+    "cost_usd": 3.624e-05,
+    "ok": true,
+    "error": null
+   },
+   {
+    "label": "snap-F006",
+    "model": "subq-snap-1.3",
+    "response_id": null,
+    "input_tokens": 835,
+    "cached_tokens": 0,
+    "output_tokens": 0,
+    "reasoning_tokens": 0,
+    "latency_s": 5.593999999924563,
+    "cost_usd": 3.34e-05,
+    "ok": true,
+    "error": null
+   },
+   {
+    "label": "snap-F011",
+    "model": "subq-snap-1.3",
+    "response_id": null,
+    "input_tokens": 935,
+    "cached_tokens": 0,
+    "output_tokens": 0,
+    "reasoning_tokens": 0,
+    "latency_s": 3.5320000000065193,
+    "cost_usd": 3.74e-05,
+    "ok": true,
+    "error": null
+   },
+   {
+    "label": "snap-F014",
+    "model": "subq-snap-1.3",
+    "response_id": null,
+    "input_tokens": 862,
+    "cached_tokens": 0,
+    "output_tokens": 0,
+    "reasoning_tokens": 0,
+    "latency_s": 2.484000000054948,
+    "cost_usd": 3.448e-05,
+    "ok": true,
+    "error": null
+   },
+   {
+    "label": "snap-F010",
+    "model": "subq-snap-1.3",
+    "response_id": null,
+    "input_tokens": 771,
+    "cached_tokens": 0,
+    "output_tokens": 0,
+    "reasoning_tokens": 0,
+    "latency_s": 3.984000000054948,
+    "cost_usd": 3.084e-05,
+    "ok": true,
+    "error": null
+   },
+   {
+    "label": "snap-F002",
+    "model": "subq-snap-1.3",
+    "response_id": null,
+    "input_tokens": 840,
+    "cached_tokens": 0,
+    "output_tokens": 0,
+    "reasoning_tokens": 0,
+    "latency_s": 7.187999999965541,
+    "cost_usd": 3.3600000000000004e-05,
+    "ok": true,
+    "error": null
+   },
+   {
+    "label": "snap-F003",
+    "model": "subq-snap-1.3",
+    "response_id": null,
+    "input_tokens": 922,
+    "cached_tokens": 0,
+    "output_tokens": 0,
+    "reasoning_tokens": 0,
+    "latency_s": 6.796999999904074,
+    "cost_usd": 3.688e-05,
+    "ok": true,
+    "error": null
+   },
+   {
+    "label": "snap-F012",
+    "model": "subq-snap-1.3",
+    "response_id": null,
+    "input_tokens": 858,
+    "cached_tokens": 0,
+    "output_tokens": 0,
+    "reasoning_tokens": 0,
+    "latency_s": 3.23499999998603,
+    "cost_usd": 3.4320000000000003e-05,
+    "ok": true,
+    "error": null
+   }
+  ],
+  "cost_usd": 0.128203,
+  "wall_s": 325.27,
+  "status": "ok",
+  "error": null
+ }
+}

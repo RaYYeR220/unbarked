@@ -1,0 +1,272 @@
+{
+ "case": {
+  "id": "aegra-aegra-ghsa-m98r-6667-4wq7",
+  "repo": "https://github.com/aegra/aegra",
+  "language": "python",
+  "framework": "fastapi",
+  "vulnerable_commit": "d7d80c850010a9c5a3d2be59254c19b9eb0e25dd",
+  "fixed_commit": "e1b2042254fd49072ca281bc35b3f2a3bed74b31",
+  "advisory_url": "https://github.com/advisories/GHSA-m98r-6667-4wq7",
+  "fix_url": "https://github.com/aegra/aegra/commit/e1b2042254fd49072ca281bc35b3f2a3bed74b31",
+  "affected_routes": [
+   "POST /threads/{thread_id}/runs",
+   "POST /threads/{thread_id}/runs/stream",
+   "POST /threads/{thread_id}/runs/wait"
+  ],
+  "root_files": [
+   "libs/aegra-api/src/aegra_api/api/runs.py"
+  ],
+  "expected_cwes": [
+   "CWE-639",
+   "CWE-285"
+  ]
+ },
+ "kind": "vuln",
+ "run": {
+  "run_id": "aegra-aegra-ghsa-m98r-6667-4wq7-vuln",
+  "arm": "full-single",
+  "repo": "https://github.com/aegra/aegra",
+  "commit": "d7d80c850010a9c5a3d2be59254c19b9eb0e25dd",
+  "pack": {
+   "repo": "https://github.com/aegra/aegra",
+   "commit": "d7d80c850010a9c5a3d2be59254c19b9eb0e25dd",
+   "tier": 1,
+   "files": 90,
+   "total_tokens": 115018,
+   "dropped": {
+    "ext": 89,
+    "docs": 29,
+    "migration": 9,
+    "test": 157,
+    "vendored": 1
+   },
+   "over_budget": false,
+   "unmatched_files": [],
+   "unmatched_done": false,
+   "reverified": true
+  },
+  "auth_model": null,
+  "routes": [],
+  "verdicts": [],
+  "findings": [
+   {
+    "id": "F001",
+    "route_ids": [
+     "POST /threads/{thread_id}/runs/stream"
+    ],
+    "title": "POST /threads/{thread_id}/runs/stream: An ordinary authenticated user can supply another user's thread_id in the path, plus any \u2026",
+    "cwe": "CWE-639",
+    "claim": "An ordinary authenticated user can supply another user's thread_id in the path, plus any assistant_id, to create and stream a run. This handler never calls the authorization-event hook, and _prepare_run looks up the thread and assistant by ID only, updates that thread's metadata/status, and executes the graph against its checkpoint state; the attacker receives the streamed output.",
+    "request_shape": "POST /threads/{thread_id}/runs/stream with path thread_id=<victim thread> and body RunCreate{assistant_id:<any>, input:{...}, config:{configurable:{thread_id:<victim thread>}}}",
+    "evidence": [
+     {
+      "file": "libs/aegra-api/src/aegra_api/api/runs.py",
+      "quote": "",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 1
+   },
+   {
+    "id": "F002",
+    "route_ids": [
+     "POST /threads/{thread_id}/runs/wait"
+    ],
+    "title": "POST /threads/{thread_id}/runs/wait: wait_for_run has no authorization-event call and passes the caller-supplied thread_id str\u2026",
+    "cwe": "CWE-639",
+    "claim": "wait_for_run has no authorization-event call and passes the caller-supplied thread_id straight to _prepare_run. A user can therefore execute a run on another user's thread and read the resulting output, because the thread lookup and status update are not scoped to the authenticated user.",
+    "request_shape": "POST /threads/{thread_id}/runs/wait with path thread_id=<victim thread> and body RunCreate{assistant_id:<any>, input:{...}}",
+    "evidence": [
+     {
+      "file": "libs/aegra-api/src/aegra_api/api/runs.py",
+      "quote": "",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 2
+   },
+   {
+    "id": "F003",
+    "route_ids": [
+     "POST /threads/{thread_id}/runs"
+    ],
+    "title": "POST /threads/{thread_id}/runs: The route calls handle_event, but that hook is optional and allows by default.",
+    "cwe": "CWE-639",
+    "claim": "The route calls handle_event, but that hook is optional and allows by default. _prepare_run still looks up the thread and assistant by ID only, so a user can run on another user's thread and use another user's assistant config/context; the attacker's Run row is owned by them and its output is readable by them.",
+    "request_shape": "POST /threads/{thread_id}/runs with path thread_id=<victim thread> and body RunCreate{assistant_id:<any>, input:{...}}",
+    "evidence": [
+     {
+      "file": "libs/aegra-api/src/aegra_api/api/runs.py",
+      "quote": "",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 3
+   },
+   {
+    "id": "F004",
+    "route_ids": [
+     "POST /threads/{thread_id}/state"
+    ],
+    "title": "POST /threads/{thread_id}/state: update_thread_state first checks that the path thread belongs to the caller, but then mer\u2026",
+    "cwe": "CWE-639",
+    "claim": "update_thread_state first checks that the path thread belongs to the caller, but then merges request.checkpoint into the LangGraph configurable dict. A caller who owns any thread can set checkpoint.thread_id to a victim thread and call aupdate_state, which writes a new checkpoint into the victim's thread.",
+    "request_shape": "POST /threads/{thread_id}/state with path thread_id=<attacker-owned thread> and body ThreadStateUpdate{values:{...}, checkpoint:{thread_id:<victim thread>}}",
+    "evidence": [
+     {
+      "file": "libs/aegra-api/src/aegra_api/api/threads.py",
+      "quote": "",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 4
+   },
+   {
+    "id": "F005",
+    "route_ids": [
+     "POST /threads/{thread_id}/history"
+    ],
+    "title": "POST /threads/{thread_id}/history: get_thread_history_post checks the path thread's owner, then merges request.checkpoint in\u2026",
+    "cwe": "CWE-639",
+    "claim": "get_thread_history_post checks the path thread's owner, then merges request.checkpoint into configurable. A caller can set checkpoint.thread_id to a victim thread and read that thread's checkpoint history through aget_state_history.",
+    "request_shape": "POST /threads/{thread_id}/history with path thread_id=<attacker-owned thread> and body ThreadHistoryRequest{checkpoint:{thread_id:<victim thread>}}",
+    "evidence": [
+     {
+      "file": "libs/aegra-api/src/aegra_api/api/threads.py",
+      "quote": "",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 5
+   },
+   {
+    "id": "F006",
+    "route_ids": [
+     "POST /runs/stream"
+    ],
+    "title": "POST /runs/stream: stateless_stream_run generates a random thread but forwards the caller's RunCreate to cre\u2026",
+    "cwe": "CWE-639",
+    "claim": "stateless_stream_run generates a random thread but forwards the caller's RunCreate to create_and_stream_run. _prepare_run resolves assistant_id without an owner filter and merges the caller's config/checkpoint, so a caller can use another user's assistant and can set configurable.thread_id to another user's thread.",
+    "request_shape": "POST /runs/stream with body RunCreate{assistant_id:<victim assistant>, input:{...}, config:{configurable:{thread_id:<victim thread>}}}",
+    "evidence": [
+     {
+      "file": "libs/aegra-api/src/aegra_api/api/stateless_runs.py",
+      "quote": "",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 6
+   },
+   {
+    "id": "F007",
+    "route_ids": [
+     "POST /runs/wait"
+    ],
+    "title": "POST /runs/wait: stateless_wait_for_run creates a random ephemeral thread and delegates to wait_for_run.",
+    "cwe": "CWE-639",
+    "claim": "stateless_wait_for_run creates a random ephemeral thread and delegates to wait_for_run. That path has no authorization hook and _prepare_run does not scope assistant_id or a caller-supplied configurable.thread_id to the authenticated user, allowing cross-user assistant use and cross-thread execution.",
+    "request_shape": "POST /runs/wait with body RunCreate{assistant_id:<victim assistant>, input:{...}, config:{configurable:{thread_id:<victim thread>}}}",
+    "evidence": [
+     {
+      "file": "libs/aegra-api/src/aegra_api/api/stateless_runs.py",
+      "quote": "",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 7
+   },
+   {
+    "id": "F008",
+    "route_ids": [
+     "POST /runs"
+    ],
+    "title": "POST /runs: stateless_create_run creates a random ephemeral thread and delegates to create_run.",
+    "cwe": "CWE-639",
+    "claim": "stateless_create_run creates a random ephemeral thread and delegates to create_run. _prepare_run still resolves assistant_id without checking ownership and merges caller config, so an authenticated user can execute another user's assistant and can target another user's thread via configurable.thread_id.",
+    "request_shape": "POST /runs with body RunCreate{assistant_id:<victim assistant>, input:{...}, config:{configurable:{thread_id:<victim thread>}}}",
+    "evidence": [
+     {
+      "file": "libs/aegra-api/src/aegra_api/api/stateless_runs.py",
+      "quote": "",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 8
+   }
+  ],
+  "ledger": {
+   "total": 0,
+   "cleared": 0,
+   "flagged": 0,
+   "unsure": 0,
+   "missing": 0
+  },
+  "calls": [
+   {
+    "label": "single",
+    "model": "subq-savant-latest",
+    "response_id": "resp_01a2860b1d9877f39f76f5a5309e72d6",
+    "input_tokens": 122997,
+    "cached_tokens": 0,
+    "output_tokens": 27288,
+    "reasoning_tokens": 26055,
+    "latency_s": 234.93799999996554,
+    "cost_usd": 0.0259437,
+    "ok": true,
+    "error": null
+   }
+  ],
+  "cost_usd": 0.025944,
+  "wall_s": 234.94,
+  "status": "ok",
+  "error": null
+ }
+}

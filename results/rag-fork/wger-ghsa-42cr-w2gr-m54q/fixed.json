@@ -1,0 +1,76 @@
+{
+ "case": {
+  "id": "wger-ghsa-42cr-w2gr-m54q",
+  "repo": "https://github.com/wger-project/wger",
+  "language": "python",
+  "framework": "django-rest-framework",
+  "vulnerable_commit": "035a66161dcbdbac8bbd03adbc1bdb071f233274",
+  "fixed_commit": "e964328784e2ee2830a1991d69fadbce86ac9fbf",
+  "advisory_url": "https://github.com/wger-project/wger/security/advisories/GHSA-42cr-w2gr-m54q",
+  "fix_url": "https://github.com/wger-project/wger/commit/e964328784e2ee2830a1991d69fadbce86ac9fbf",
+  "affected_routes": [
+   "/api/v2/routine/{pk}/date-sequence-display/",
+   "/api/v2/routine/{pk}/date-sequence-gym/",
+   "/api/v2/routine/{pk}/structure/",
+   "/api/v2/routine/{pk}/logs/",
+   "/api/v2/routine/{pk}/stats/"
+  ],
+  "root_files": [
+   "wger/manager/api/views.py",
+   "wger/utils/cache.py",
+   "wger/manager/helpers.py",
+   "wger/manager/signals.py"
+  ],
+  "expected_cwes": [
+   "CWE-639"
+  ]
+ },
+ "kind": "fixed",
+ "run": {
+  "run_id": "wger-ghsa-42cr-w2gr-m54q-fixed",
+  "arm": "rag-fork",
+  "repo": "https://github.com/wger-project/wger",
+  "commit": "e964328784e2ee2830a1991d69fadbce86ac9fbf",
+  "pack": {
+   "repo": "https://github.com/wger-project/wger",
+   "commit": "e964328784e2ee2830a1991d69fadbce86ac9fbf",
+   "tier": 1,
+   "files": 351,
+   "total_tokens": 261279,
+   "dropped": {
+    "ext": 513,
+    "vendored": 4,
+    "fixture": 7,
+    "migration": 136,
+    "test": 133
+   },
+   "over_budget": false,
+   "unmatched_files": [],
+   "unmatched_done": false
+  },
+  "auth_model": {
+   "principals": [],
+   "roles": [],
+   "ownership": "",
+   "guards": [],
+   "route_patterns": [],
+   "route_files": [],
+   "notes": ""
+  },
+  "routes": [],
+  "verdicts": [],
+  "findings": [],
+  "ledger": {
+   "total": 0,
+   "cleared": 0,
+   "flagged": 0,
+   "unsure": 0,
+   "missing": 0
+  },
+  "calls": [],
+  "cost_usd": 0.0,
+  "wall_s": 0.0,
+  "status": "partial",
+  "error": "no_routes_found"
+ }
+}

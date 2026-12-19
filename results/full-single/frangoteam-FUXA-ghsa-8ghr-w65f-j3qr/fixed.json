@@ -1,0 +1,197 @@
+{
+ "case": {
+  "id": "frangoteam-FUXA-ghsa-8ghr-w65f-j3qr",
+  "repo": "https://github.com/frangoteam/FUXA",
+  "language": "javascript",
+  "framework": "express",
+  "vulnerable_commit": "7b2088eaae2be318d962dcba34bfc7a7f26837bd",
+  "fixed_commit": "3c945a03f9942fd45a793ab7e3c2d1f1b15b93bf",
+  "advisory_url": "https://github.com/advisories/GHSA-8ghr-w65f-j3qr",
+  "fix_url": "https://github.com/frangoteam/FUXA/commit/3c945a03f9942fd45a793ab7e3c2d1f1b15b93bf",
+  "affected_routes": [
+   "POST /api/scheduler",
+   "DELETE /api/scheduler"
+  ],
+  "root_files": [
+   "server/api/scheduler/index.js"
+  ],
+  "expected_cwes": [
+   "CWE-862"
+  ]
+ },
+ "kind": "fixed",
+ "run": {
+  "run_id": "frangoteam-FUXA-ghsa-8ghr-w65f-j3qr-fixed",
+  "arm": "full-single",
+  "repo": "https://github.com/frangoteam/FUXA",
+  "commit": "3c945a03f9942fd45a793ab7e3c2d1f1b15b93bf",
+  "pack": {
+   "repo": "https://github.com/frangoteam/FUXA",
+   "commit": "3c945a03f9942fd45a793ab7e3c2d1f1b15b93bf",
+   "tier": 1,
+   "files": 394,
+   "total_tokens": 714170,
+   "dropped": {
+    "ext": 1119,
+    "vendored": 42,
+    "test": 10,
+    "locale": 6
+   },
+   "over_budget": false,
+   "unmatched_files": [],
+   "unmatched_done": false,
+   "reverified": true
+  },
+  "auth_model": null,
+  "routes": [],
+  "verdicts": [],
+  "findings": [
+   {
+    "id": "F001",
+    "route_ids": [
+     "GET /api/daq"
+    ],
+    "title": "GET /api/daq: secureFnc only resolves the caller identity and even assigns a guest token when no token \u2026",
+    "cwe": "CWE-862",
+    "claim": "secureFnc only resolves the caller identity and even assigns a guest token when no token is present; the handler never calls checkGroupsFnc or haveAdminPermission, so an anonymous/guest or low-privileged user can submit a query with arbitrary sids and read current or historical tag values.",
+    "request_shape": "GET /api/daq?query={\"sids\":[\"<tag-id>\"],\"from\":0,\"to\":<timestamp>} (from=to returns current value)",
+    "evidence": [
+     {
+      "file": "server/api/daq/index.js",
+      "quote": "",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 1
+   },
+   {
+    "id": "F002",
+    "route_ids": [
+     "GET /api/resources/resources"
+    ],
+    "title": "GET /api/resources/resources: Unlike the adjacent /api/resources/images, /api/resources/widgets and template routes, th\u2026",
+    "cwe": "CWE-862",
+    "claim": "Unlike the adjacent /api/resources/images, /api/resources/widgets and template routes, this handler only uses secureFnc and never checks admin permission; a guest can enumerate files in the resources directory and obtain their paths and names.",
+    "request_shape": "GET /api/resources/resources",
+    "evidence": [
+     {
+      "file": "server/api/resources/index.js",
+      "quote": "",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 2
+   },
+   {
+    "id": "F003",
+    "route_ids": [
+     "GET /api/scheduler"
+    ],
+    "title": "GET /api/scheduler: The GET handler only uses secureFnc, which admits guests, and accepts any scheduler id; i\u2026",
+    "cwe": "CWE-862",
+    "claim": "The GET handler only uses secureFnc, which admits guests, and accepts any scheduler id; it returns that scheduler's stored schedules and settings without checking admin or per-device permission. POST and DELETE on the same route do perform admin/guest checks.",
+    "request_shape": "GET /api/scheduler?id=<scheduler-id>",
+    "evidence": [
+     {
+      "file": "server/api/scheduler/index.js",
+      "quote": "",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 3
+   },
+   {
+    "id": "F004",
+    "route_ids": [
+     "GET /api/reportsQuery"
+    ],
+    "title": "GET /api/reportsQuery: The handler obtains groups via checkGroupsFnc but never tests them; any guest can list re\u2026",
+    "cwe": "CWE-862",
+    "claim": "The handler obtains groups via checkGroupsFnc but never tests them; any guest can list report files and metadata. The sibling /api/reportBuild and /api/reportRemoveFile routes require admin groups.",
+    "request_shape": "GET /api/reportsQuery?query={\"name\":\"\",\"count\":100}",
+    "evidence": [
+     {
+      "file": "server/api/reports/reports.service.ts",
+      "quote": "",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 4
+   },
+   {
+    "id": "F005",
+    "route_ids": [
+     "GET /api/getTagValue"
+    ],
+    "title": "GET /api/getTagValue: For non-admin callers the only check is isAuthorisedByScriptName(req.query.sourceScriptNa\u2026",
+    "cwe": "CWE-639",
+    "claim": "For non-admin callers the only check is isAuthorisedByScriptName(req.query.sourceScriptName, permission). The requested tag ids are not checked against that script, so a caller who can name any accessible script can read values for arbitrary tags.",
+    "request_shape": "GET /api/getTagValue?ids=[\"<tag-id>\"]&sourceScriptName=<script-name>",
+    "evidence": [
+     {
+      "file": "server/api/command/index.js",
+      "quote": "",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 5
+   }
+  ],
+  "ledger": {
+   "total": 0,
+   "cleared": 0,
+   "flagged": 0,
+   "unsure": 0,
+   "missing": 0
+  },
+  "calls": [
+   {
+    "label": "single",
+    "model": "subq-savant-latest",
+    "response_id": "resp_01a2863d8078712e84c4be8e80cd1907",
+    "input_tokens": 741472,
+    "cached_tokens": 0,
+    "output_tokens": 15202,
+    "reasoning_tokens": 14661,
+    "latency_s": 191.34400000004098,
+    "cost_usd": 0.0817482,
+    "ok": true,
+    "error": null
+   }
+  ],
+  "cost_usd": 0.081748,
+  "wall_s": 191.34,
+  "status": "ok",
+  "error": null
+ }
+}

@@ -1,0 +1,5036 @@
+{
+ "case": {
+  "id": "rallly-ghsa-4j32-25f9-qgfm",
+  "repo": "https://github.com/lukevella/rallly",
+  "language": "typescript",
+  "framework": "nextjs-trpc",
+  "vulnerable_commit": "cbe8e5c2bd7f4d7c65596849359c32d42f18450e",
+  "fixed_commit": "99ba6533bca9edae76e595dc1956ab9a53767ffa",
+  "advisory_url": "https://github.com/lukevella/rallly/security/advisories/GHSA-4j32-25f9-qgfm",
+  "fix_url": "https://github.com/lukevella/rallly/commit/99ba6533bca9edae76e595dc1956ab9a53767ffa",
+  "affected_routes": [
+   "polls.comments.delete",
+   "POST /api/trpc/polls.comments.delete"
+  ],
+  "root_files": [
+   "apps/web/src/trpc/routers/polls/comments.ts"
+  ],
+  "expected_cwes": [
+   "CWE-285",
+   "CWE-639"
+  ]
+ },
+ "kind": "fixed",
+ "run": {
+  "run_id": "rallly-ghsa-4j32-25f9-qgfm-fixed",
+  "arm": "rag-fork",
+  "repo": "https://github.com/lukevella/rallly",
+  "commit": "99ba6533bca9edae76e595dc1956ab9a53767ffa",
+  "pack": {
+   "repo": "https://github.com/lukevella/rallly",
+   "commit": "99ba6533bca9edae76e595dc1956ab9a53767ffa",
+   "tier": 1,
+   "files": 673,
+   "total_tokens": 358093,
+   "dropped": {
+    "ext": 557,
+    "locale": 17,
+    "test": 29,
+    "vendored": 1
+   },
+   "over_budget": false,
+   "unmatched_files": [
+    "apps/web/src/app/api/better-auth/[...all]/route.ts",
+    "apps/web/src/app/api/trpc/[trpc]/route.ts",
+    "apps/web/src/trpc/routers/auth.ts",
+    "apps/web/src/trpc/routers/calendars.ts",
+    "apps/web/src/trpc/routers/events.ts",
+    "apps/web/src/trpc/routers/user.ts"
+   ],
+   "unmatched_done": true
+  },
+  "auth_model": {
+   "principals": [
+    "anonymous visitor (no session)",
+    "guest user (Better Auth anonymous user; session.user.isGuest true; legacy NextAuth guest fallback)",
+    "authenticated user (non-guest)",
+    "space member",
+    "space admin",
+    "space owner",
+    "instance admin (User.role = admin)",
+    "service/API token caller (CRON_SECRET, LICENSE_API_AUTH_TOKEN, Stripe webhook signature, QStash signature)",
+    "capability-token holder (poll adminUrlId/adminToken, invite id, participant edit token, email-change token, unsubscribe token, OAuth state cookie)"
+   ],
+   "roles": [
+    "UserRole: admin | user",
+    "SpaceMemberRole: ADMIN | MEMBER (mapped to admin | member)",
+    "implicit space owner via Space.ownerId",
+    "Poll status: live | paused | finalized",
+    "Poll client role: admin | participant (useRole path-based)",
+    "Space tier: hobby | pro",
+    "CASL member actions/subjects: cancel ScheduledEvent; read Subscription; update Space; create/delete SpaceMemberInvite; update/delete SpaceMember; delete Space; manage Billing",
+    "CASL space actions: invite Member; finalize Poll; duplicate Poll; update AdvancedPollSettings",
+    "Visibility flags: hideParticipants, hideScores, requireParticipantEmail, disableComments"
+   ],
+   "ownership": "Records are owned directly by users or guests and grouped into workspaces: Poll has userId/guestId and optional spaceId; Participant, Comment and Watcher carry userId/guestId (Watcher also pollId); ScheduledEvent has userId and spaceId; Space has ownerId plus SpaceMember rows; SpaceMemberInvite is keyed by spaceId+email; ProviderCalendar hangs off CalendarConnection.userId; Credential and Subscription belong to users/spaces. Space membership is the tenant boundary: anyone in a poll's space can manage that poll, while the space owner is the only member allowed to manage billing and delete the space. Polls also have secret capability URLs (adminUrlId, participantUrlId) and invite/edit tokens that grant access without normal session ownership.",
+   "guards": [],
+   "route_patterns": [
+    {
+     "regex": "^export\\s+(?:const|async\\s+function)\\s+(?P<method>GET|POST|PUT|PATCH|DELETE|OPTIONS|HEAD)\\b",
+     "globs": [
+      "apps/web/src/app/api/**/route.ts",
+      "apps/web/src/app/api/**/route.tsx",
+      "apps/landing/src/app/api/**/route.tsx"
+     ],
+     "method_group": 1,
+     "path_group": null,
+     "note": "Next.js route-handler HTTP method exports. URL comes from the file path; this also matches Hono mount exports such as handle(app)."
+    },
+    {
+     "regex": "\\bhandler\\s+as\\s+(?P<method>GET|POST)\\b",
+     "globs": [
+      "apps/web/src/app/api/trpc/[trpc]/route.ts"
+     ],
+     "method_group": 1,
+     "path_group": null,
+     "note": "Alias bindings in `export { handler as GET, handler as POST };`; each alias is one method on the same URL."
+    },
+    {
+     "regex": "\\b(?P<method>GET|POST)\\b(?=[^{}\\n]*\\}\\s*=\\s*toNextJsHandler\\b)",
+     "globs": [
+      "apps/web/src/app/api/better-auth/[...all]/route.ts"
+     ],
+     "method_group": 1,
+     "path_group": null,
+     "note": "Destructured Better Auth handler export `export const { POST, GET } = toNextJsHandler(authLib);`."
+    },
+    {
+     "regex": "\\bapp\\.(?P<method>get|post|put|patch|delete)\\(\\s*[\"'](?P<path>[^\"']+)[\"']",
+     "globs": [
+      "apps/web/src/app/api/**/route.ts",
+      "apps/web/src/lib/oauth/server.ts"
+     ],
+     "method_group": 1,
+     "path_group": 2,
+     "note": "Hono subroutes. The Hono app is mounted under a Next route handler and/or a basePath such as /api/house-keeping, /api/licensing/v1, or /api/integrations."
+    },
+    {
+     "regex": "^\\s{2,4}(?P<path>[A-Za-z][A-Za-z0-9_]*):\\s*(?:publicProcedure|privateProcedure|possiblyPublicProcedure|proProcedure)\\b",
+     "globs": [
+      "apps/web/src/trpc/routers/**/*.ts"
+     ],
+     "method_group": null,
+     "path_group": 1,
+     "note": "tRPC procedure declarations. The captured path is the local procedure key; the full path includes enclosing router names."
+    },
+    {
+     "regex": "^\\s{2,4}(?P<path>[A-Za-z][A-Za-z0-9_]*),\\s*$",
+     "globs": [
+      "apps/web/src/trpc/routers/index.ts",
+      "apps/web/src/trpc/routers/polls.ts"
+     ],
+     "method_group": null,
+     "path_group": 1,
+     "note": "tRPC router composition/mounts (e.g. participants and comments under polls, or auth/events/polls/user/calendars under appRouter). These are prefix registrations, not endpoints by themselves."
+    },
+    {
+     "regex": "^export\\s+const\\s+(?P<path>[A-Za-z_][A-Za-z0-9_]*)\\s*=\\s*(?:actionClient|authActionClient|adminActionClient|spaceActionClient)\\b",
+     "globs": [
+      "apps/web/src/**/actions.ts",
+      "apps/web/src/**/actions/*.ts",
+      "apps/web/src/actions/*.ts"
+     ],
+     "method_group": null,
+     "path_group": 1,
+     "note": "safe-action server action declarations built from actionClient, authActionClient, adminActionClient, or spaceActionClient."
+    },
+    {
+     "regex": "^export\\s+async\\s+function\\s+(?P<path>[A-Za-z_][A-Za-z0-9_]*)\\s*\\(",
+     "globs": [
+      "apps/web/src/**/actions.ts",
+      "apps/web/src/**/actions/*.ts",
+      "apps/web/src/actions/*.ts"
+     ],
+     "method_group": null,
+     "path_group": 1,
+     "note": "Plain exported async server-action functions in files marked `use server`."
+    },
+    {
+     "regex": "^export\\s+default\\s+(?:async\\s+)?function\\s+(?P<path>[A-Za-z_][A-Za-z0-9_]*)",
+     "globs": [
+      "apps/web/src/app/**/page.tsx",
+      "apps/landing/src/app/**/page.tsx"
+     ],
+     "method_group": null,
+     "path_group": null,
+     "note": "Next.js page default exports. The route URL is determined by the file path, not by the captured function name."
+    }
+   ],
+   "route_files": [
+    "apps/landing/src/app/api/og-image/route.tsx",
+    "apps/web/src/actions/track-poll-view.ts",
+    "apps/web/src/app/[locale]/(auth)/login/actions.ts",
+    "apps/web/src/app/[locale]/(auth)/register/actions.ts",
+    "apps/web/src/app/[locale]/(space)/settings/preferences/actions.ts",
+    "apps/web/src/app/[locale]/(space)/settings/profile/actions.ts",
+    "apps/web/src/app/[locale]/admin-setup/actions.ts",
+    "apps/web/src/app/[locale]/control-panel/settings/actions.ts",
+    "apps/web/src/app/api/auth/[...nextauth]/route.ts",
+    "apps/web/src/app/api/auth/invalid-session/route.ts",
+    "apps/web/src/app/api/better-auth/[...all]/route.ts",
+    "apps/web/src/app/api/house-keeping/[...method]/route.ts",
+    "apps/web/src/app/api/integrations/[...connection]/route.ts",
+    "apps/web/src/app/api/licensing/v1/[...route]/route.ts",
+    "apps/web/src/app/api/notifications/unsubscribe/route.ts",
+    "apps/web/src/app/api/og-image-poll/route.tsx",
+    "apps/web/src/app/api/send-email/route.ts",
+    "apps/web/src/app/api/status/route.ts",
+    "apps/web/src/app/api/storage/[...key]/route.ts",
+    "apps/web/src/app/api/stripe/buy-license/route.ts",
+    "apps/web/src/app/api/stripe/checkout/route.ts",
+    "apps/web/src/app/api/stripe/portal/payment-methods/route.ts",
+    "apps/web/src/app/api/stripe/portal/route.ts",
+    "apps/web/src/app/api/stripe/webhook/route.ts",
+    "apps/web/src/app/api/trpc/[trpc]/route.ts",
+    "apps/web/src/app/api/user/verify-email-change/route.ts",
+    "apps/web/src/features/billing/actions.ts",
+    "apps/web/src/features/feedback/actions.ts",
+    "apps/web/src/features/licensing/actions.ts",
+    "apps/web/src/features/licensing/actions/validate-license.ts",
+    "apps/web/src/features/scheduled-event/actions.ts",
+    "apps/web/src/features/space/actions.ts",
+    "apps/web/src/features/user/actions.ts",
+    "apps/web/src/lib/oauth/server.ts",
+    "apps/web/src/lib/storage/actions.ts",
+    "apps/web/src/trpc/routers/auth.ts",
+    "apps/web/src/trpc/routers/calendars.ts",
+    "apps/web/src/trpc/routers/events.ts",
+    "apps/web/src/trpc/routers/index.ts",
+    "apps/web/src/trpc/routers/polls.ts",
+    "apps/web/src/trpc/routers/polls/comments.ts",
+    "apps/web/src/trpc/routers/polls/participants.ts",
+    "apps/web/src/trpc/routers/user.ts"
+   ],
+   "notes": "The application uses a layered authorization model: Next.js middleware only handles locale rewriting, while real checks live in layouts, tRPC procedures, safe-action clients, and route handlers. Session resolution supports Better Auth and a legacy NextAuth fallback; guests are anonymous Better Auth users. Poll access is dual: public participant access by poll id, and admin access by ownership/space membership or by the secret adminUrlId/adminToken capability. Hono apps are mounted inside Next route handlers, so the outer handler and inner app.get/post routes are separate layers. Several poll mutations rely on client-side checks: participants.rename is public with no auth, participants.update/delete require only any logged-in user, and comment/participant ownership is mostly checked in the UI. useRole treats any path containing '/poll' as admin, so it is not a security boundary. PermissionProvider accepts a token-derived userId as a capability for editing participants; usePermissions is client-side only. createStripePortalSessionHandler can create a portal session from a Stripe checkout session_id without checking the current user's ownership of that session. /api/storage/[...key] serves any S3 object by key without an auth check. Control-panel pages call requireAdmin individually; the control-panel layout itself does not. Hono house-keeping and license creation use bearerAuth; license validation is public and rate-limited. Page routes are file-based; page.tsx files are covered by the page pattern but most do not enforce authorization themselves."
+  },
+  "routes": [
+   {
+    "id": "R0001",
+    "method": null,
+    "path": null,
+    "file": "apps/landing/src/app/[locale]/(main)/(seo)/availability-poll/page.tsx",
+    "line": 8,
+    "decl": "export default async function Page() {"
+   },
+   {
+    "id": "R0002",
+    "method": null,
+    "path": null,
+    "file": "apps/landing/src/app/[locale]/(main)/(seo)/best-doodle-alternative/page.tsx",
+    "line": 8,
+    "decl": "export default async function Page() {"
+   },
+   {
+    "id": "R0003",
+    "method": null,
+    "path": null,
+    "file": "apps/landing/src/app/[locale]/(main)/(seo)/free-scheduling-poll/page.tsx",
+    "line": 8,
+    "decl": "export default async function Page() {"
+   },
+   {
+    "id": "R0004",
+    "method": null,
+    "path": null,
+    "file": "apps/landing/src/app/[locale]/(main)/(seo)/meeting-poll/page.tsx",
+    "line": 8,
+    "decl": "export default async function Page() {"
+   },
+   {
+    "id": "R0005",
+    "method": null,
+    "path": null,
+    "file": "apps/landing/src/app/[locale]/(main)/(seo)/when2meet-alternative/page.tsx",
+    "line": 8,
+    "decl": "export default async function Page() {"
+   },
+   {
+    "id": "R0006",
+    "method": null,
+    "path": null,
+    "file": "apps/landing/src/app/[locale]/(main)/[...notFound]/page.tsx",
+    "line": 3,
+    "decl": "export default function CatchAllPage() {"
+   },
+   {
+    "id": "R0007",
+    "method": null,
+    "path": null,
+    "file": "apps/landing/src/app/[locale]/(main)/blog/[slug]/page.tsx",
+    "line": 11,
+    "decl": "export default async function Page(props: {"
+   },
+   {
+    "id": "R0008",
+    "method": null,
+    "path": null,
+    "file": "apps/landing/src/app/[locale]/(main)/blog/page.tsx",
+    "line": 7,
+    "decl": "export default async function Page() {"
+   },
+   {
+    "id": "R0009",
+    "method": null,
+    "path": null,
+    "file": "apps/landing/src/app/[locale]/(main)/cookie-policy/page.tsx",
+    "line": 1,
+    "decl": "export default function CookiePolicy() {"
+   },
+   {
+    "id": "R0010",
+    "method": null,
+    "path": null,
+    "file": "apps/landing/src/app/[locale]/(main)/page.tsx",
+    "line": 7,
+    "decl": "export default async function Page() {"
+   },
+   {
+    "id": "R0011",
+    "method": null,
+    "path": null,
+    "file": "apps/landing/src/app/[locale]/(main)/pricing/page.tsx",
+    "line": 125,
+    "decl": "export default async function Page() {"
+   },
+   {
+    "id": "R0012",
+    "method": null,
+    "path": null,
+    "file": "apps/landing/src/app/[locale]/(main)/privacy-policy/page.tsx",
+    "line": 1,
+    "decl": "export default function PrivacyPolicy() {"
+   },
+   {
+    "id": "R0013",
+    "method": null,
+    "path": null,
+    "file": "apps/landing/src/app/[locale]/(main)/terms-of-use/page.tsx",
+    "line": 1,
+    "decl": "export default function TermsOfUse() {"
+   },
+   {
+    "id": "R0014",
+    "method": null,
+    "path": null,
+    "file": "apps/landing/src/app/[locale]/licensing/thank-you/page.tsx",
+    "line": 6,
+    "decl": "export default async function LicensingThankYouPage() {"
+   },
+   {
+    "id": "R0015",
+    "method": "GET",
+    "path": null,
+    "file": "apps/landing/src/app/api/og-image/route.tsx",
+    "line": 14,
+    "decl": "export async function GET(req: NextRequest) {"
+   },
+   {
+    "id": "R0016",
+    "method": null,
+    "path": "trackPollView",
+    "file": "apps/web/src/actions/track-poll-view.ts",
+    "line": 11,
+    "decl": "export async function trackPollView(pollId: string) {"
+   },
+   {
+    "id": "R0017",
+    "method": null,
+    "path": null,
+    "file": "apps/web/src/app/[locale]/(auth)/forgot-password/page.tsx",
+    "line": 18,
+    "decl": "export default async function ForgotPasswordPage() {"
+   },
+   {
+    "id": "R0018",
+    "method": null,
+    "path": "setVerificationEmail",
+    "file": "apps/web/src/app/[locale]/(auth)/login/actions.ts",
+    "line": 11,
+    "decl": "export async function setVerificationEmail(email: string) {"
+   },
+   {
+    "id": "R0019",
+    "method": null,
+    "path": "getLoginMethodAction",
+    "file": "apps/web/src/app/[locale]/(auth)/login/actions.ts",
+    "line": 22,
+    "decl": "export const getLoginMethodAction = actionClient"
+   },
+   {
+    "id": "R0020",
+    "method": null,
+    "path": null,
+    "file": "apps/web/src/app/[locale]/(auth)/login/page.tsx",
+    "line": 36,
+    "decl": "export default async function LoginPage(props: {"
+   },
+   {
+    "id": "R0021",
+    "method": null,
+    "path": null,
+    "file": "apps/web/src/app/[locale]/(auth)/login/verify/page.tsx",
+    "line": 19,
+    "decl": "export default async function VerifyPage() {"
+   },
+   {
+    "id": "R0022",
+    "method": null,
+    "path": "setToken",
+    "file": "apps/web/src/app/[locale]/(auth)/register/actions.ts",
+    "line": 5,
+    "decl": "export async function setToken(token: string) {"
+   },
+   {
+    "id": "R0023",
+    "method": null,
+    "path": null,
+    "file": "apps/web/src/app/[locale]/(auth)/register/page.tsx",
+    "line": 17,
+    "decl": "export default async function Register(props: {"
+   },
+   {
+    "id": "R0024",
+    "method": null,
+    "path": null,
+    "file": "apps/web/src/app/[locale]/(auth)/reset-password/page.tsx",
+    "line": 17,
+    "decl": "export default async function ResetPasswordPage() {"
+   },
+   {
+    "id": "R0025",
+    "method": null,
+    "path": null,
+    "file": "apps/web/src/app/[locale]/(optional-space)/new/page.tsx",
+    "line": 14,
+    "decl": "export default async function Page() {"
+   },
+   {
+    "id": "R0026",
+    "method": null,
+    "path": null,
+    "file": "apps/web/src/app/[locale]/(optional-space)/poll/[urlId]/page.tsx",
+    "line": 3,
+    "decl": "export default function Page() {"
+   },
+   {
+    "id": "R0027",
+    "method": null,
+    "path": null,
+    "file": "apps/web/src/app/[locale]/(space)/(dashboard)/events/page.tsx",
+    "line": 105,
+    "decl": "export default async function Page(props: {"
+   },
+   {
+    "id": "R0028",
+    "method": null,
+    "path": null,
+    "file": "apps/web/src/app/[locale]/(space)/(dashboard)/page.tsx",
+    "line": 69,
+    "decl": "export default async function Page() {"
+   },
+   {
+    "id": "R0029",
+    "method": null,
+    "path": null,
+    "file": "apps/web/src/app/[locale]/(space)/(dashboard)/polls/page.tsx",
+    "line": 94,
+    "decl": "export default async function Page(props: {"
+   },
+   {
+    "id": "R0030",
+    "method": null,
+    "path": null,
+    "file": "apps/web/src/app/[locale]/(space)/settings/[...notfound]/page.tsx",
+    "line": 10,
+    "decl": "export default function NotFound() {"
+   },
+   {
+    "id": "R0031",
+    "method": null,
+    "path": null,
+    "file": "apps/web/src/app/[locale]/(space)/settings/billing/page.tsx",
+    "line": 27,
+    "decl": "export default async function BillingSettingsPage() {"
+   },
+   {
+    "id": "R0032",
+    "method": null,
+    "path": null,
+    "file": "apps/web/src/app/[locale]/(space)/settings/calendars/page.tsx",
+    "line": 27,
+    "decl": "export default async function CalendarsPage() {"
+   },
+   {
+    "id": "R0033",
+    "method": null,
+    "path": null,
+    "file": "apps/web/src/app/[locale]/(space)/settings/general/page.tsx",
+    "line": 28,
+    "decl": "export default async function GeneralSettingsPage() {"
+   },
+   {
+    "id": "R0034",
+    "method": null,
+    "path": null,
+    "file": "apps/web/src/app/[locale]/(space)/settings/members/page.tsx",
+    "line": 35,
+    "decl": "export default async function MembersSettingsPage() {"
+   },
+   {
+    "id": "R0035",
+    "method": null,
+    "path": "updateLocale",
+    "file": "apps/web/src/app/[locale]/(space)/settings/preferences/actions.ts",
+    "line": 7,
+    "decl": "export async function updateLocale(locale: string) {"
+   },
+   {
+    "id": "R0036",
+    "method": null,
+    "path": null,
+    "file": "apps/web/src/app/[locale]/(space)/settings/preferences/page.tsx",
+    "line": 14,
+    "decl": "export default async function Page() {"
+   },
+   {
+    "id": "R0037",
+    "method": null,
+    "path": "deleteCurrentUserAction",
+    "file": "apps/web/src/app/[locale]/(space)/settings/profile/actions.ts",
+    "line": 9,
+    "decl": "export const deleteCurrentUserAction = authActionClient"
+   },
+   {
+    "id": "R0038",
+    "method": null,
+    "path": null,
+    "file": "apps/web/src/app/[locale]/(space)/settings/profile/page.tsx",
+    "line": 29,
+    "decl": "export default async function Page() {"
+   },
+   {
+    "id": "R0039",
+    "method": null,
+    "path": null,
+    "file": "apps/web/src/app/[locale]/(space)/settings/security/page.tsx",
+    "line": 28,
+    "decl": "export default async function SecurityPage({"
+   },
+   {
+    "id": "R0040",
+    "method": null,
+    "path": null,
+    "file": "apps/web/src/app/[locale]/(space)/settings/spaces/page.tsx",
+    "line": 18,
+    "decl": "export default async function Page() {"
+   },
+   {
+    "id": "R0041",
+    "method": null,
+    "path": null,
+    "file": "apps/web/src/app/[locale]/[...notFound]/page.tsx",
+    "line": 3,
+    "decl": "export default function CatchAllPage() {"
+   },
+   {
+    "id": "R0042",
+    "method": null,
+    "path": null,
+    "file": "apps/web/src/app/[locale]/accept-invite/[inviteId]/page.tsx",
+    "line": 12,
+    "decl": "export default async function JoinPage({"
+   },
+   {
+    "id": "R0043",
+    "method": null,
+    "path": "makeMeAdminAction",
+    "file": "apps/web/src/app/[locale]/admin-setup/actions.ts",
+    "line": 9,
+    "decl": "export const makeMeAdminAction = authActionClient"
+   },
+   {
+    "id": "R0044",
+    "method": null,
+    "path": null,
+    "file": "apps/web/src/app/[locale]/admin-setup/page.tsx",
+    "line": 19,
+    "decl": "export default async function AdminSetupPage() {"
+   },
+   {
+    "id": "R0045",
+    "method": null,
+    "path": null,
+    "file": "apps/web/src/app/[locale]/admin/[adminUrlId]/page.tsx",
+    "line": 9,
+    "decl": "export default async function Page(props: { params: Promise<PParams> }) {"
+   },
+   {
+    "id": "R0046",
+    "method": null,
+    "path": null,
+    "file": "apps/web/src/app/[locale]/control-panel/license/page.tsx",
+    "line": 51,
+    "decl": "export default async function LicensePage() {"
+   },
+   {
+    "id": "R0047",
+    "method": null,
+    "path": null,
+    "file": "apps/web/src/app/[locale]/control-panel/page.tsx",
+    "line": 38,
+    "decl": "export default async function AdminPage() {"
+   },
+   {
+    "id": "R0048",
+    "method": null,
+    "path": "updateInstanceSettingsAction",
+    "file": "apps/web/src/app/[locale]/control-panel/settings/actions.ts",
+    "line": 9,
+    "decl": "export const updateInstanceSettingsAction = adminActionClient"
+   },
+   {
+    "id": "R0049",
+    "method": null,
+    "path": null,
+    "file": "apps/web/src/app/[locale]/control-panel/settings/page.tsx",
+    "line": 25,
+    "decl": "export default async function SettingsPage() {"
+   },
+   {
+    "id": "R0050",
+    "method": null,
+    "path": null,
+    "file": "apps/web/src/app/[locale]/control-panel/users/page.tsx",
+    "line": 106,
+    "decl": "export default async function AdminPage(props: {"
+   },
+   {
+    "id": "R0051",
+    "method": null,
+    "path": null,
+    "file": "apps/web/src/app/[locale]/invite/[urlId]/page.tsx",
+    "line": 30,
+    "decl": "export default async function Page(props: {"
+   },
+   {
+    "id": "R0052",
+    "method": null,
+    "path": null,
+    "file": "apps/web/src/app/[locale]/p/[participantUrlId]/page.tsx",
+    "line": 9,
+    "decl": "export default async function Page(props: { params: Promise<PParams> }) {"
+   },
+   {
+    "id": "R0053",
+    "method": null,
+    "path": null,
+    "file": "apps/web/src/app/[locale]/quick-create/page.tsx",
+    "line": 14,
+    "decl": "export default async function QuickCreatePage() {"
+   },
+   {
+    "id": "R0054",
+    "method": null,
+    "path": null,
+    "file": "apps/web/src/app/[locale]/setup/page.tsx",
+    "line": 11,
+    "decl": "export default async function SetupPage() {"
+   },
+   {
+    "id": "R0055",
+    "method": "GET",
+    "path": null,
+    "file": "apps/web/src/app/api/auth/[...nextauth]/route.ts",
+    "line": 3,
+    "decl": "export const GET = handlers.GET;"
+   },
+   {
+    "id": "R0056",
+    "method": "POST",
+    "path": null,
+    "file": "apps/web/src/app/api/auth/[...nextauth]/route.ts",
+    "line": 4,
+    "decl": "export const POST = handlers.POST;"
+   },
+   {
+    "id": "R0057",
+    "method": "GET",
+    "path": null,
+    "file": "apps/web/src/app/api/auth/invalid-session/route.ts",
+    "line": 5,
+    "decl": "export async function GET(req: NextRequest) {"
+   },
+   {
+    "id": "R0058",
+    "method": "GET",
+    "path": "/delete-inactive-polls",
+    "file": "apps/web/src/app/api/house-keeping/[...method]/route.ts",
+    "line": 29,
+    "decl": "app.get(\"/delete-inactive-polls\", async (c) => {"
+   },
+   {
+    "id": "R0059",
+    "method": "GET",
+    "path": "/remove-deleted-polls",
+    "file": "apps/web/src/app/api/house-keeping/[...method]/route.ts",
+    "line": 79,
+    "decl": "app.get(\"/remove-deleted-polls\", async (c) => {"
+   },
+   {
+    "id": "R0060",
+    "method": "GET",
+    "path": null,
+    "file": "apps/web/src/app/api/house-keeping/[...method]/route.ts",
+    "line": 122,
+    "decl": "export const GET = handle(app);"
+   },
+   {
+    "id": "R0061",
+    "method": "GET",
+    "path": null,
+    "file": "apps/web/src/app/api/integrations/[...connection]/route.ts",
+    "line": 73,
+    "decl": "export const GET = handler;"
+   },
+   {
+    "id": "R0062",
+    "method": "POST",
+    "path": null,
+    "file": "apps/web/src/app/api/integrations/[...connection]/route.ts",
+    "line": 74,
+    "decl": "export const POST = handler;"
+   },
+   {
+    "id": "R0063",
+    "method": "POST",
+    "path": "/licenses",
+    "file": "apps/web/src/app/api/licensing/v1/[...route]/route.ts",
+    "line": 34,
+    "decl": "app.post("
+   },
+   {
+    "id": "R0064",
+    "method": "POST",
+    "path": "/licenses/actions/validate-key",
+    "file": "apps/web/src/app/api/licensing/v1/[...route]/route.ts",
+    "line": 75,
+    "decl": "app.post("
+   },
+   {
+    "id": "R0065",
+    "method": "GET",
+    "path": null,
+    "file": "apps/web/src/app/api/licensing/v1/[...route]/route.ts",
+    "line": 147,
+    "decl": "export const GET = handle(app);"
+   },
+   {
+    "id": "R0066",
+    "method": "POST",
+    "path": null,
+    "file": "apps/web/src/app/api/licensing/v1/[...route]/route.ts",
+    "line": 148,
+    "decl": "export const POST = handle(app);"
+   },
+   {
+    "id": "R0067",
+    "method": "GET",
+    "path": null,
+    "file": "apps/web/src/app/api/notifications/unsubscribe/route.ts",
+    "line": 10,
+    "decl": "export const GET = async (req: NextRequest) => {"
+   },
+   {
+    "id": "R0068",
+    "method": "GET",
+    "path": null,
+    "file": "apps/web/src/app/api/og-image-poll/route.tsx",
+    "line": 22,
+    "decl": "export async function GET(req: NextRequest) {"
+   },
+   {
+    "id": "R0069",
+    "method": "POST",
+    "path": null,
+    "file": "apps/web/src/app/api/send-email/route.ts",
+    "line": 8,
+    "decl": "export const POST = async (req: NextRequest) => {"
+   },
+   {
+    "id": "R0070",
+    "method": "GET",
+    "path": null,
+    "file": "apps/web/src/app/api/status/route.ts",
+    "line": 13,
+    "decl": "export const GET = async () => {"
+   },
+   {
+    "id": "R0071",
+    "method": "GET",
+    "path": null,
+    "file": "apps/web/src/app/api/storage/[...key]/route.ts",
+    "line": 35,
+    "decl": "export async function GET("
+   },
+   {
+    "id": "R0072",
+    "method": "GET",
+    "path": null,
+    "file": "apps/web/src/app/api/stripe/buy-license/route.ts",
+    "line": 24,
+    "decl": "export async function GET(request: NextRequest) {"
+   },
+   {
+    "id": "R0073",
+    "method": "POST",
+    "path": null,
+    "file": "apps/web/src/app/api/stripe/checkout/route.ts",
+    "line": 21,
+    "decl": "export async function POST(request: NextRequest) {"
+   },
+   {
+    "id": "R0074",
+    "method": "GET",
+    "path": null,
+    "file": "apps/web/src/app/api/stripe/portal/payment-methods/route.ts",
+    "line": 3,
+    "decl": "export const GET = createStripePortalSessionHandler(\"/payment-methods\");"
+   },
+   {
+    "id": "R0075",
+    "method": "GET",
+    "path": null,
+    "file": "apps/web/src/app/api/stripe/portal/route.ts",
+    "line": 3,
+    "decl": "export const GET = createStripePortalSessionHandler();"
+   },
+   {
+    "id": "R0076",
+    "method": "POST",
+    "path": null,
+    "file": "apps/web/src/app/api/stripe/webhook/route.ts",
+    "line": 9,
+    "decl": "export const POST = async (request: NextRequest) => {"
+   },
+   {
+    "id": "R0077",
+    "method": "GET",
+    "path": null,
+    "file": "apps/web/src/app/api/user/verify-email-change/route.ts",
+    "line": 15,
+    "decl": "export const GET = async (request: NextRequest) => {"
+   },
+   {
+    "id": "R0078",
+    "method": null,
+    "path": "updateSeatsAction",
+    "file": "apps/web/src/features/billing/actions.ts",
+    "line": 11,
+    "decl": "export const updateSeatsAction = spaceActionClient"
+   },
+   {
+    "id": "R0079",
+    "method": null,
+    "path": "submitFeedbackAction",
+    "file": "apps/web/src/features/feedback/actions.ts",
+    "line": 10,
+    "decl": "export const submitFeedbackAction = authActionClient"
+   },
+   {
+    "id": "R0080",
+    "method": null,
+    "path": "removeInstanceLicenseAction",
+    "file": "apps/web/src/features/licensing/actions.ts",
+    "line": 6,
+    "decl": "export const removeInstanceLicenseAction = adminActionClient"
+   },
+   {
+    "id": "R0081",
+    "method": null,
+    "path": "validateLicenseKey",
+    "file": "apps/web/src/features/licensing/actions/validate-license.ts",
+    "line": 7,
+    "decl": "export async function validateLicenseKey(key: string) {"
+   },
+   {
+    "id": "R0082",
+    "method": null,
+    "path": "cancelEventAction",
+    "file": "apps/web/src/features/scheduled-event/actions.ts",
+    "line": 11,
+    "decl": "export const cancelEventAction = spaceActionClient"
+   },
+   {
+    "id": "R0083",
+    "method": null,
+    "path": "setActiveSpaceAction",
+    "file": "apps/web/src/features/space/actions.ts",
+    "line": 37,
+    "decl": "export const setActiveSpaceAction = authActionClient"
+   },
+   {
+    "id": "R0084",
+    "method": null,
+    "path": "createSpaceAction",
+    "file": "apps/web/src/features/space/actions.ts",
+    "line": 86,
+    "decl": "export const createSpaceAction = authActionClient"
+   },
+   {
+    "id": "R0085",
+    "method": null,
+    "path": "deleteSpaceAction",
+    "file": "apps/web/src/features/space/actions.ts",
+    "line": 109,
+    "decl": "export const deleteSpaceAction = spaceActionClient"
+   },
+   {
+    "id": "R0086",
+    "method": null,
+    "path": "inviteMemberAction",
+    "file": "apps/web/src/features/space/actions.ts",
+    "line": 167,
+    "decl": "export const inviteMemberAction = spaceActionClient"
+   },
+   {
+    "id": "R0087",
+    "method": null,
+    "path": "acceptInviteAction",
+    "file": "apps/web/src/features/space/actions.ts",
+    "line": 301,
+    "decl": "export const acceptInviteAction = authActionClient"
+   },
+   {
+    "id": "R0088",
+    "method": null,
+    "path": "removeMemberAction",
+    "file": "apps/web/src/features/space/actions.ts",
+    "line": 375,
+    "decl": "export const removeMemberAction = spaceActionClient"
+   },
+   {
+    "id": "R0089",
+    "method": null,
+    "path": "changeMemberRoleAction",
+    "file": "apps/web/src/features/space/actions.ts",
+    "line": 421,
+    "decl": "export const changeMemberRoleAction = spaceActionClient"
+   },
+   {
+    "id": "R0090",
+    "method": null,
+    "path": "cancelInviteAction",
+    "file": "apps/web/src/features/space/actions.ts",
+    "line": 460,
+    "decl": "export const cancelInviteAction = spaceActionClient"
+   },
+   {
+    "id": "R0091",
+    "method": null,
+    "path": "updateSpaceAction",
+    "file": "apps/web/src/features/space/actions.ts",
+    "line": 500,
+    "decl": "export const updateSpaceAction = spaceActionClient"
+   },
+   {
+    "id": "R0092",
+    "method": null,
+    "path": "getSpaceImageUploadUrlAction",
+    "file": "apps/web/src/features/space/actions.ts",
+    "line": 549,
+    "decl": "export const getSpaceImageUploadUrlAction = spaceActionClient"
+   },
+   {
+    "id": "R0093",
+    "method": null,
+    "path": "updateSpaceImageAction",
+    "file": "apps/web/src/features/space/actions.ts",
+    "line": 582,
+    "decl": "export const updateSpaceImageAction = spaceActionClient"
+   },
+   {
+    "id": "R0094",
+    "method": null,
+    "path": "removeSpaceImageAction",
+    "file": "apps/web/src/features/space/actions.ts",
+    "line": 619,
+    "decl": "export const removeSpaceImageAction = spaceActionClient"
+   },
+   {
+    "id": "R0095",
+    "method": null,
+    "path": "leaveSpaceFromAccountAction",
+    "file": "apps/web/src/features/space/actions.ts",
+    "line": 651,
+    "decl": "export const leaveSpaceFromAccountAction = authActionClient"
+   },
+   {
+    "id": "R0096",
+    "method": null,
+    "path": "leaveSpaceAction",
+    "file": "apps/web/src/features/space/actions.ts",
+    "line": 755,
+    "decl": "export const leaveSpaceAction = spaceActionClient"
+   },
+   {
+    "id": "R0097",
+    "method": null,
+    "path": "changeRoleAction",
+    "file": "apps/web/src/features/user/actions.ts",
+    "line": 8,
+    "decl": "export const changeRoleAction = adminActionClient"
+   },
+   {
+    "id": "R0098",
+    "method": null,
+    "path": "deleteUserAction",
+    "file": "apps/web/src/features/user/actions.ts",
+    "line": 54,
+    "decl": "export const deleteUserAction = adminActionClient"
+   },
+   {
+    "id": "R0099",
+    "method": "GET",
+    "path": "/auth/:id",
+    "file": "apps/web/src/lib/oauth/server.ts",
+    "line": 42,
+    "decl": "app.get(\"/auth/:id\", validateParams, async (c) => {"
+   },
+   {
+    "id": "R0100",
+    "method": "GET",
+    "path": "/callback/:id",
+    "file": "apps/web/src/lib/oauth/server.ts",
+    "line": 100,
+    "decl": "app.get(\"/callback/:id\", validateParams, async (c) => {"
+   },
+   {
+    "id": "R0101",
+    "method": null,
+    "path": "getImageUploadUrlAction",
+    "file": "apps/web/src/lib/storage/actions.ts",
+    "line": 9,
+    "decl": "export const getImageUploadUrlAction = authActionClient"
+   },
+   {
+    "id": "R0102",
+    "method": null,
+    "path": "auth",
+    "file": "apps/web/src/trpc/routers/index.ts",
+    "line": 19,
+    "decl": "auth,"
+   },
+   {
+    "id": "R0103",
+    "method": null,
+    "path": "events",
+    "file": "apps/web/src/trpc/routers/index.ts",
+    "line": 20,
+    "decl": "events,"
+   },
+   {
+    "id": "R0104",
+    "method": null,
+    "path": "polls",
+    "file": "apps/web/src/trpc/routers/index.ts",
+    "line": 21,
+    "decl": "polls,"
+   },
+   {
+    "id": "R0105",
+    "method": null,
+    "path": "user",
+    "file": "apps/web/src/trpc/routers/index.ts",
+    "line": 22,
+    "decl": "user,"
+   },
+   {
+    "id": "R0106",
+    "method": null,
+    "path": "calendars",
+    "file": "apps/web/src/trpc/routers/index.ts",
+    "line": 23,
+    "decl": "calendars,"
+   },
+   {
+    "id": "R0107",
+    "method": null,
+    "path": "createRateLimitMiddleware",
+    "file": "apps/web/src/trpc/routers/polls.ts",
+    "line": 19,
+    "decl": "createRateLimitMiddleware,"
+   },
+   {
+    "id": "R0108",
+    "method": null,
+    "path": "possiblyPublicProcedure",
+    "file": "apps/web/src/trpc/routers/polls.ts",
+    "line": 20,
+    "decl": "possiblyPublicProcedure,"
+   },
+   {
+    "id": "R0109",
+    "method": null,
+    "path": "privateProcedure",
+    "file": "apps/web/src/trpc/routers/polls.ts",
+    "line": 21,
+    "decl": "privateProcedure,"
+   },
+   {
+    "id": "R0110",
+    "method": null,
+    "path": "proProcedure",
+    "file": "apps/web/src/trpc/routers/polls.ts",
+    "line": 22,
+    "decl": "proProcedure,"
+   },
+   {
+    "id": "R0111",
+    "method": null,
+    "path": "publicProcedure",
+    "file": "apps/web/src/trpc/routers/polls.ts",
+    "line": 23,
+    "decl": "publicProcedure,"
+   },
+   {
+    "id": "R0112",
+    "method": null,
+    "path": "requireUserMiddleware",
+    "file": "apps/web/src/trpc/routers/polls.ts",
+    "line": 24,
+    "decl": "requireUserMiddleware,"
+   },
+   {
+    "id": "R0113",
+    "method": null,
+    "path": "router",
+    "file": "apps/web/src/trpc/routers/polls.ts",
+    "line": 25,
+    "decl": "router,"
+   },
+   {
+    "id": "R0114",
+    "method": null,
+    "path": "participants",
+    "file": "apps/web/src/trpc/routers/polls.ts",
+    "line": 48,
+    "decl": "participants,"
+   },
+   {
+    "id": "R0115",
+    "method": null,
+    "path": "comments",
+    "file": "apps/web/src/trpc/routers/polls.ts",
+    "line": 49,
+    "decl": "comments,"
+   },
+   {
+    "id": "R0116",
+    "method": null,
+    "path": "list",
+    "file": "apps/web/src/trpc/routers/polls/comments.ts",
+    "line": 17,
+    "decl": "list: publicProcedure"
+   },
+   {
+    "id": "R0117",
+    "method": null,
+    "path": "add",
+    "file": "apps/web/src/trpc/routers/polls/comments.ts",
+    "line": 74,
+    "decl": "add: publicProcedure"
+   },
+   {
+    "id": "R0118",
+    "method": null,
+    "path": "delete",
+    "file": "apps/web/src/trpc/routers/polls/comments.ts",
+    "line": 187,
+    "decl": "delete: publicProcedure"
+   },
+   {
+    "id": "R0119",
+    "method": null,
+    "path": "list",
+    "file": "apps/web/src/trpc/routers/polls/participants.ts",
+    "line": 78,
+    "decl": "list: publicProcedure"
+   },
+   {
+    "id": "R0120",
+    "method": null,
+    "path": "delete",
+    "file": "apps/web/src/trpc/routers/polls/participants.ts",
+    "line": 107,
+    "decl": "delete: publicProcedure"
+   },
+   {
+    "id": "R0121",
+    "method": null,
+    "path": "add",
+    "file": "apps/web/src/trpc/routers/polls/participants.ts",
+    "line": 136,
+    "decl": "add: publicProcedure"
+   },
+   {
+    "id": "R0122",
+    "method": null,
+    "path": "rename",
+    "file": "apps/web/src/trpc/routers/polls/participants.ts",
+    "line": 275,
+    "decl": "rename: publicProcedure"
+   },
+   {
+    "id": "R0123",
+    "method": null,
+    "path": "update",
+    "file": "apps/web/src/trpc/routers/polls/participants.ts",
+    "line": 288,
+    "decl": "update: publicProcedure"
+   },
+   {
+    "id": "R0124",
+    "method": "POST",
+    "path": "/api/better-auth/[...all]",
+    "file": "apps/web/src/app/api/better-auth/[...all]/route.ts",
+    "line": 4,
+    "decl": "export const { POST, GET } = toNextJsHandler(authLib);"
+   },
+   {
+    "id": "R0125",
+    "method": "GET",
+    "path": "/api/better-auth/[...all]",
+    "file": "apps/web/src/app/api/better-auth/[...all]/route.ts",
+    "line": 4,
+    "decl": "export const { POST, GET } = toNextJsHandler(authLib);"
+   },
+   {
+    "id": "R0126",
+    "method": "GET",
+    "path": "/api/trpc/[trpc]",
+    "file": "apps/web/src/app/api/trpc/[trpc]/route.ts",
+    "line": 64,
+    "decl": "export { handler as GET, handler as POST };"
+   },
+   {
+    "id": "R0127",
+    "method": "POST",
+    "path": "/api/trpc/[trpc]",
+    "file": "apps/web/src/app/api/trpc/[trpc]/route.ts",
+    "line": 64,
+    "decl": "export { handler as GET, handler as POST };"
+   },
+   {
+    "id": "R0128",
+    "method": null,
+    "path": "auth.getUserInfo",
+    "file": "apps/web/src/trpc/routers/auth.ts",
+    "line": 22,
+    "decl": "getUserInfo: publicProcedure"
+   },
+   {
+    "id": "R0129",
+    "method": null,
+    "path": "auth.requestRegistration",
+    "file": "apps/web/src/trpc/routers/auth.ts",
+    "line": 37,
+    "decl": "requestRegistration: publicProcedure"
+   },
+   {
+    "id": "R0130",
+    "method": null,
+    "path": "auth.authenticateRegistration",
+    "file": "apps/web/src/trpc/routers/auth.ts",
+    "line": 104,
+    "decl": "authenticateRegistration: publicProcedure"
+   },
+   {
+    "id": "R0131",
+    "method": null,
+    "path": "auth.getUserPermission",
+    "file": "apps/web/src/trpc/routers/auth.ts",
+    "line": 179,
+    "decl": "getUserPermission: publicProcedure"
+   },
+   {
+    "id": "R0132",
+    "method": null,
+    "path": "calendars.list",
+    "file": "apps/web/src/trpc/routers/calendars.ts",
+    "line": 12,
+    "decl": "list: privateProcedure.query"
+   },
+   {
+    "id": "R0133",
+    "method": null,
+    "path": "calendars.disconnect",
+    "file": "apps/web/src/trpc/routers/calendars.ts",
+    "line": 15,
+    "decl": "disconnect: privateProcedure"
+   },
+   {
+    "id": "R0134",
+    "method": null,
+    "path": "calendars.sync",
+    "file": "apps/web/src/trpc/routers/calendars.ts",
+    "line": 20,
+    "decl": "sync: privateProcedure"
+   },
+   {
+    "id": "R0135",
+    "method": null,
+    "path": "calendars.getDefault",
+    "file": "apps/web/src/trpc/routers/calendars.ts",
+    "line": 25,
+    "decl": "getDefault: privateProcedure.query"
+   },
+   {
+    "id": "R0136",
+    "method": null,
+    "path": "calendars.setDefault",
+    "file": "apps/web/src/trpc/routers/calendars.ts",
+    "line": 28,
+    "decl": "setDefault: privateProcedure"
+   },
+   {
+    "id": "R0137",
+    "method": null,
+    "path": "calendars.setSelection",
+    "file": "apps/web/src/trpc/routers/calendars.ts",
+    "line": 37,
+    "decl": "setSelection: privateProcedure"
+   },
+   {
+    "id": "R0138",
+    "method": null,
+    "path": "events.infiniteList",
+    "file": "apps/web/src/trpc/routers/events.ts",
+    "line": 7,
+    "decl": "infiniteList: privateProcedure"
+   },
+   {
+    "id": "R0139",
+    "method": null,
+    "path": "user.getByEmail",
+    "file": "apps/web/src/trpc/routers/user.ts",
+    "line": 23,
+    "decl": "getByEmail: publicProcedure"
+   },
+   {
+    "id": "R0140",
+    "method": null,
+    "path": "user.delete",
+    "file": "apps/web/src/trpc/routers/user.ts",
+    "line": 45,
+    "decl": "delete: privateProcedure.mutation"
+   },
+   {
+    "id": "R0141",
+    "method": null,
+    "path": "user.changeName",
+    "file": "apps/web/src/trpc/routers/user.ts",
+    "line": 61,
+    "decl": "changeName: privateProcedure"
+   },
+   {
+    "id": "R0142",
+    "method": null,
+    "path": "user.updatePreferences",
+    "file": "apps/web/src/trpc/routers/user.ts",
+    "line": 76,
+    "decl": "updatePreferences: privateProcedure"
+   },
+   {
+    "id": "R0143",
+    "method": null,
+    "path": "user.requestEmailChange",
+    "file": "apps/web/src/trpc/routers/user.ts",
+    "line": 101,
+    "decl": "requestEmailChange: privateProcedure"
+   },
+   {
+    "id": "R0144",
+    "method": null,
+    "path": "user.getAvatarUploadUrl",
+    "file": "apps/web/src/trpc/routers/user.ts",
+    "line": 155,
+    "decl": "getAvatarUploadUrl: privateProcedure"
+   },
+   {
+    "id": "R0145",
+    "method": null,
+    "path": "user.updateAvatar",
+    "file": "apps/web/src/trpc/routers/user.ts",
+    "line": 174,
+    "decl": "updateAvatar: privateProcedure"
+   },
+   {
+    "id": "R0146",
+    "method": null,
+    "path": "user.removeAvatar",
+    "file": "apps/web/src/trpc/routers/user.ts",
+    "line": 194,
+    "decl": "removeAvatar: privateProcedure.mutation"
+   },
+   {
+    "id": "R0147",
+    "method": "GET",
+    "path": "/api/storage/[...key]",
+    "file": "apps/web/src/app/api/storage/[...key]/route.ts:35",
+    "line": 35,
+    "decl": "GET"
+   },
+   {
+    "id": "R0148",
+    "method": "GET",
+    "path": "/api/og-image",
+    "file": "apps/landing/src/app/api/og-image/route.tsx",
+    "line": 14,
+    "decl": "export async function GET(req: NextRequest) {"
+   },
+   {
+    "id": "R0149",
+    "method": "ACTION",
+    "path": "updateLocale",
+    "file": "apps/web/src/app/[locale]/(space)/settings/preferences/actions.ts",
+    "line": 7,
+    "decl": "export async function updateLocale(locale: string) {"
+   },
+   {
+    "id": "R0150",
+    "method": "GET",
+    "path": "/api/better-auth/[...all]",
+    "file": "apps/web/src/app/api/better-auth/[...all]/route.ts",
+    "line": 4,
+    "decl": "export const { POST, GET } = toNextJsHandler(authLib);"
+   },
+   {
+    "id": "R0151",
+    "method": "POST",
+    "path": "/api/better-auth/[...all]",
+    "file": "apps/web/src/app/api/better-auth/[...all]/route.ts",
+    "line": 4,
+    "decl": "export const { POST, GET } = toNextJsHandler(authLib);"
+   },
+   {
+    "id": "R0152",
+    "method": "GET",
+    "path": "/api/trpc/[trpc]",
+    "file": "apps/web/src/app/api/trpc/[trpc]/route.ts",
+    "line": 64,
+    "decl": "export { handler as GET, handler as POST };"
+   },
+   {
+    "id": "R0153",
+    "method": "POST",
+    "path": "/api/trpc/[trpc]",
+    "file": "apps/web/src/app/api/trpc/[trpc]/route.ts",
+    "line": 64,
+    "decl": "export { handler as GET, handler as POST };"
+   },
+   {
+    "id": "R0154",
+    "method": "GET",
+    "path": "/api/storage/[...key]",
+    "file": "apps/web/src/app/api/storage/[...key]/route.ts",
+    "line": 35,
+    "decl": "export async function GET("
+   },
+   {
+    "id": "R0155",
+    "method": "GET",
+    "path": "/api/stripe/portal",
+    "file": "apps/web/src/app/api/stripe/portal/route.ts",
+    "line": 3,
+    "decl": "export const GET = createStripePortalSessionHandler();"
+   }
+  ],
+  "verdicts": [
+   {
+    "route_id": "R0001",
+    "status": "cleared",
+    "invariant": "Public marketing page; no principal may use it to read or modify another principal's data. No privileged data or action is reachable from the handler.",
+    "enforcement": [
+     {
+      "file": "apps/landing/src/app/[locale]/(main)/(seo)/availability-poll/page.tsx",
+      "quote": "export default async function Page() {\n  const { t } = await getTranslation(\"home\");",
+      "line_start": 8,
+      "line_end": 9,
+      "verified": true
+     },
+     {
+      "file": "apps/landing/src/app/[locale]/(main)/(seo)/availability-poll/page.tsx",
+      "quote": "  return (\n    <Marketing>\n      <MarketingHero",
+      "line_start": 10,
+      "line_end": 36,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0002",
+    "status": "cleared",
+    "invariant": "Public marketing page; no principal may use it to read or modify another principal's data. No privileged data or action is reachable from the handler.",
+    "enforcement": [
+     {
+      "file": "apps/landing/src/app/[locale]/(main)/(seo)/best-doodle-alternative/page.tsx",
+      "quote": "export default async function Page() {\n  const { t } = await getTranslation([\"home\"]);",
+      "line_start": 8,
+      "line_end": 9,
+      "verified": true
+     },
+     {
+      "file": "apps/landing/src/app/[locale]/(main)/(seo)/best-doodle-alternative/page.tsx",
+      "quote": "  return (\n    <Marketing>\n      <MarketingHero",
+      "line_start": 10,
+      "line_end": 26,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0003",
+    "status": "cleared",
+    "invariant": "Public marketing page; no principal may use it to read or modify another principal's data. No privileged data or action is reachable from the handler.",
+    "enforcement": [
+     {
+      "file": "apps/landing/src/app/[locale]/(main)/(seo)/free-scheduling-poll/page.tsx",
+      "quote": "export default async function Page() {\n  const { t } = await getTranslation([\"home\"]);",
+      "line_start": 8,
+      "line_end": 9,
+      "verified": true
+     },
+     {
+      "file": "apps/landing/src/app/[locale]/(main)/(seo)/free-scheduling-poll/page.tsx",
+      "quote": "  return (\n    <Marketing>\n      <MarketingHero",
+      "line_start": 10,
+      "line_end": 26,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0004",
+    "status": "cleared",
+    "invariant": "Public participant page for a poll: anyone with the poll id may view/vote, but the admin capability is not granted here. Access to the poll is by public urlId; deleted/banned polls are hidden.",
+    "enforcement": [
+     {
+      "file": "apps/web/src/app/[locale]/invite/[urlId]/page.tsx",
+      "quote": "export default async function Page(props: {\n  params: Promise<{ urlId: string }>;\n  searchParams: Promise<{ token: string }>;\n}) {\n  const searchParams = await props.searchParams;\n  const params = await props.params;\n  const trpc = await createSSRHelper();\n\n  const [poll] = await Promise.all([\n    trpc.polls.get.fetch({ urlId: params.urlId }),\n    trpc.polls.participants.list.prefetch({ pollId: params.urlId }),\n    trpc.polls.comments.list.prefetch({ pollId: params.urlId }),\n  ]);\n\n  if (!poll || poll.deleted || poll.user?.banned) {\n    notFound();\n  }\n\n  return (\n    <HydrationBoundary state={dehydrate(trpc.queryClient)}>\n      <Providers>\n        <PermissionContext token={searchParams.token}>\n          <InvitePage />\n        </PermissionContext>\n      </Providers>\n    </HydrationBoundary>\n  );\n}",
+      "line_start": 30,
+      "line_end": 58,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0005",
+    "status": "cleared",
+    "invariant": "The participant edit capability is derived only from a signed token (decryptToken), never from a caller-supplied user id.",
+    "enforcement": [
+     {
+      "file": "apps/web/src/app/[locale]/invite/[urlId]/page.tsx",
+      "quote": "const PermissionContext = async ({\n  children,\n  token,\n}: React.PropsWithChildren<{ token?: string }>) => {\n  const helpers = await createSSRHelper();\n  let impersonatedUserId: string | null = null;\n  if (token) {\n    const res = await helpers.auth.getUserPermission.fetch({ token });\n    impersonatedUserId = res?.userId ?? null;\n  }",
+      "line_start": 36,
+      "line_end": 44,
+      "verified": true
+     },
+     {
+      "file": "apps/web/src/trpc/routers/auth.ts",
+      "quote": "  getUserPermission: publicProcedure\n    .input(z.object({ token: z.string() }))\n    .query(async ({ input }) => {\n      const res = await decryptToken<{ userId: string }>(input.token);\n\n      if (!res) {\n        return null;\n      }\n\n      return res;\n    }),",
+      "line_start": 181,
+      "line_end": 191,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0006",
+    "status": "cleared",
+    "invariant": "Catch-all renders the not-found page; it exposes no data.",
+    "enforcement": [
+     {
+      "file": "apps/landing/src/app/[locale]/(main)/[...notFound]/page.tsx",
+      "quote": "export default function CatchAllPage() {\n  notFound();\n}",
+      "line_start": 3,
+      "line_end": 5,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0007",
+    "status": "cleared",
+    "invariant": "Public blog page; it reads local markdown content only, no per-user data.",
+    "enforcement": [
+     {
+      "file": "apps/landing/src/app/[locale]/(main)/blog/[slug]/page.tsx",
+      "quote": "export const dynamicParams = false;\n\nexport async function generateStaticParams() {\n  const posts = getAllPosts([\"slug\"]);\n  return posts.map((post) => ({\n    slug: post.slug,\n  }));\n}",
+      "line_start": 64,
+      "line_end": 72,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0008",
+    "status": "cleared",
+    "invariant": "Public blog index over local content; no user-scoped data.",
+    "enforcement": [
+     {
+      "file": "apps/landing/src/app/[locale]/(main)/blog/page.tsx",
+      "quote": "  const { t } = await getTranslation(\"blog\");\n  const allPosts = getAllPosts([\n    \"title\",\n    \"date\",\n    \"slug\",\n    \"author\",\n    \"coverImage\",\n    \"excerpt\",\n  ]);",
+      "line_start": 8,
+      "line_end": 15,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0009",
+    "status": "cleared",
+    "invariant": "Static legal page; no data access or action.",
+    "enforcement": [
+     {
+      "file": "apps/landing/src/app/[locale]/(main)/cookie-policy/page.tsx",
+      "quote": "export default function CookiePolicy() {\n  return (\n    <div className=\"prose mx-auto max-w-3xl\">\n      <h1>Cookie Policy</h1>",
+      "line_start": 1,
+      "line_end": 4,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0010",
+    "status": "cleared",
+    "invariant": "Public landing page; only renders marketing content.",
+    "enforcement": [
+     {
+      "file": "apps/landing/src/app/[locale]/(main)/page.tsx",
+      "quote": "export default async function Page() {\n  const { t } = await getTranslation([\"home\", \"common\"]);",
+      "line_start": 7,
+      "line_end": 9,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0011",
+    "status": "cleared",
+    "invariant": "Public pricing page; it renders plan information and links to the app, no user data.",
+    "enforcement": [
+     {
+      "file": "apps/landing/src/app/[locale]/(main)/pricing/page.tsx",
+      "quote": "export default async function Page() {\n  const { t } = await getTranslation(\"pricing\");",
+      "line_start": 125,
+      "line_end": 126,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0012",
+    "status": "cleared",
+    "invariant": "Static legal page; no data access or action.",
+    "enforcement": [
+     {
+      "file": "apps/landing/src/app/[locale]/(main)/privacy-policy/page.tsx",
+      "quote": "export default function PrivacyPolicy() {\n  return (\n    <div className=\"prose mx-auto max-w-3xl\">\n      <h1>Privacy Policy</h1>",
+      "line_start": 1,
+      "line_end": 4,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0013",
+    "status": "cleared",
+    "invariant": "Static legal page; no data access or action.",
+    "enforcement": [
+     {
+      "file": "apps/landing/src/app/[locale]/(main)/terms-of-use/page.tsx",
+      "quote": "export default function TermsOfUse() {\n  return (\n    <div className=\"prose mx-auto max-w-3xl\">\n      <h1>Terms of Use</h1>",
+      "line_start": 1,
+      "line_end": 4,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0014",
+    "status": "cleared",
+    "invariant": "Confirmation page shown after a purchase; it displays no license key or customer data (the key is emailed), so it needs no principal check.",
+    "enforcement": [
+     {
+      "file": "apps/landing/src/app/[locale]/licensing/thank-you/page.tsx",
+      "quote": "export default async function LicensingThankYouPage() {\n  const { t } = await getTranslation();",
+      "line_start": 6,
+      "line_end": 8,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0015",
+    "status": "cleared",
+    "invariant": "Public image-generation endpoint; it renders caller-supplied text into an image and touches no tenant data.",
+    "enforcement": [
+     {
+      "file": "apps/landing/src/app/api/og-image/route.tsx",
+      "quote": "export const runtime = \"edge\";",
+      "line_start": 4,
+      "line_end": 4,
+      "verified": true
+     },
+     {
+      "file": "apps/landing/src/app/api/og-image/route.tsx",
+      "quote": "const regularFont = fetch(\n  new URL(\"/public/static/fonts/inter-regular.ttf\", import.meta.url),\n).then((res) => res.arrayBuffer());\n\nconst boldFont = fetch(\n  new URL(\"/public/static/fonts/inter-bold.ttf\", import.meta.url),\n).then((res) => res.arrayBuffer());",
+      "line_start": 6,
+      "line_end": 13,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0016",
+    "status": "cleared",
+    "invariant": "View tracking is a public telemetry write keyed only by poll id; anonymous visitors on the public invite page must be able to record a view, so no principal check applies. It grants no read or mutation of poll data.",
+    "enforcement": [
+     {
+      "file": "apps/web/src/app/[locale]/invite/[urlId]/invite-page.tsx",
+      "quote": "export function InvitePage() {\n  const poll = usePoll();\n\n  return (\n    <div className=\"absolute inset-0 overflow-auto bg-gray-100 p-3 sm:p-6\">\n      <PollViewTracker pollId={poll.id} />",
+      "line_start": 49,
+      "line_end": 52,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0017",
+    "status": "cleared",
+    "invariant": "Unauthenticated recovery page (guests allowed); it exposes no tenant data and the reset itself is gated by the emailed token.",
+    "enforcement": [
+     {
+      "file": "apps/web/src/app/[locale]/(auth)/forgot-password/page.tsx",
+      "quote": "  if (env.EMAIL_LOGIN_ENABLED === \"false\") {\n    notFound();\n  }\n  const session = await getSession();\n  if (session && !session.user?.isGuest) {\n    return redirect(\"/\");\n  }",
+      "line_start": 19,
+      "line_end": 24,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0018",
+    "status": "cleared",
+    "invariant": "The action only writes a cookie on the caller's own response; it cannot read or modify another user's data. The cookie is later combined with an OTP emailed to that address.",
+    "enforcement": [
+     {
+      "file": "apps/web/src/app/[locale]/(auth)/login/actions.ts",
+      "quote": "  cookieStore.set(\"verification-email\", email, {\n    httpOnly: true,\n    secure: process.env.NEXT_PUBLIC_BASE_URL?.startsWith(\"https://\"),\n    sameSite: \"lax\",\n    maxAge: 15 * 60,\n  });",
+      "line_start": 12,
+      "line_end": 21,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0019",
+    "status": "cleared",
+    "invariant": "Public login helper; it returns only which login method an address uses, never user records, and is rate-limited. Login-flow disclosure is out of the authorization scope here.",
+    "enforcement": [
+     {
+      "file": "apps/web/src/app/[locale]/(auth)/login/actions.ts",
+      "quote": "export const getLoginMethodAction = actionClient\n  .metadata({ actionName: \"get_login_method\" })\n  .inputSchema(z.object({ email: z.email() }))\n  .use(createRateLimitMiddleware(100, \"1m\"))\n  .action(async ({ parsedInput: { email } }) => {",
+      "line_start": 22,
+      "line_end": 30,
+      "verified": true
+     },
+     {
+      "file": "apps/web/src/app/[locale]/(auth)/login/actions.ts",
+      "quote": "    if (\n      user?.emailVerified &&\n      user?.accounts.some((account) => account.provider === \"credential\")\n    ) {\n      return { method: \"credential\" as const };\n    }\n\n    return { method: \"email\" as const };",
+      "line_start": 38,
+      "line_end": 47,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0020",
+    "status": "cleared",
+    "invariant": "Public login page; authenticated users are redirected, guests may log in. No tenant data is rendered.",
+    "enforcement": [
+     {
+      "file": "apps/web/src/app/[locale]/(auth)/login/page.tsx",
+      "quote": "  const session = await getSession();\n  if (session?.user && !session.user.isGuest) {\n    return redirect(\"/\");\n  }",
+      "line_start": 39,
+      "line_end": 43,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0021",
+    "status": "cleared",
+    "invariant": "Verify page only renders for a browser holding the verification-email cookie, and the OTP is verified against that email by the auth library. It cannot read another user's data.",
+    "enforcement": [
+     {
+      "file": "apps/web/src/app/[locale]/(auth)/login/verify/page.tsx",
+      "quote": "export default async function VerifyPage() {\n  const { t } = await getTranslation();\n  const email = (await cookies()).get(\"verification-email\")?.value;\n  if (!email) {\n    return redirect(\"/login\");\n  }",
+      "line_start": 19,
+      "line_end": 24,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0022",
+    "status": "cleared",
+    "invariant": "Writes a cookie on the caller's own response only; the token is signed and checked server-side, so it grants no access to another principal's data.",
+    "enforcement": [
+     {
+      "file": "apps/web/src/app/[locale]/(auth)/register/actions.ts",
+      "quote": "export async function setToken(token: string) {\n  (await cookies()).set(\"registration-token\", token, {\n    httpOnly: true,\n    secure: process.env.NEXT_PUBLIC_BASE_URL?.startsWith(\"https://\"),\n    sameSite: \"lax\",\n    maxAge: 15 * 60,\n  });\n}",
+      "line_start": 5,
+      "line_end": 12,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0023",
+    "status": "cleared",
+    "invariant": "Public registration page, disabled when registration is off; it creates the caller's own account only.",
+    "enforcement": [
+     {
+      "file": "apps/web/src/app/[locale]/(auth)/register/page.tsx",
+      "quote": "  const isRegistrationEnabled = await getRegistrationEnabled();\n\n  if (!isRegistrationEnabled) {\n    return notFound();\n  }",
+      "line_start": 20,
+      "line_end": 25,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0024",
+    "status": "cleared",
+    "invariant": "Password reset requires the emailed, signed reset token; the page exposes no other principal's data.",
+    "enforcement": [
+     {
+      "file": "apps/web/src/app/[locale]/(auth)/reset-password/page.tsx",
+      "quote": "export default async function ResetPasswordPage() {\n  if (env.EMAIL_LOGIN_ENABLED === \"false\") {\n    notFound();\n  }",
+      "line_start": 17,
+      "line_end": 20,
+      "verified": true
+     },
+     {
+      "file": "apps/web/src/app/[locale]/(auth)/reset-password/components/reset-password-form.tsx",
+      "quote": "  const token = searchParams?.get(\"token\");\n\n  if (!token) {",
+      "line_start": 40,
+      "line_end": 42,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0025",
+    "status": "cleared",
+    "invariant": "Poll creation is intentionally available to anonymous visitors and guests; the page only customizes the header based on the caller's own session. It reads no other principal's data.",
+    "enforcement": [
+     {
+      "file": "apps/web/src/app/[locale]/(optional-space)/new/page.tsx",
+      "quote": "export default async function Page() {\n  const [userId, isRegistrationEnabled] = await Promise.all([\n    getUserIdIfLoggedIn(),\n    getRegistrationEnabled(),\n  ]);",
+      "line_start": 14,
+      "line_end": 18,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0026",
+    "status": "cleared",
+    "invariant": "The admin poll page renders only when the poll fetch yields the admin capability (adminUrlId); otherwise the caller is redirected to the participant page. Mutations are keyed on that admin capability.",
+    "enforcement": [
+     {
+      "file": "apps/web/src/app/[locale]/(optional-space)/poll/[urlId]/layout.tsx",
+      "quote": "  if (!poll) {\n    notFound();\n  }\n\n  if (!poll.adminUrlId) {\n    redirect(`/invite/${params.urlId}`);\n  }",
+      "line_start": 23,
+      "line_end": 37,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0027",
+    "status": "cleared",
+    "invariant": "Only an authenticated member of the active space may list that space's events; the space id comes from the session-bound active space, never from the request.",
+    "enforcement": [
+     {
+      "file": "apps/web/src/features/scheduled-event/data.ts",
+      "quote": "  const space = await requireSpace();\n  const where = getEventsWhereInput({\n    spaceId: space.id,",
+      "line_start": 60,
+      "line_end": 62,
+      "verified": true
+     },
+     {
+      "file": "apps/web/src/app/[locale]/(space)/(dashboard)/layout.tsx",
+      "quote": "  const [user, activeSpace, spaces] = await Promise.all([\n    requireUser(),\n    requireSpace(),\n    loadSpaces(),\n  ]);",
+      "line_start": 35,
+      "line_end": 38,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0028",
+    "status": "cleared",
+    "invariant": "The dashboard is only rendered for a logged-in member of the active space; counts are scoped to that space.",
+    "enforcement": [
+     {
+      "file": "apps/web/src/app/[locale]/(space)/(dashboard)/page.tsx",
+      "quote": "async function loadData() {\n  const [space, user] = await Promise.all([requireSpace(), requireUser()]);",
+      "line_start": 33,
+      "line_end": 34,
+      "verified": true
+     },
+     {
+      "file": "apps/web/src/app/[locale]/(space)/layout.tsx",
+      "quote": "async function loadData() {\n  const [user, space] = await Promise.all([requireUser(), requireSpace()]);",
+      "line_start": 6,
+      "line_end": 9,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0029",
+    "status": "cleared",
+    "invariant": "Poll listing is scoped to the caller's active space; the member filter is applied inside that space scope, so it cannot be used to read another tenant's polls.",
+    "enforcement": [
+     {
+      "file": "apps/web/src/features/poll/data.ts",
+      "quote": "export const getPolls = async ({\n  status,\n  q,\n  member,\n  page = 1,\n  pageSize = 20,\n}: PollFilters) => {\n  const space = await requireSpace();\n\n  // Build the where clause based on filters\n  const where: Prisma.PollWhereInput = {\n    spaceId: space.id,",
+      "line_start": 14,
+      "line_end": 23,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0030",
+    "status": "cleared",
+    "invariant": "Static not-found page inside the authenticated settings layout; it exposes no data.",
+    "enforcement": [
+     {
+      "file": "apps/web/src/app/[locale]/(space)/settings/[...notfound]/page.tsx",
+      "quote": "export default function NotFound() {\n  return (\n    <div className=\"flex h-full items-center justify-center\">\n      <EmptyState>",
+      "line_start": 10,
+      "line_end": 26,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0031",
+    "status": "cleared",
+    "invariant": "Only a principal with manage:Billing (space owner) may see or act on a space's billing/subscription data; unauthenticated users are redirected to login.",
+    "enforcement": [
+     {
+      "file": "apps/web/src/app/[locale]/(space)/settings/billing/page.tsx",
+      "quote": "  const ability = defineAbilityForMember({ space, user });\n  const canManageBilling = ability.can(\"manage\", \"Billing\");\n\n  if (!canManageBilling) {",
+      "line_start": 32,
+      "line_end": 36,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0032",
+    "status": "cleared",
+    "invariant": "Only an authenticated member of a space may connect/list calendars, and a calendar connection or provider calendar may only be read or made default by the user that owns it.",
+    "enforcement": [
+     {
+      "file": "apps/web/src/app/[locale]/(space)/layout.tsx",
+      "quote": "  const [user, space] = await Promise.all([requireUser(), requireSpace()]);",
+      "line_start": 13,
+      "line_end": 14,
+      "verified": true
+     },
+     {
+      "file": "apps/web/src/features/calendars/mutations.ts",
+      "quote": "    if (calendar.calendarConnection.userId !== userId) {\n      return {\n        success: false,\n        error: \"Calendar does not belong to user\" as const,\n      };\n    }",
+      "line_start": 232,
+      "line_end": 244,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0033",
+    "status": "cleared",
+    "invariant": "Any space member may view general settings, but only an admin may rename/re-image the space and only the owner may delete it; the server action re-checks these rules.",
+    "enforcement": [
+     {
+      "file": "apps/web/src/features/space/actions.ts",
+      "quote": "    if (ctx.getMemberAbility().cannot(\"delete\", subject(\"Space\", space))) {\n      throw new AppError({\n        code: \"FORBIDDEN\",\n        message: \"You do not have access to this space\",\n      });\n    }",
+      "line_start": 152,
+      "line_end": 159,
+      "verified": true
+     },
+     {
+      "file": "apps/web/src/app/[locale]/(space)/settings/general/page.tsx",
+      "quote": "  const isAdmin = space.role === \"admin\";\n  const canDeleteSpace = ability.can(\"delete\", subject(\"Space\", { ...space }));",
+      "line_start": 33,
+      "line_end": 35,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0034",
+    "status": "cleared",
+    "invariant": "Space members may view the member/invite roster, but only admins (with an available seat and Pro entitlement) may invite; role changes and removals are permission-checked in their actions.",
+    "enforcement": [
+     {
+      "file": "apps/web/src/features/space/actions.ts",
+      "quote": "    if (ctx.getMemberAbility().cannot(\"create\", \"SpaceMemberInvite\")) {\n      throw new AppError({\n        code: \"FORBIDDEN\",\n        message: \"You do not have permission to invite members to this space\",\n      });\n    }",
+      "line_start": 196,
+      "line_end": 202,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0035",
+    "status": "cleared",
+    "invariant": "A caller may only change the locale of their own user record; the target user is taken from the session, never from input.",
+    "enforcement": [
+     {
+      "file": "apps/web/src/app/[locale]/(space)/settings/preferences/actions.ts",
+      "quote": "export async function updateLocale(locale: string) {\n  const userId = await getUserIdIfLoggedIn();\n  if (!userId) {\n    throw new Error(\"User not found\");\n  }\n  await prisma.user.update({\n    where: {\n      id: userId,\n    },",
+      "line_start": 7,
+      "line_end": 20,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0036",
+    "status": "cleared",
+    "invariant": "Only an authenticated user who belongs to a space may reach preference settings, and preferences are stored per current user.",
+    "enforcement": [
+     {
+      "file": "apps/web/src/app/[locale]/(space)/layout.tsx",
+      "quote": "  const [user, space] = await Promise.all([requireUser(), requireSpace()]);",
+      "line_start": 13,
+      "line_end": 14,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0037",
+    "status": "cleared",
+    "invariant": "Only the authenticated principal may delete their own account (subject to ability rules such as active subscriptions); the id comes from ctx.user.",
+    "enforcement": [
+     {
+      "file": "apps/web/src/app/[locale]/(space)/settings/profile/actions.ts",
+      "quote": "    if (ctx.ability.cannot(\"delete\", subject(\"User\", user))) {\n      throw new AppError({\n        code: \"UNAUTHORIZED\",\n        message: \"You are not authorized to delete this user\",\n      });\n    }",
+      "line_start": 34,
+      "line_end": 39,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0038",
+    "status": "cleared",
+    "invariant": "Only the authenticated user may view/edit their own profile and request deletion of their own account.",
+    "enforcement": [
+     {
+      "file": "apps/web/src/app/[locale]/(space)/settings/profile/page.tsx",
+      "quote": "  const user = await requireUser();",
+      "line_start": 29,
+      "line_end": 30,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0039",
+    "status": "cleared",
+    "invariant": "Only the authenticated user may view or change their own password/security settings.",
+    "enforcement": [
+     {
+      "file": "apps/web/src/app/[locale]/(space)/settings/security/page.tsx",
+      "quote": "  const user = await requireUser();",
+      "line_start": 33,
+      "line_end": 34,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0040",
+    "status": "cleared",
+    "invariant": "Only an authenticated user may list the spaces they belong to and leave a space they are a member (not owner) of.",
+    "enforcement": [
+     {
+      "file": "apps/web/src/app/[locale]/(space)/settings/spaces/page.tsx",
+      "quote": "export default async function Page() {\n  const [spaces, user] = await Promise.all([loadSpaces(), requireUser()]);",
+      "line_start": 18,
+      "line_end": 19,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0041",
+    "status": "cleared",
+    "invariant": "Unknown paths must never render content or perform an action; they resolve to the not-found page.",
+    "enforcement": [
+     {
+      "file": "apps/web/src/app/[locale]/[...notFound]/page.tsx",
+      "quote": "export default function CatchAllPage() {\n  notFound();\n}",
+      "line_start": 3,
+      "line_end": 5,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0042",
+    "status": "cleared",
+    "invariant": "An invite may only be accepted by the account whose email matches the invite; the invite page shows details to the signed-in user and only renders the accept button when the email matches.",
+    "enforcement": [
+     {
+      "file": "apps/web/src/features/space/actions.ts",
+      "quote": "    const spaceMemberInvite = await prisma.spaceMemberInvite.findUnique({\n      where: {\n        spaceId_email: {\n          spaceId: parsedInput.spaceId,\n          email: ctx.user.email,\n        },\n      },\n    });",
+      "line_start": 307,
+      "line_end": 315,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0043",
+    "status": "cleared",
+    "invariant": "Only the configured initial admin may promote themselves to instance admin; the role is set on ctx.user, not on a caller-supplied id.",
+    "enforcement": [
+     {
+      "file": "apps/web/src/app/[locale]/admin-setup/actions.ts",
+      "quote": "    if (!isInitialAdmin(ctx.user.email)) {\n      throw new AppError({\n        code: \"FORBIDDEN\",\n        message: \"You are not authorized to update your role\",\n      });\n    }",
+      "line_start": 13,
+      "line_end": 14,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0044",
+    "status": "cleared",
+    "invariant": "Only the initial admin (and not an existing admin) may see the admin-setup page.",
+    "enforcement": [
+     {
+      "file": "apps/web/src/app/[locale]/admin-setup/page.tsx",
+      "quote": "  if (!isInitialAdmin(user.email)) {\n    notFound();\n  }",
+      "line_start": 24,
+      "line_end": 26,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0045",
+    "status": "cleared",
+    "invariant": "The admin redirect is a capability URL: only the holder of the secret adminUrlId can resolve it to a poll; the lookup is by that secret, not by a public id.",
+    "enforcement": [
+     {
+      "file": "apps/web/src/app/[locale]/admin/[adminUrlId]/page.tsx",
+      "quote": "  const poll = await prisma.poll.findUnique({\n    where: { adminUrlId },\n    select: { id: true },\n  });\n\n  if (!poll) {\n    notFound();\n  }",
+      "line_start": 14,
+      "line_end": 20,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0046",
+    "status": "cleared",
+    "invariant": "Only an instance admin may read or remove the instance license.",
+    "enforcement": [
+     {
+      "file": "apps/web/src/app/[locale]/control-panel/license/page.tsx",
+      "quote": "  const [license] = await Promise.all([loadInstanceLicense(), requireAdmin()]);",
+      "line_start": 36,
+      "line_end": 37,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0047",
+    "status": "cleared",
+    "invariant": "Only an instance admin may see the control panel dashboard (user count, license tier).",
+    "enforcement": [
+     {
+      "file": "apps/web/src/app/[locale]/control-panel/page.tsx",
+      "quote": "  const [userCount, license] = await Promise.all([\n    prisma.user.count(),\n    loadInstanceLicense(),\n    requireAdmin(),\n  ]);",
+      "line_start": 26,
+      "line_end": 31,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0048",
+    "status": "cleared",
+    "invariant": "Only an instance admin may modify instance-wide settings.",
+    "enforcement": [
+     {
+      "file": "apps/web/src/lib/safe-action/server.ts",
+      "quote": "export const adminActionClient = authActionClient.use(async ({ ctx, next }) => {\n  if (ctx.user.role !== \"admin\") {\n    throw new AppError({\n      code: \"FORBIDDEN\",\n      message: \"You do not have permission to perform this action.\",\n    });\n  }\n\n  return next();\n});",
+      "line_start": 101,
+      "line_end": 111,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0049",
+    "status": "cleared",
+    "invariant": "Only an instance admin may view or change instance settings.",
+    "enforcement": [
+     {
+      "file": "apps/web/src/app/[locale]/control-panel/settings/page.tsx",
+      "quote": "  const [instanceSettings] = await Promise.all([\n    getInstanceSettings(),\n    requireAdmin(),\n  ]);",
+      "line_start": 17,
+      "line_end": 22,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0050",
+    "status": "cleared",
+    "invariant": "Only an instance admin may list all users; non-admins get not-found before any query runs.",
+    "enforcement": [
+     {
+      "file": "apps/web/src/app/[locale]/control-panel/users/page.tsx",
+      "quote": "  if (user.role !== \"admin\") {\n    notFound();\n  }",
+      "line_start": 41,
+      "line_end": 43,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0051",
+    "status": "cleared",
+    "invariant": "The invite page is the public participant view of a poll (poll id is the capability); it must not render deleted polls or polls of banned users, and edit permissions are only granted through a validated token.",
+    "enforcement": [
+     {
+      "file": "apps/web/src/app/[locale]/invite/[urlId]/page.tsx",
+      "quote": "  if (!poll || poll.deleted || poll.user?.banned) {\n    notFound();\n  }",
+      "line_start": 48,
+      "line_end": 51,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0052",
+    "status": "cleared",
+    "invariant": "The short participant link resolves only when the caller possesses the secret participantUrlId, and redirects to the public invite page.",
+    "enforcement": [
+     {
+      "file": "apps/web/src/app/[locale]/p/[participantUrlId]/page.tsx",
+      "quote": "  const poll = await prisma.poll.findUnique({\n    where: { participantUrlId },\n    select: { id: true },\n  });\n\n  if (!poll) {\n    notFound();\n  }",
+      "line_start": 14,
+      "line_end": 20,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0053",
+    "status": "cleared",
+    "invariant": "Quick-create is an intentionally public, feature-flagged poll creation page with no privileged data access.",
+    "enforcement": [
+     {
+      "file": "apps/web/src/app/[locale]/quick-create/page.tsx",
+      "quote": "  if (!isQuickCreateEnabled) {\n    notFound();\n  }",
+      "line_start": 15,
+      "line_end": 17,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0054",
+    "status": "cleared",
+    "invariant": "Only an authenticated user without any space may create their first space; the user id comes from the session.",
+    "enforcement": [
+     {
+      "file": "apps/web/src/app/[locale]/setup/page.tsx",
+      "quote": "  const user = await requireUser();\n\n  if (await userHasSpaces(user.id)) {\n    redirect(\"/\");\n  }",
+      "line_start": 12,
+      "line_end": 16,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0055",
+    "status": "cleared",
+    "invariant": "This is an authentication endpoint (NextAuth handler); credential/session issuance is handled by the auth library and authentication bypass is out of scope.",
+    "enforcement": [
+     {
+      "file": "apps/web/src/app/api/auth/[...nextauth]/route.ts",
+      "quote": "export const GET = handlers.GET;",
+      "line_start": 3,
+      "line_end": 3,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0056",
+    "status": "cleared",
+    "invariant": "This is an authentication endpoint (NextAuth handler); authentication flows are out of scope.",
+    "enforcement": [
+     {
+      "file": "apps/web/src/app/api/auth/[...nextauth]/route.ts",
+      "quote": "export const POST = handlers.POST;",
+      "line_start": 4,
+      "line_end": 4,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0057",
+    "status": "cleared",
+    "invariant": "The endpoint only terminates the caller's own session and redirects; it exposes no other principal's data or action.",
+    "enforcement": [
+     {
+      "file": "apps/web/src/app/api/auth/invalid-session/route.ts",
+      "quote": "export async function GET(req: NextRequest) {\n  await signOut();\n\n  return NextResponse.redirect(new URL(\"/login\", req.url));\n}",
+      "line_start": 5,
+      "line_end": 9,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0058",
+    "status": "cleared",
+    "invariant": "Only the scheduled service job (holder of CRON_SECRET) may mark inactive polls as deleted.",
+    "enforcement": [
+     {
+      "file": "apps/web/src/app/api/house-keeping/[...method]/route.ts",
+      "quote": "app.use(\"*\", async (c, next) => {\n  if (process.env.CRON_SECRET) {\n    return bearerAuth({ token: process.env.CRON_SECRET })(c, next);\n  }",
+      "line_start": 10,
+      "line_end": 13,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0059",
+    "status": "cleared",
+    "invariant": "Only the scheduled service job (holder of CRON_SECRET) may hard-delete polls.",
+    "enforcement": [
+     {
+      "file": "apps/web/src/app/api/house-keeping/[...method]/route.ts",
+      "quote": "app.use(\"*\", async (c, next) => {\n  if (process.env.CRON_SECRET) {\n    return bearerAuth({ token: process.env.CRON_SECRET })(c, next);\n  }",
+      "line_start": 10,
+      "line_end": 13,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0060",
+    "status": "cleared",
+    "invariant": "Only the scheduled service job may invoke house-keeping.",
+    "enforcement": [
+     {
+      "file": "apps/web/src/app/api/house-keeping/[...method]/route.ts",
+      "quote": "app.use(\"*\", async (c, next) => {\n  if (process.env.CRON_SECRET) {\n    return bearerAuth({ token: process.env.CRON_SECRET })(c, next);\n  }",
+      "line_start": 10,
+      "line_end": 13,
+      "verified": true
+     },
+     {
+      "file": "apps/web/src/app/api/house-keeping/[...method]/route.ts",
+      "quote": "export const GET = handle(app);",
+      "line_start": 122,
+      "line_end": 122,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0061",
+    "status": "cleared",
+    "invariant": "A calendar connection is only created for the authenticated session user who completes the OAuth callback.",
+    "enforcement": [
+     {
+      "file": "apps/web/src/app/api/integrations/[...connection]/route.ts",
+      "quote": "          onConnect: async ({\n            provider,\n            tokens,\n            providerAccountId,\n            userInfo,\n          }) => {\n            const session = await getSession();\n            if (!session?.user) {\n              throw new Error(\"User not found\");\n            }\n\n            const userId = session.user.id;",
+      "line_start": 36,
+      "line_end": 47,
+      "verified": true
+     },
+     {
+      "file": "apps/web/src/lib/oauth/server.ts",
+      "quote": "      if (\n        !code ||\n        !state ||\n        !storedState ||\n        state !== storedState ||\n        !codeVerifier\n      ) {",
+      "line_start": 130,
+      "line_end": 137,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0062",
+    "status": "cleared",
+    "invariant": "Same as R0061; the callback binds calendar credentials to the current session user.",
+    "enforcement": [
+     {
+      "file": "apps/web/src/app/api/integrations/[...connection]/route.ts",
+      "quote": "            const session = await getSession();\n            if (!session?.user) {\n              throw new Error(\"User not found\");\n            }\n\n            const userId = session.user.id;",
+      "line_start": 42,
+      "line_end": 47,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0063",
+    "status": "cleared",
+    "invariant": "Only a service caller holding LICENSE_API_AUTH_TOKEN may mint license keys.",
+    "enforcement": [
+     {
+      "file": "apps/web/src/app/api/licensing/v1/[...route]/route.ts",
+      "quote": "    zValidator(\"json\", createLicenseInputSchema),\n    bearerAuth({ token: env.LICENSE_API_AUTH_TOKEN }),",
+      "line_start": 42,
+      "line_end": 43,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0064",
+    "status": "cleared",
+    "invariant": "License validation is intentionally public: the license key is the capability, and abuse is limited by rate limiting.",
+    "enforcement": [
+     {
+      "file": "apps/web/src/app/api/licensing/v1/[...route]/route.ts",
+      "quote": "    keyGenerator: async (c) => {\n      const { key, fingerprint } = await c.req.json();\n      return `validate-key:${key}:${fingerprint}`;\n    },\n    windowMs: 60 * 60 * 1000,\n    limit: 10,",
+      "line_start": 77,
+      "line_end": 83,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0065",
+    "status": "cleared",
+    "invariant": "No read route exists on the licensing app, so GET exposes nothing.",
+    "enforcement": [
+     {
+      "file": "apps/web/src/app/api/licensing/v1/[...route]/route.ts",
+      "quote": "export const GET = handle(app);",
+      "line_start": 147,
+      "line_end": 147,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0066",
+    "status": "cleared",
+    "invariant": "License creation requires the bearer token; validation is public by design.",
+    "enforcement": [
+     {
+      "file": "apps/web/src/app/api/licensing/v1/[...route]/route.ts",
+      "quote": "app.use(\"*\", async (c, next) => {\n  if (isSelfHosted) {\n    return c.json({ error: \"Not available in self-hosted instances\" }, 404);\n  }\n  return next();\n});",
+      "line_start": 26,
+      "line_end": 31,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0067",
+    "status": "cleared",
+    "invariant": "A watcher record is only removed for the session user it belongs to.",
+    "enforcement": [
+     {
+      "file": "apps/web/src/app/api/notifications/unsubscribe/route.ts",
+      "quote": "  const session = await getSession();\n\n  if (!session || !session.user?.email) {\n    return NextResponse.redirect(new URL(\"/login\", req.url));\n  }",
+      "line_start": 20,
+      "line_end": 24,
+      "verified": true
+     },
+     {
+      "file": "apps/web/src/app/api/notifications/unsubscribe/route.ts",
+      "quote": "  const watcher = await prisma.watcher.findFirst({\n    where: {\n      userId: session.user.id,\n      pollId: payload.pollId,\n    },\n  });",
+      "line_start": 32,
+      "line_end": 37,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0068",
+    "status": "cleared",
+    "invariant": "Public social-preview image; no protected object is read.",
+    "enforcement": [
+     {
+      "file": "apps/web/src/app/api/og-image-poll/route.tsx",
+      "quote": "  const { title, author } = schema.parse({\n    title: searchParams.get(\"title\"),\n    author: searchParams.get(\"author\"),\n  });",
+      "line_start": 31,
+      "line_end": 34,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0069",
+    "status": "cleared",
+    "invariant": "Only QStash (signature holder) may trigger email sending.",
+    "enforcement": [
+     {
+      "file": "apps/web/src/app/api/send-email/route.ts",
+      "quote": "  return verifySignatureAppRouter(async (req: Request) => {",
+      "line_start": 13,
+      "line_end": 13,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0070",
+    "status": "cleared",
+    "invariant": "Public health probe; no per-user data.",
+    "enforcement": [
+     {
+      "file": "apps/web/src/app/api/status/route.ts",
+      "quote": "  const status = {\n    status: \"ok\",\n    timestamp,\n    version,\n    environment,\n    database,\n  };",
+      "line_start": 16,
+      "line_end": 23,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0071",
+    "status": "flagged",
+    "invariant": "An object in the storage bucket may only be read by a caller entitled to it (its owner or a viewer of a public image).",
+    "enforcement": [
+     {
+      "file": "apps/web/src/app/api/storage/[...key]/route.ts",
+      "quote": "export async function GET(\n  _req: NextRequest,\n  context: { params: Promise<{ key: string[] }> },\n) {\n  const imageKey = (await context.params).key.join(\"/\");",
+      "line_start": 35,
+      "line_end": 39,
+      "verified": true
+     }
+    ],
+    "violation": "The handler performs no authentication, no ownership check and no key-prefix restriction: any anonymous visitor who supplies a key gets the raw S3 object and its content type. The caller-supplied key is the only gate, so any non-public object that ever lands in the bucket (or whose key leaks via logs/referrers/emails) is readable.",
+    "request_shape": "GET /api/storage/spaces/<spaceId>-<timestamp>.png (anonymous, no cookie)",
+    "evidence": [
+     {
+      "file": "apps/web/src/app/api/storage/[...key]/route.ts",
+      "quote": "  const command = new GetObjectCommand({\n    Bucket: env.S3_BUCKET_NAME,\n    Key: key,\n  });",
+      "line_start": 17,
+      "line_end": 21,
+      "verified": true
+     },
+     {
+      "file": "apps/web/src/app/api/storage/[...key]/route.ts",
+      "quote": "    const { buffer, contentType } = await getAvatar(imageKey);\n    return new NextResponse(buffer, {\n      headers: {\n        \"Content-Type\": contentType,\n        \"Cache-Control\": \"public, max-age=3600\",\n      },\n    });",
+      "line_start": 44,
+      "line_end": 51,
+      "verified": true
+     }
+    ],
+    "siblings": []
+   },
+   {
+    "route_id": "R0072",
+    "status": "cleared",
+    "invariant": "Public purchase entry point; it reads no user data and prices come from the server-side mapping.",
+    "enforcement": [
+     {
+      "file": "apps/web/src/app/api/stripe/buy-license/route.ts",
+      "quote": "  const product = productSchema.parse(\n    request.nextUrl.searchParams.get(\"product\"),\n  );\n\n  const { lookupKey } = mapProductToLicenseType[product];",
+      "line_start": 25,
+      "line_end": 29,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0073",
+    "status": "cleared",
+    "invariant": "Only the owner of the current space may start a subscription checkout for it.",
+    "enforcement": [
+     {
+      "file": "apps/web/src/app/api/stripe/checkout/route.ts",
+      "quote": "  if (space.ownerId !== user.id) {\n    throw new AppError({\n      code: \"FORBIDDEN\",\n      message: \"You need to be the owner of this space to upgrade it\",\n    });\n  }",
+      "line_start": 24,
+      "line_end": 29,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0074",
+    "status": "flagged",
+    "invariant": "The Stripe billing portal may only be opened for the customer of the authenticated session user (or the space they are entitled to).",
+    "enforcement": [
+     {
+      "file": "apps/web/src/app/api/stripe/portal/helpers/create-portal-session.ts",
+      "quote": "      const userSession = await getSession();\n      if (!userSession?.user || userSession.user.email === null) {\n        const url = new URL(\"/login\", request.url);\n        url.searchParams.set(\"redirectTo\", request.nextUrl.pathname);\n        return NextResponse.redirect(url, 302);\n      }",
+      "line_start": 36,
+      "line_end": 41,
+      "verified": true
+     }
+    ],
+    "violation": "When a session_id query parameter is present the handler skips the session check entirely and derives the customer from that Stripe checkout session, then opens a billing portal for it. Possession of a checkout session id (which appears in the success redirect URL, history and logs) is treated as the principal, so a caller with no relationship to that customer can reach its payment methods and invoices.",
+    "request_shape": "GET /api/stripe/portal/payment-methods?session_id=cs_test_<someone-else's checkout session>",
+    "evidence": [
+     {
+      "file": "apps/web/src/app/api/stripe/portal/helpers/create-portal-session.ts",
+      "quote": "    if (sessionId) {\n      try {\n        const session = await stripe.checkout.sessions.retrieve(sessionId);\n        if (typeof session.customer !== \"string\") {\n          Sentry.captureException(new Error(\"Invalid customer ID in session\"));\n          return NextResponse.json(\n            { error: \"Invalid customer ID in session\" },\n            { status: 400 },\n          );\n        }\n        customerId = session.customer;",
+      "line_start": 18,
+      "line_end": 29,
+      "verified": true
+     },
+     {
+      "file": "apps/web/src/app/api/stripe/portal/helpers/create-portal-session.ts",
+      "quote": "      const portalSession = await stripe.billingPortal.sessions.create({\n        customer: customerId,\n        return_url: returnPath ? absoluteUrl(returnPath) : undefined,\n      });",
+      "line_start": 72,
+      "line_end": 75,
+      "verified": true
+     }
+    ],
+    "siblings": []
+   },
+   {
+    "route_id": "R0075",
+    "status": "flagged",
+    "invariant": "Same as R0074: portal access must be bound to the session user's own customer record.",
+    "enforcement": [
+     {
+      "file": "apps/web/src/app/api/stripe/portal/helpers/create-portal-session.ts",
+      "quote": "      const userSession = await getSession();\n      if (!userSession?.user || userSession.user.email === null) {\n        const url = new URL(\"/login\", request.url);\n        url.searchParams.set(\"redirectTo\", request.nextUrl.pathname);\n        return NextResponse.redirect(url, 302);\n      }",
+      "line_start": 36,
+      "line_end": 41,
+      "verified": true
+     }
+    ],
+    "violation": "The session_id branch is the only principal check for the portal; it authenticates by a checkout-session capability instead of the logged-in user, so any holder of such an id gets a portal for that customer.",
+    "request_shape": "GET /api/stripe/portal?session_id=cs_test_<someone-else's checkout session>",
+    "evidence": [
+     {
+      "file": "apps/web/src/app/api/stripe/portal/helpers/create-portal-session.ts",
+      "quote": "    if (sessionId) {\n      try {\n        const session = await stripe.checkout.sessions.retrieve(sessionId);",
+      "line_start": 18,
+      "line_end": 20,
+      "verified": true
+     },
+     {
+      "file": "apps/web/src/app/api/stripe/portal/helpers/create-portal-session.ts",
+      "quote": "        customerId = session.customer;",
+      "line_start": 29,
+      "line_end": 29,
+      "verified": true
+     }
+    ],
+    "siblings": []
+   },
+   {
+    "route_id": "R0076",
+    "status": "cleared",
+    "invariant": "Only Stripe (valid signature) may drive billing state changes.",
+    "enforcement": [
+     {
+      "file": "apps/web/src/app/api/stripe/webhook/route.ts",
+      "quote": "    event = stripe.webhooks.constructEvent(body, sig, stripeSigningSecret);",
+      "line_start": 31,
+      "line_end": 31,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0077",
+    "status": "cleared",
+    "invariant": "An email change may only be completed by the logged-in, non-guest user the token was issued for.",
+    "enforcement": [
+     {
+      "file": "apps/web/src/app/api/user/verify-email-change/route.ts",
+      "quote": "  if (!session?.user || session.user.isGuest) {\n    const loginUrl = new URL(\"/login\", request.url);\n    loginUrl.searchParams.set(\"redirectTo\", request.url);\n    return NextResponse.redirect(loginUrl);\n  }",
+      "line_start": 25,
+      "line_end": 29,
+      "verified": true
+     },
+     {
+      "file": "apps/web/src/app/api/user/verify-email-change/route.ts",
+      "quote": "  if (payload.userId !== session.user.id) {\n    return NextResponse.redirect(\n      new URL(\"/settings/profile?error=invalidUserId\", request.url),\n    );\n  }",
+      "line_start": 39,
+      "line_end": 43,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0078",
+    "status": "cleared",
+    "invariant": "Only the space owner may change seat allocation.",
+    "enforcement": [
+     {
+      "file": "apps/web/src/features/billing/actions.ts",
+      "quote": "    if (ctx.space.ownerId !== ctx.user.id) {\n      throw new AppError({\n        code: \"FORBIDDEN\",\n        message: \"Only space owners can manage seat allocation\",\n      });\n    }",
+      "line_start": 22,
+      "line_end": 27,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0079",
+    "status": "cleared",
+    "invariant": "Only an authenticated user may submit feedback, and it is attributed from the session, not the input.",
+    "enforcement": [
+     {
+      "file": "apps/web/src/lib/safe-action/server.ts",
+      "quote": "export const authActionClient = actionClient.use(async ({ next }) => {\n  const user = await getCurrentUser();\n\n  if (!user) {\n    throw new AppError({\n      code: \"UNAUTHORIZED\",\n      message: \"You are not authenticated.\",\n    });\n  }",
+      "line_start": 84,
+      "line_end": 92,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0080",
+    "status": "cleared",
+    "invariant": "Only an instance admin may remove the instance license.",
+    "enforcement": [
+     {
+      "file": "apps/web/src/lib/safe-action/server.ts",
+      "quote": "export const adminActionClient = authActionClient.use(async ({ ctx, next }) => {\n  if (ctx.user.role !== \"admin\") {\n    throw new AppError({\n      code: \"FORBIDDEN\",\n      message: \"You do not have permission to perform this action.\",\n    });\n  }\n\n  return next();\n});",
+      "line_start": 101,
+      "line_end": 109,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0081",
+    "status": "flagged",
+    "invariant": "Only an instance admin may install/validate a license for the instance (it writes the InstanceLicense row).",
+    "enforcement": [
+     {
+      "file": "apps/web/src/features/licensing/actions/validate-license.ts",
+      "quote": "export async function validateLicenseKey(key: string) {\n  const { success } = await rateLimit(\"validate_license_key\", 10, \"1 m\");",
+      "line_start": 7,
+      "line_end": 8,
+      "verified": true
+     }
+    ],
+    "violation": "This exported server action has no authentication or admin middleware, unlike its sibling removeInstanceLicenseAction which uses adminActionClient; any anonymous visitor who holds a valid license key can invoke it and write an InstanceLicense row into the instance database.",
+    "request_shape": "POST (Next.js server-action request) invoking validateLicenseKey with a valid key, sent without a session cookie",
+    "evidence": [
+     {
+      "file": "apps/web/src/features/licensing/actions/validate-license.ts",
+      "quote": "\"use server\";\n\nimport { prisma } from \"@rallly/database\";\nimport { rateLimit } from \"@/lib/rate-limit\";\nimport { licenseManager } from \"../server\";",
+      "line_start": 1,
+      "line_end": 5,
+      "verified": true
+     },
+     {
+      "file": "apps/web/src/features/licensing/actions/validate-license.ts",
+      "quote": "  await prisma.instanceLicense.create({\n    data: {\n      licenseKey: data.key,\n      licenseeName: data.licenseeName,\n      licenseeEmail: data.licenseeEmail,\n      issuedAt: data.issuedAt,\n      expiresAt: data.expiresAt,\n      seats: data.seats,\n      type: data.type,\n    },\n  });",
+      "line_start": 28,
+      "line_end": 40,
+      "verified": true
+     },
+     {
+      "file": "apps/web/src/features/licensing/actions.ts",
+      "quote": "export const removeInstanceLicenseAction = adminActionClient",
+      "line_start": 6,
+      "line_end": 6,
+      "verified": true
+     }
+    ],
+    "siblings": [
+     "R0080"
+    ]
+   },
+   {
+    "route_id": "R0082",
+    "status": "cleared",
+    "invariant": "Only a member of the event's space with the cancel permission may cancel the event.",
+    "enforcement": [
+     {
+      "file": "apps/web/src/features/scheduled-event/actions.ts",
+      "quote": "    if (\n      ctx.getMemberAbility().cannot(\"cancel\", subject(\"ScheduledEvent\", event))\n    ) {\n      throw new AppError({\n        code: \"UNAUTHORIZED\",\n        message: \"You do not have permission to cancel this event\",\n      });\n    }",
+      "line_start": 32,
+      "line_end": 39,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0083",
+    "status": "cleared",
+    "invariant": "",
+    "enforcement": [],
+    "violation": "",
+    "request_shape": "",
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0084",
+    "status": "cleared",
+    "invariant": "",
+    "enforcement": [],
+    "violation": "",
+    "request_shape": "",
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0085",
+    "status": "cleared",
+    "invariant": "",
+    "enforcement": [],
+    "violation": "",
+    "request_shape": "",
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0086",
+    "status": "cleared",
+    "invariant": "",
+    "enforcement": [],
+    "violation": "",
+    "request_shape": "",
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0087",
+    "status": "cleared",
+    "invariant": "",
+    "enforcement": [],
+    "violation": "",
+    "request_shape": "",
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0088",
+    "status": "flagged",
+    "invariant": "",
+    "enforcement": [],
+    "violation": "",
+    "request_shape": "",
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0089",
+    "status": "cleared",
+    "invariant": "",
+    "enforcement": [],
+    "violation": "",
+    "request_shape": "",
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0090",
+    "status": "cleared",
+    "invariant": "",
+    "enforcement": [],
+    "violation": "",
+    "request_shape": "",
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0091",
+    "status": "flagged",
+    "invariant": "",
+    "enforcement": [],
+    "violation": "",
+    "request_shape": "",
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0092",
+    "status": "cleared",
+    "invariant": "",
+    "enforcement": [],
+    "violation": "",
+    "request_shape": "",
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0093",
+    "status": "flagged",
+    "invariant": "",
+    "enforcement": [],
+    "violation": "",
+    "request_shape": "",
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0094",
+    "status": "cleared",
+    "invariant": "",
+    "enforcement": [],
+    "violation": "",
+    "request_shape": "",
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0095",
+    "status": "cleared",
+    "invariant": "",
+    "enforcement": [],
+    "violation": "",
+    "request_shape": "",
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0096",
+    "status": "cleared",
+    "invariant": "",
+    "enforcement": [],
+    "violation": "",
+    "request_shape": "",
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0097",
+    "status": "cleared",
+    "invariant": "",
+    "enforcement": [],
+    "violation": "",
+    "request_shape": "",
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0098",
+    "status": "cleared",
+    "invariant": "",
+    "enforcement": [],
+    "violation": "",
+    "request_shape": "",
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0099",
+    "status": "cleared",
+    "invariant": "",
+    "enforcement": [],
+    "violation": "",
+    "request_shape": "",
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0100",
+    "status": "cleared",
+    "invariant": "",
+    "enforcement": [],
+    "violation": "",
+    "request_shape": "",
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0101",
+    "status": "cleared",
+    "invariant": "",
+    "enforcement": [],
+    "violation": "",
+    "request_shape": "",
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0102",
+    "status": "cleared",
+    "invariant": "The auth router may expose login/registration helpers publicly, but privileged data access must be gated by a signed capability token or the session.",
+    "enforcement": [
+     {
+      "file": "apps/web/src/trpc/routers/auth.ts",
+      "quote": "  getUserPermission: publicProcedure\n    .input(z.object({ token: z.string() }))\n    .query(async ({ input }) => {\n      const res = await decryptToken<{ userId: string }>(input.token);\n\n      if (!res) {\n        return null;\n      }\n\n      return res;\n    }),",
+      "line_start": 165,
+      "line_end": 177,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0103",
+    "status": "cleared",
+    "invariant": "Only an authenticated non-guest user may list scheduled events, and the data layer must scope them to that user's space.",
+    "enforcement": [
+     {
+      "file": "apps/web/src/trpc/routers/events.ts",
+      "quote": "  infiniteList: privateProcedure",
+      "line_start": 6,
+      "line_end": 6,
+      "verified": false
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0104",
+    "status": "flagged",
+    "invariant": "A public poll read may expose the poll's scheduling data but must not disclose the owner's email or watcher identities to a caller who is neither a manager nor an admin-token holder.",
+    "enforcement": [],
+    "violation": "polls.get is public and returns the full poll record, including the owner's email and watcher userIds, to every caller. The manager check only blanks adminUrlId; the non-manager branch still spreads the same res containing user.email.",
+    "request_shape": "GET /api/trpc/polls.get?input={\"urlId\":\"<known poll id>\"} as an anonymous visitor",
+    "evidence": [
+     {
+      "file": "apps/web/src/trpc/routers/polls.ts",
+      "quote": "  get: publicProcedure\n    .input(\n      z.object({\n        urlId: z.string(),\n        adminToken: z.string().optional(),\n      }),\n    )\n    .query(async ({ input, ctx }) => {",
+      "line_start": 610,
+      "line_end": 618,
+      "verified": false
+     },
+     {
+      "file": "apps/web/src/trpc/routers/polls.ts",
+      "quote": "          user: {\n            select: {\n              id: true,\n              name: true,\n              email: true,\n              image: true,\n              banned: true,\n            },\n          },",
+      "line_start": 650,
+      "line_end": 660,
+      "verified": false
+     },
+     {
+      "file": "apps/web/src/trpc/routers/polls.ts",
+      "quote": "      if (canManagePoll || res.adminUrlId === input.adminToken) {\n        return {\n          ...res,\n          inviteLink,\n          event,\n        };\n      } else {\n        return { ...res, adminUrlId: \"\", inviteLink, event };\n      }",
+      "line_start": 711,
+      "line_end": 719,
+      "verified": false
+     }
+    ],
+    "siblings": []
+   },
+   {
+    "route_id": "R0105",
+    "status": "flagged",
+    "invariant": "Anonymous callers may learn whether an email is registered, but must not read the account holder's profile fields.",
+    "enforcement": [],
+    "violation": "user.getByEmail is public and returns name, email and image for any address supplied by the caller. The sibling auth.getUserInfo returns only a boolean isRegistered value for the same lookup.",
+    "request_shape": "GET /api/trpc/user.getByEmail?input={\"email\":\"victim@example.com\"} as an anonymous visitor",
+    "evidence": [
+     {
+      "file": "apps/web/src/trpc/routers/user.ts",
+      "quote": "  getByEmail: publicProcedure\n    .input(z.object({ email: z.string() }))\n    .query(async ({ input }) => {\n      return await prisma.user.findUnique({\n        where: {\n          email: input.email,\n        },\n        select: {\n          name: true,\n          email: true,\n          image: true,\n        },\n      });\n    }),",
+      "line_start": 20,
+      "line_end": 36,
+      "verified": false
+     },
+     {
+      "file": "apps/web/src/trpc/routers/auth.ts",
+      "quote": "      return { isRegistered: count > 0 };",
+      "line_start": 34,
+      "line_end": 34,
+      "verified": false
+     }
+    ],
+    "siblings": []
+   },
+   {
+    "route_id": "R0106",
+    "status": "flagged",
+    "invariant": "A user may change selection state only for a provider calendar belonging to that user's own calendar connection.",
+    "enforcement": [],
+    "violation": "calendars.setSelection passes the caller's userId into setCalendarSelection, but that function looks up the calendar by caller-supplied id only and updates it. It never compares calendar.calendarConnection.userId to the caller. Sibling setDefaultCalendar does perform exactly that comparison.",
+    "request_shape": "POST /api/trpc/calendars.setSelection with {\"calendarId\":\"<another user's provider calendar id>\",\"isSelected\":false} as any authenticated user",
+    "evidence": [
+     {
+      "file": "apps/web/src/trpc/routers/calendars.ts",
+      "quote": "  setSelection: privateProcedure\n    .input(\n      z.object({\n        calendarId: z.string(),\n        isSelected: z.boolean(),\n      }),\n    )\n    .mutation(async ({ ctx, input }) => {\n      return setCalendarSelection({\n        userId: ctx.user.id,\n        calendarId: input.calendarId,\n        isSelected: input.isSelected,\n      });\n    }),",
+      "line_start": 39,
+      "line_end": 50,
+      "verified": false
+     },
+     {
+      "file": "apps/web/src/features/calendars/mutations.ts",
+      "quote": "export const setCalendarSelection = async (params: {\n  userId: string;\n  calendarId: string;\n  isSelected: boolean;\n}) => {\n  const { calendarId, isSelected } = params;\n\n  const calendar = await prisma.providerCalendar.findFirst({\n    where: { id: calendarId },\n  });\n\n  if (!calendar) {\n    return { success: false, error: \"Calendar not found\" as const };\n  }\n\n  await prisma.providerCalendar.update({\n    where: { id: calendarId },\n    data: {\n      isSelected,\n    },\n  });",
+      "line_start": 183,
+      "line_end": 205,
+      "verified": false
+     },
+     {
+      "file": "apps/web/src/features/calendars/mutations.ts",
+      "quote": "    if (calendar.calendarConnection.userId !== userId) {\n      return {\n        success: false,\n        error: \"Calendar does not belong to user\" as const,\n      };\n    }",
+      "line_start": 231,
+      "line_end": 238,
+      "verified": false
+     }
+    ],
+    "siblings": []
+   },
+   {
+    "route_id": "R0107",
+    "status": "cleared",
+    "invariant": "This symbol is a rate-limit middleware import, not an authorization boundary.",
+    "enforcement": [
+     {
+      "file": "apps/web/src/trpc/routers/polls.ts",
+      "quote": "  createRateLimitMiddleware,",
+      "line_start": 19,
+      "line_end": 19,
+      "verified": false
+     },
+     {
+      "file": "apps/web/src/trpc/trpc.ts",
+      "quote": "export const createRateLimitMiddleware = (\n  name: string,\n  requests: number,\n  duration: \"1 m\" | \"1 h\",\n) => {",
+      "line_start": 139,
+      "line_end": 144,
+      "verified": false
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0108",
+    "status": "cleared",
+    "invariant": "possiblyPublicProcedure may allow a guest only when quick-create is enabled; routes that need a persisted user add requireUserMiddleware.",
+    "enforcement": [
+     {
+      "file": "apps/web/src/trpc/trpc.ts",
+      "quote": "export const possiblyPublicProcedure = procedureWithAnalytics.use(\n  middleware(async ({ ctx, next }) => {\n    // These procedurs are public if Quick Create is enabled\n    const isGuest = !ctx.user || ctx.user.isGuest;\n    if (isGuest && !isQuickCreateEnabled) {\n      throw new TRPCError({\n        code: \"UNAUTHORIZED\",\n        message: \"Login is required\",\n      });\n    }",
+      "line_start": 45,
+      "line_end": 54,
+      "verified": false
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0109",
+    "status": "cleared",
+    "invariant": "privateProcedure admits only an authenticated non-guest user.",
+    "enforcement": [
+     {
+      "file": "apps/web/src/trpc/trpc.ts",
+      "quote": "export const privateProcedure = procedureWithAnalytics.use(\n  async ({ ctx, next }) => {\n    const { user } = ctx;\n    if (!user || user.isGuest !== false) {\n      throw new TRPCError({\n        code: \"UNAUTHORIZED\",\n        message: \"Login is required\",\n      });\n    }",
+      "line_start": 102,
+      "line_end": 110,
+      "verified": false
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0110",
+    "status": "cleared",
+    "invariant": "proProcedure admits only a caller whose active space is on the pro tier, except on self-hosted instances.",
+    "enforcement": [
+     {
+      "file": "apps/web/src/trpc/trpc.ts",
+      "quote": "export const proProcedure = privateProcedure.use(async ({ next }) => {\n  if (isSelfHosted) {\n    // Self-hosted instances don't have paid subscriptions\n    return next();\n  }\n\n  const data = await getCurrentUserSpace();\n\n  if (!data || data.space.tier !== \"pro\") {",
+      "line_start": 120,
+      "line_end": 129,
+      "verified": false
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0111",
+    "status": "cleared",
+    "invariant": "publicProcedure intentionally performs no authentication; procedures using it must separately authorize any protected object.",
+    "enforcement": [
+     {
+      "file": "apps/web/src/trpc/trpc.ts",
+      "quote": "export const publicProcedure = procedureWithAnalytics;",
+      "line_start": 43,
+      "line_end": 43,
+      "verified": false
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0112",
+    "status": "cleared",
+    "invariant": "requireUserMiddleware guarantees a session user and rejects banned or deleted accounts.",
+    "enforcement": [
+     {
+      "file": "apps/web/src/trpc/trpc.ts",
+      "quote": "export const requireUserMiddleware = middleware(async ({ ctx, next }) => {\n  if (!ctx.user) {\n    throw new TRPCError({\n      code: \"UNAUTHORIZED\",\n      message: \"This method requires a user\",\n    });\n  }",
+      "line_start": 62,
+      "line_end": 69,
+      "verified": false
+     },
+     {
+      "file": "apps/web/src/trpc/trpc.ts",
+      "quote": "    if (user.banned) {\n      throw new TRPCError({\n        code: \"FORBIDDEN\",\n        message: \"Your account has been banned\",\n      });\n    }",
+      "line_start": 91,
+      "line_end": 96,
+      "verified": false
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0113",
+    "status": "cleared",
+    "invariant": "This symbol is the tRPC router factory, not a route with an object-level authorization decision.",
+    "enforcement": [
+     {
+      "file": "apps/web/src/trpc/trpc.ts",
+      "quote": "export const router = t.router;",
+      "line_start": 21,
+      "line_end": 21,
+      "verified": false
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0114",
+    "status": "flagged",
+    "invariant": "A participant record may be renamed, updated or deleted only by its owner, a poll administrator, or a holder of the participant edit capability.",
+    "enforcement": [],
+    "violation": "The participants router exposes rename without any authentication and exposes delete/update to any authenticated user, without checking participant ownership or poll admin access. Participant ids are available from the public participants.list route.",
+    "request_shape": "POST /api/trpc/polls.participants.rename with {\"participantId\":\"<victim participant id>\",\"newName\":\"x\"} as an anonymous visitor; POST /api/trpc/polls.participants.delete or .update as any logged-in user",
+    "evidence": [
+     {
+      "file": "apps/web/src/trpc/routers/polls/participants.ts",
+      "quote": "export const participants = router({",
+      "line_start": 77,
+      "line_end": 77,
+      "verified": false
+     },
+     {
+      "file": "apps/web/src/trpc/routers/polls/participants.ts",
+      "quote": "  rename: publicProcedure\n    .input(z.object({ participantId: z.string(), newName: z.string() }))\n    .mutation(async ({ input: { participantId, newName } }) => {\n      await prisma.participant.update({\n        where: {\n          id: participantId,\n        },",
+      "line_start": 275,
+      "line_end": 282,
+      "verified": false
+     },
+     {
+      "file": "apps/web/src/trpc/routers/polls/participants.ts",
+      "quote": "  delete: publicProcedure\n    .input(\n      z.object({\n        participantId: z.string(),\n      }),\n    )\n    .use(requireUserMiddleware)\n    .mutation(async ({ input: { participantId }, ctx }) => {\n      const participant = await prisma.participant.update({\n        where: {\n          id: participantId,\n        },",
+      "line_start": 107,
+      "line_end": 119,
+      "verified": false
+     }
+    ],
+    "siblings": [
+     "R0118"
+    ]
+   },
+   {
+    "route_id": "R0115",
+    "status": "cleared",
+    "invariant": "The comments router enforces poll visibility on reads and author-or-admin ownership on deletes.",
+    "enforcement": [
+     {
+      "file": "apps/web/src/trpc/routers/polls/comments.ts",
+      "quote": "      const isAuthor =\n        comment.userId === ctx.user.id || comment.guestId === ctx.user.id;\n\n      if (\n        !isAuthor &&\n        !(await hasPollAdminAccess(comment.pollId, ctx.user.id))\n      ) {",
+      "line_start": 209,
+      "line_end": 216,
+      "verified": false
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0116",
+    "status": "cleared",
+    "invariant": "When a poll hides participants, an anonymous caller must not receive its comments; a logged-in non-owner sees only their own comments.",
+    "enforcement": [
+     {
+      "file": "apps/web/src/trpc/routers/polls/comments.ts",
+      "quote": "      const hideParticipants = poll?.hideParticipants && !isOwner;\n\n      if (hideParticipants && !isOwner) {\n        // if hideParticipants is enabled and the user is not the owner\n        if (!ctx.user) {\n          // cannot see any comments if there is no user\n          return [];",
+      "line_start": 33,
+      "line_end": 39,
+      "verified": false
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0117",
+    "status": "cleared",
+    "invariant": "Adding a comment requires a persisted user and is rate-limited; commenting on a shared poll is the intended participation capability.",
+    "enforcement": [
+     {
+      "file": "apps/web/src/trpc/routers/polls/comments.ts",
+      "quote": "  add: publicProcedure\n    .use(createRateLimitMiddleware(\"add_comment\", 10, \"1 m\"))\n    .use(requireUserMiddleware)",
+      "line_start": 74,
+      "line_end": 76,
+      "verified": false
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0118",
+    "status": "cleared",
+    "invariant": "A comment may be deleted only by its author or by a principal with poll admin access.",
+    "enforcement": [
+     {
+      "file": "apps/web/src/trpc/routers/polls/comments.ts",
+      "quote": "      const isAuthor =\n        comment.userId === ctx.user.id || comment.guestId === ctx.user.id;\n\n      if (\n        !isAuthor &&\n        !(await hasPollAdminAccess(comment.pollId, ctx.user.id))\n      ) {\n        throw new TRPCError({\n          code: \"FORBIDDEN\",\n          message: \"You are not allowed to delete this comment\",\n        });\n      }",
+      "line_start": 209,
+      "line_end": 219,
+      "verified": false
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0119",
+    "status": "flagged",
+    "invariant": "When a poll hides participants, a non-owner must not receive the full participant list or participant emails; the sibling comments.list implements this restriction.",
+    "enforcement": [],
+    "violation": "participants.list is public and returns every non-deleted participant, including email addresses, for any poll id. It never reads poll.hideParticipants, unlike comments.list, so hidden participant data is still sent to anonymous callers.",
+    "request_shape": "GET /api/trpc/polls.participants.list?input={\"pollId\":\"<any poll id>\"} as an anonymous visitor",
+    "evidence": [
+     {
+      "file": "apps/web/src/trpc/routers/polls/participants.ts",
+      "quote": "  list: publicProcedure\n    .input(\n      z.object({\n        pollId: z.string(),\n      }),\n    )\n    .query(async ({ input: { pollId } }) => {\n      const participants = await prisma.participant.findMany({\n        where: {\n          pollId,\n          deleted: false,\n        },",
+      "line_start": 78,
+      "line_end": 89,
+      "verified": false
+     }
+    ],
+    "siblings": [
+     "R0116"
+    ]
+   },
+   {
+    "route_id": "R0120",
+    "status": "flagged",
+    "invariant": "A participant may be deleted only by its owner or a principal with poll admin access.",
+    "enforcement": [],
+    "violation": "participants.delete requires only any logged-in user. It updates the participant addressed by the caller-supplied participantId without comparing participant.userId/guestId to ctx.user.id or checking hasPollAdminAccess. comments.delete performs the equivalent ownership check.",
+    "request_shape": "POST /api/trpc/polls.participants.delete with {\"participantId\":\"<victim participant id>\"} as any authenticated user",
+    "evidence": [
+     {
+      "file": "apps/web/src/trpc/routers/polls/participants.ts",
+      "quote": "  delete: publicProcedure\n    .input(\n      z.object({\n        participantId: z.string(),\n      }),\n    )\n    .use(requireUserMiddleware)\n    .mutation(async ({ input: { participantId }, ctx }) => {\n      const participant = await prisma.participant.update({\n        where: {\n          id: participantId,\n        },\n        data: {\n          deleted: true,\n          deletedAt: new Date(),\n        },\n      });",
+      "line_start": 107,
+      "line_end": 123,
+      "verified": false
+     }
+    ],
+    "siblings": [
+     "R0118"
+    ]
+   },
+   {
+    "route_id": "R0121",
+    "status": "cleared",
+    "invariant": "Adding a participant requires a persisted user and is rate-limited; submitting a response to a shared poll is the intended participation capability.",
+    "enforcement": [
+     {
+      "file": "apps/web/src/trpc/routers/polls/participants.ts",
+      "quote": "  add: publicProcedure\n    .use(createRateLimitMiddleware(\"add_participant\", 5, \"1 m\"))\n    .use(requireUserMiddleware)",
+      "line_start": 136,
+      "line_end": 138,
+      "verified": false
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0122",
+    "status": "flagged",
+    "invariant": "A participant name may be changed only by its owner or a poll administrator.",
+    "enforcement": [],
+    "violation": "participants.rename is a publicProcedure with no requireUserMiddleware and no ownership check. Any anonymous caller who knows a participant id can rename that participant. Sibling update/delete at least require a logged-in user, and comments.delete checks ownership.",
+    "request_shape": "POST /api/trpc/polls.participants.rename with {\"participantId\":\"<victim participant id>\",\"newName\":\"attacker\"} as an anonymous visitor",
+    "evidence": [
+     {
+      "file": "apps/web/src/trpc/routers/polls/participants.ts",
+      "quote": "  rename: publicProcedure\n    .input(z.object({ participantId: z.string(), newName: z.string() }))\n    .mutation(async ({ input: { participantId, newName } }) => {\n      await prisma.participant.update({\n        where: {\n          id: participantId,\n        },\n        data: {\n          name: newName,\n        },\n        select: null,\n      });\n    }),",
+      "line_start": 275,
+      "line_end": 287,
+      "verified": false
+     }
+    ],
+    "siblings": [
+     "R0120",
+     "R0123",
+     "R0118"
+    ]
+   },
+   {
+    "route_id": "R0123",
+    "status": "flagged",
+    "invariant": "A participant's votes may be updated only by that participant or a poll administrator.",
+    "enforcement": [],
+    "violation": "participants.update requires only any logged-in user. It deletes and recreates votes for the caller-supplied participantId and pollId without checking that the participant belongs to the caller or that the caller administers the poll. comments.delete performs the equivalent ownership check.",
+    "request_shape": "POST /api/trpc/polls.participants.update with {\"pollId\":\"<poll id>\",\"participantId\":\"<victim participant id>\",\"votes\":[{\"optionId\":\"<option id>\",\"type\":\"yes\"}]} as any authenticated user",
+    "evidence": [
+     {
+      "file": "apps/web/src/trpc/routers/polls/participants.ts",
+      "quote": "  update: publicProcedure\n    .input(\n      z.object({\n        pollId: z.string(),\n        participantId: z.string(),\n        votes: z\n          .object({\n            optionId: z.string(),\n            type: z.enum([\"yes\", \"no\", \"ifNeedBe\"]),\n          })\n          .array(),\n      }),\n    )\n    .use(requireUserMiddleware)\n    .mutation(async ({ input: { pollId, participantId, votes }, ctx }) => {\n      const participant = await prisma.$transaction(async (tx) => {\n        // Delete existing votes\n        await tx.vote.deleteMany({\n          where: {\n            participantId,\n            pollId,\n          },\n        });",
+      "line_start": 288,
+      "line_end": 311,
+      "verified": false
+     }
+    ],
+    "siblings": [
+     "R0118"
+    ]
+   },
+   {
+    "route_id": "R0124",
+    "status": "cleared",
+    "invariant": "Better Auth endpoint; session/credential handling is delegated to the auth library and authentication bypass is out of scope.",
+    "enforcement": [
+     {
+      "file": "apps/web/src/app/api/better-auth/[...all]/route.ts",
+      "quote": "export const { POST, GET } = toNextJsHandler(authLib);",
+      "line_start": 4,
+      "line_end": 4,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0125",
+    "status": "cleared",
+    "invariant": "Better Auth endpoint; authentication flows are out of scope.",
+    "enforcement": [
+     {
+      "file": "apps/web/src/app/api/better-auth/[...all]/route.ts",
+      "quote": "export const { POST, GET } = toNextJsHandler(authLib);",
+      "line_start": 4,
+      "line_end": 4,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0126",
+    "status": "cleared",
+    "invariant": "The tRPC mount only transports the request; each procedure declares its own access level and receives the resolved session in context.",
+    "enforcement": [
+     {
+      "file": "apps/web/src/app/api/trpc/[trpc]/route.ts",
+      "quote": "const handler = async (req: NextRequest) => {\n  const session = await getSession();",
+      "line_start": 10,
+      "line_end": 11,
+      "verified": true
+     },
+     {
+      "file": "apps/web/src/trpc/trpc.ts",
+      "quote": "export const proProcedure = privateProcedure.use(async ({ next }) => {",
+      "line_start": 120,
+      "line_end": 120,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0127",
+    "status": "cleared",
+    "invariant": "Same as R0126 for mutations.",
+    "enforcement": [
+     {
+      "file": "apps/web/src/app/api/trpc/[trpc]/route.ts",
+      "quote": "export { handler as GET, handler as POST };",
+      "line_start": 64,
+      "line_end": 64,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0128",
+    "status": "cleared",
+    "invariant": "",
+    "enforcement": [],
+    "violation": "",
+    "request_shape": "",
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0129",
+    "status": "cleared",
+    "invariant": "",
+    "enforcement": [],
+    "violation": "",
+    "request_shape": "",
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0130",
+    "status": "cleared",
+    "invariant": "",
+    "enforcement": [],
+    "violation": "",
+    "request_shape": "",
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0131",
+    "status": "cleared",
+    "invariant": "",
+    "enforcement": [],
+    "violation": "",
+    "request_shape": "",
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0132",
+    "status": "cleared",
+    "invariant": "",
+    "enforcement": [],
+    "violation": "",
+    "request_shape": "",
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0133",
+    "status": "cleared",
+    "invariant": "",
+    "enforcement": [],
+    "violation": "",
+    "request_shape": "",
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0134",
+    "status": "cleared",
+    "invariant": "",
+    "enforcement": [],
+    "violation": "",
+    "request_shape": "",
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0135",
+    "status": "cleared",
+    "invariant": "",
+    "enforcement": [],
+    "violation": "",
+    "request_shape": "",
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0136",
+    "status": "cleared",
+    "invariant": "",
+    "enforcement": [],
+    "violation": "",
+    "request_shape": "",
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0137",
+    "status": "flagged",
+    "invariant": "",
+    "enforcement": [],
+    "violation": "",
+    "request_shape": "",
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0138",
+    "status": "cleared",
+    "invariant": "",
+    "enforcement": [],
+    "violation": "",
+    "request_shape": "",
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0139",
+    "status": "flagged",
+    "invariant": "A user's profile fields (name, email, avatar key) may only be read by that user or an instance admin; anonymous visitors may at most learn whether an email is registered.",
+    "enforcement": [],
+    "violation": "The lookup is a public tRPC procedure keyed by a caller-supplied email with no session requirement and no scoping to the caller, and it returns the victim's name and avatar object key rather than a boolean. This enables anonymous user enumeration and exposes the storage keys later consumed by updateAvatar/removeAvatar.",
+    "request_shape": "Anonymous: GET /api/trpc/user.getByEmail?input={\"json\":{\"email\":\"victim@example.com\"}} (or the batched equivalent) with no cookies.",
+    "evidence": [
+     {
+      "file": "apps/web/src/trpc/routers/user.ts",
+      "quote": "  getByEmail: publicProcedure\n    .input(z.object({ email: z.string() }))\n    .query(async ({ input }) => {\n      return await prisma.user.findUnique({\n        where: {\n          email: input.email,\n        },\n        select: {\n          name: true,\n          email: true,\n          image: true,\n        },\n      });\n    }),",
+      "line_start": 23,
+      "line_end": 40,
+      "verified": false
+     }
+    ],
+    "siblings": [
+     "R0140",
+     "R0141",
+     "R0142",
+     "R0143",
+     "R0144",
+     "R0145",
+     "R0146"
+    ]
+   },
+   {
+    "route_id": "R0140",
+    "status": "cleared",
+    "invariant": "Only the authenticated, non-guest owner of the account may delete it; the target is always the session principal, never a caller-supplied id.",
+    "enforcement": [
+     {
+      "file": "apps/web/src/trpc/routers/user.ts",
+      "quote": "    await prisma.user.delete({\n      where: {\n        id: ctx.user.id,\n      },\n    });",
+      "line_start": 56,
+      "line_end": 60,
+      "verified": false
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0141",
+    "status": "cleared",
+    "invariant": "Only the authenticated owner may rename their own account; the update is keyed by the session user id.",
+    "enforcement": [
+     {
+      "file": "apps/web/src/trpc/routers/user.ts",
+      "quote": "      await prisma.user.update({\n        where: {\n          id: ctx.user.id,\n        },\n        data: {\n          name: input.name,\n        },\n      });",
+      "line_start": 67,
+      "line_end": 73,
+      "verified": false
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0142",
+    "status": "cleared",
+    "invariant": "Only the authenticated, non-guest owner may change their own preferences; the row updated is the session user's.",
+    "enforcement": [
+     {
+      "file": "apps/web/src/trpc/routers/user.ts",
+      "quote": "      await prisma.user.update({\n        where: {\n          id: ctx.user.id,\n        },\n        data: input,\n      });",
+      "line_start": 88,
+      "line_end": 93,
+      "verified": false
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0143",
+    "status": "cleared",
+    "invariant": "Only the authenticated owner may request an email change for their own account; the verification token is bound to the session user and re-checked before the email is written.",
+    "enforcement": [
+     {
+      "file": "apps/web/src/trpc/routers/user.ts",
+      "quote": "      const currentUser = await prisma.user.findUnique({\n        where: { id: ctx.user.id },\n        select: { email: true, id: true },\n      });",
+      "line_start": 106,
+      "line_end": 109,
+      "verified": false
+     },
+     {
+      "file": "apps/web/src/app/api/user/verify-email-change/route.ts",
+      "quote": "  if (payload.userId !== session.user.id) {",
+      "line_start": 34,
+      "line_end": 34,
+      "verified": false
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0144",
+    "status": "cleared",
+    "invariant": "A presigned upload URL is only issued for the caller's own avatar namespace; the entity id is the session user id, not client input.",
+    "enforcement": [
+     {
+      "file": "apps/web/src/trpc/routers/user.ts",
+      "quote": "      return await getImageUploadUrl({\n        keyPrefix: \"avatars\",\n        entityId: ctx.user.id,\n        fileType: input.fileType,\n        fileSize: input.fileSize,\n      });",
+      "line_start": 159,
+      "line_end": 164,
+      "verified": false
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0145",
+    "status": "cleared",
+    "invariant": "The avatar pointer is written only on the caller's own user row.",
+    "enforcement": [
+     {
+      "file": "apps/web/src/trpc/routers/user.ts",
+      "quote": "      await prisma.user.update({\n        where: { id: userId },\n        data: { image: input.imageKey },\n      });",
+      "line_start": 181,
+      "line_end": 184,
+      "verified": false
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0146",
+    "status": "cleared",
+    "invariant": "The avatar pointer is cleared only on the caller's own user row.",
+    "enforcement": [
+     {
+      "file": "apps/web/src/trpc/routers/user.ts",
+      "quote": "    await prisma.user.update({\n      where: { id: userId },\n      data: { image: null },\n    });",
+      "line_start": 197,
+      "line_end": 200,
+      "verified": false
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0147",
+    "status": "flagged",
+    "invariant": "Only a principal entitled to an object (for example its owner or an authenticated user) may read it from the storage bucket; object keys must not be an authorization capability by themselves.",
+    "enforcement": [],
+    "violation": "The storage route reads any S3 object by the caller-supplied path key and performs no session, ownership or bucket-prefix check, so an anonymous visitor can fetch arbitrary objects from the deployment's bucket if they know or guess keys.",
+    "request_shape": "GET /api/storage/<any-object-key> with no session cookie (the key is the only input, e.g. apps/web/src/app/api/storage/avatars/some-user-avatar.png)",
+    "evidence": [
+     {
+      "file": "apps/web/src/app/api/storage/[...key]/route.ts",
+      "quote": "export async function GET(\n  _req: NextRequest,\n  context: { params: Promise<{ key: string[] }> },\n) {\n  const imageKey = (await context.params).key.join(\"/\");\n\n  if (!imageKey) {\n    return new NextResponse(\"No key provided\", { status: 400 });\n  }\n\n  try {\n    const { buffer, contentType } = await getAvatar(imageKey);",
+      "line_start": 35,
+      "line_end": 50,
+      "verified": true
+     }
+    ],
+    "siblings": []
+   },
+   {
+    "route_id": "R0148",
+    "status": "cleared",
+    "invariant": "Public OG-image rendering may read only request-supplied display data, never a protected user/poll/space object.",
+    "enforcement": [
+     {
+      "file": "apps/landing/src/app/api/og-image/route.tsx",
+      "quote": "export const runtime = \"edge\";",
+      "line_start": 4,
+      "line_end": 4,
+      "verified": false
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0149",
+    "status": "cleared",
+    "invariant": "A user may update only their own locale.",
+    "enforcement": [
+     {
+      "file": "apps/web/src/app/[locale]/(space)/settings/preferences/actions.ts",
+      "quote": "export async function updateLocale(locale: string) {\n  const userId = await getUserIdIfLoggedIn();\n  if (!userId) {\n    throw new Error(\"User not found\");\n  }\n  await prisma.user.update({\n    where: {\n      id: userId,\n    },",
+      "line_start": 7,
+      "line_end": 17,
+      "verified": false
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0150",
+    "status": "cleared",
+    "invariant": "Authentication-provider endpoints are handled by better-auth and are outside this broken-access-control audit.",
+    "enforcement": [
+     {
+      "file": "apps/web/src/app/api/better-auth/[...all]/route.ts",
+      "quote": "export const { POST, GET } = toNextJsHandler(authLib);",
+      "line_start": 4,
+      "line_end": 4,
+      "verified": false
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0151",
+    "status": "cleared",
+    "invariant": "Authentication-provider endpoints are handled by better-auth and are outside this broken-access-control audit.",
+    "enforcement": [
+     {
+      "file": "apps/web/src/app/api/better-auth/[...all]/route.ts",
+      "quote": "export const { POST, GET } = toNextJsHandler(authLib);",
+      "line_start": 4,
+      "line_end": 4,
+      "verified": false
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0152",
+    "status": "cleared",
+    "invariant": "The tRPC transport performs no authorization of its own; each procedure must authorize its object.",
+    "enforcement": [
+     {
+      "file": "apps/web/src/app/api/trpc/[trpc]/route.ts",
+      "quote": "const session = await getSession();",
+      "line_start": 14,
+      "line_end": 14,
+      "verified": false
+     },
+     {
+      "file": "apps/web/src/app/api/trpc/[trpc]/route.ts",
+      "quote": "      const user = session?.user\n        ? {\n            id: session.user.id,\n            isGuest: session.user.isGuest,",
+      "line_start": 25,
+      "line_end": 28,
+      "verified": false
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0153",
+    "status": "cleared",
+    "invariant": "The tRPC transport performs no authorization of its own; each procedure must authorize its object.",
+    "enforcement": [
+     {
+      "file": "apps/web/src/app/api/trpc/[trpc]/route.ts",
+      "quote": "const session = await getSession();",
+      "line_start": 14,
+      "line_end": 14,
+      "verified": false
+     },
+     {
+      "file": "apps/web/src/app/api/trpc/[trpc]/route.ts",
+      "quote": "      const user = session?.user\n        ? {\n            id: session.user.id,\n            isGuest: session.user.isGuest,",
+      "line_start": 25,
+      "line_end": 28,
+      "verified": false
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0154",
+    "status": "unsure",
+    "invariant": "verdict not returned",
+    "enforcement": [],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0155",
+    "status": "unsure",
+    "invariant": "verdict not returned",
+    "enforcement": [],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   }
+  ],
+  "findings": [
+   {
+    "id": "F013",
+    "route_ids": [
+     "R0122"
+    ],
+    "title": "rename: participants.rename is a publicProcedure with no requireUserMiddleware and no ownership c\u2026",
+    "cwe": "CWE-862",
+    "claim": "participants.rename is a publicProcedure with no requireUserMiddleware and no ownership check. Any anonymous caller who knows a participant id can rename that participant. Sibling update/delete at least require a logged-in user, and comments.delete checks ownership.",
+    "request_shape": "POST /api/trpc/polls.participants.rename with {\"participantId\":\"<victim participant id>\",\"newName\":\"attacker\"} as an anonymous visitor",
+    "evidence": [
+     {
+      "file": "apps/web/src/trpc/routers/polls/participants.ts",
+      "quote": "  rename: publicProcedure\n    .input(z.object({ participantId: z.string(), newName: z.string() }))\n    .mutation(async ({ input: { participantId, newName } }) => {\n      await prisma.participant.update({\n        where: {\n          id: participantId,\n        },\n        data: {\n          name: newName,\n        },\n        select: null,\n      });\n    }),",
+      "line_start": 275,
+      "line_end": 287,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "Could not refute. participants.rename is a publicProcedure with no requireUserMiddleware and no ownership lookup; an anonymous caller with a participant id can rename it.",
+    "p_vuln": 0.9943761825561523,
+    "severity": 0.8723216447979212,
+    "rank": 1
+   },
+   {
+    "id": "F010",
+    "route_ids": [
+     "R0114"
+    ],
+    "title": "participants: The participants router exposes rename without any authentication and exposes delete/upda\u2026",
+    "cwe": "CWE-862",
+    "claim": "The participants router exposes rename without any authentication and exposes delete/update to any authenticated user, without checking participant ownership or poll admin access. Participant ids are available from the public participants.list route.",
+    "request_shape": "POST /api/trpc/polls.participants.rename with {\"participantId\":\"<victim participant id>\",\"newName\":\"x\"} as an anonymous visitor; POST /api/trpc/polls.participants.delete or .update as any logged-in user",
+    "evidence": [
+     {
+      "file": "apps/web/src/trpc/routers/polls/participants.ts",
+      "quote": "export const participants = router({",
+      "line_start": 77,
+      "line_end": 77,
+      "verified": true
+     },
+     {
+      "file": "apps/web/src/trpc/routers/polls/participants.ts",
+      "quote": "  rename: publicProcedure\n    .input(z.object({ participantId: z.string(), newName: z.string() }))\n    .mutation(async ({ input: { participantId, newName } }) => {\n      await prisma.participant.update({\n        where: {\n          id: participantId,\n        },",
+      "line_start": 275,
+      "line_end": 281,
+      "verified": true
+     },
+     {
+      "file": "apps/web/src/trpc/routers/polls/participants.ts",
+      "quote": "  delete: publicProcedure\n    .input(\n      z.object({\n        participantId: z.string(),\n      }),\n    )\n    .use(requireUserMiddleware)\n    .mutation(async ({ input: { participantId }, ctx }) => {\n      const participant = await prisma.participant.update({\n        where: {\n          id: participantId,\n        },",
+      "line_start": 107,
+      "line_end": 118,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "Could not refute. In apps/web/src/trpc/routers/polls/participants.ts: rename is publicProcedure with no middleware and updates the participant by caller id; delete and update use only requireUserMiddleware and operate on caller-supplied participantId/pollId with no participant.userId/guestId comparison and no hasPollAdminAccess check.",
+    "p_vuln": 0.9933381080627441,
+    "severity": 0.9894250202924013,
+    "rank": 2
+   },
+   {
+    "id": "F011",
+    "route_ids": [
+     "R0119"
+    ],
+    "title": "list: participants.list is public and returns every non-deleted participant, including email ad\u2026",
+    "cwe": "CWE-862",
+    "claim": "participants.list is public and returns every non-deleted participant, including email addresses, for any poll id. It never reads poll.hideParticipants, unlike comments.list, so hidden participant data is still sent to anonymous callers.",
+    "request_shape": "GET /api/trpc/polls.participants.list?input={\"pollId\":\"<any poll id>\"} as an anonymous visitor",
+    "evidence": [
+     {
+      "file": "apps/web/src/trpc/routers/polls/participants.ts",
+      "quote": "  list: publicProcedure\n    .input(\n      z.object({\n        pollId: z.string(),\n      }),\n    )\n    .query(async ({ input: { pollId } }) => {\n      const participants = await prisma.participant.findMany({\n        where: {\n          pollId,\n          deleted: false,\n        },",
+      "line_start": 78,
+      "line_end": 89,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "Could not refute. participants.list is publicProcedure; it does prisma.participant.findMany({ where: { pollId, deleted: false }, include: { votes } }) and returns every scalar field (including email) without ever loading the poll or checking hideParticipants. comments.list by contrast loads the poll and branches on hideParticipants.",
+    "p_vuln": 0.9889939427375793,
+    "severity": 0.5039517637342215,
+    "rank": 3
+   },
+   {
+    "id": "F012",
+    "route_ids": [
+     "R0120"
+    ],
+    "title": "delete: participants.delete requires only any logged-in user.",
+    "cwe": "CWE-639",
+    "claim": "participants.delete requires only any logged-in user. It updates the participant addressed by the caller-supplied participantId without comparing participant.userId/guestId to ctx.user.id or checking hasPollAdminAccess. comments.delete performs the equivalent ownership check.",
+    "request_shape": "POST /api/trpc/polls.participants.delete with {\"participantId\":\"<victim participant id>\"} as any authenticated user",
+    "evidence": [
+     {
+      "file": "apps/web/src/trpc/routers/polls/participants.ts",
+      "quote": "  delete: publicProcedure\n    .input(\n      z.object({\n        participantId: z.string(),\n      }),\n    )\n    .use(requireUserMiddleware)\n    .mutation(async ({ input: { participantId }, ctx }) => {\n      const participant = await prisma.participant.update({\n        where: {\n          id: participantId,\n        },\n        data: {\n          deleted: true,\n          deletedAt: new Date(),\n        },\n      });",
+      "line_start": 107,
+      "line_end": 123,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "Could not refute. participants.delete is publicProcedure + requireUserMiddleware (any logged-in user) and soft-deletes the participant addressed by the caller-supplied id: prisma.participant.update({ where: { id: participantId }, data: { deleted: true, ... } }). No ownership or poll-admin check is performed.",
+    "p_vuln": 0.9863216280937195,
+    "severity": 0.9869420824106783,
+    "rank": 4
+   },
+   {
+    "id": "F014",
+    "route_ids": [
+     "R0123"
+    ],
+    "title": "update: participants.update requires only any logged-in user.",
+    "cwe": "CWE-639",
+    "claim": "participants.update requires only any logged-in user. It deletes and recreates votes for the caller-supplied participantId and pollId without checking that the participant belongs to the caller or that the caller administers the poll. comments.delete performs the equivalent ownership check.",
+    "request_shape": "POST /api/trpc/polls.participants.update with {\"pollId\":\"<poll id>\",\"participantId\":\"<victim participant id>\",\"votes\":[{\"optionId\":\"<option id>\",\"type\":\"yes\"}]} as any authenticated user",
+    "evidence": [
+     {
+      "file": "apps/web/src/trpc/routers/polls/participants.ts",
+      "quote": "  update: publicProcedure\n    .input(\n      z.object({\n        pollId: z.string(),\n        participantId: z.string(),\n        votes: z\n          .object({\n            optionId: z.string(),\n            type: z.enum([\"yes\", \"no\", \"ifNeedBe\"]),\n          })\n          .array(),\n      }),\n    )\n    .use(requireUserMiddleware)\n    .mutation(async ({ input: { pollId, participantId, votes }, ctx }) => {\n      const participant = await prisma.$transaction(async (tx) => {\n        // Delete existing votes\n        await tx.vote.deleteMany({\n          where: {\n            participantId,\n            pollId,\n          },\n        });",
+      "line_start": 288,
+      "line_end": 310,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "Could not refute. participants.update is publicProcedure + requireUserMiddleware; it deletes all votes for the supplied participantId/pollId and recreates the supplied votes without verifying the participant belongs to the caller or that the caller administers the poll.",
+    "p_vuln": 0.9814990162849426,
+    "severity": 0.9967261438141577,
+    "rank": 5
+   },
+   {
+    "id": "F007",
+    "route_ids": [
+     "R0104"
+    ],
+    "title": "polls: polls.get is public and returns the full poll record, including the owner's email and wat\u2026",
+    "cwe": "CWE-862",
+    "claim": "polls.get is public and returns the full poll record, including the owner's email and watcher userIds, to every caller. The manager check only blanks adminUrlId; the non-manager branch still spreads the same res containing user.email.",
+    "request_shape": "GET /api/trpc/polls.get?input={\"urlId\":\"<known poll id>\"} as an anonymous visitor",
+    "evidence": [
+     {
+      "file": "apps/web/src/trpc/routers/polls.ts",
+      "quote": "  get: publicProcedure\n    .input(\n      z.object({\n        urlId: z.string(),\n        adminToken: z.string().optional(),\n      }),\n    )\n    .query(async ({ input, ctx }) => {",
+      "line_start": 611,
+      "line_end": 618,
+      "verified": true
+     },
+     {
+      "file": "apps/web/src/trpc/routers/polls.ts",
+      "quote": "          user: {\n            select: {\n              id: true,\n              name: true,\n              email: true,\n              image: true,\n              banned: true,\n            },\n          },",
+      "line_start": 644,
+      "line_end": 652,
+      "verified": true
+     },
+     {
+      "file": "apps/web/src/trpc/routers/polls.ts",
+      "quote": "      if (canManagePoll || res.adminUrlId === input.adminToken) {\n        return {\n          ...res,\n          inviteLink,\n          event,\n        };\n      } else {\n        return { ...res, adminUrlId: \"\", inviteLink, event };\n      }",
+      "line_start": 717,
+      "line_end": 725,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "Could not refute. polls.get is a publicProcedure (no auth) and its select includes user.email plus watchers.userId. The manager branch only decides whether adminUrlId is returned: the else branch returns { ...res, adminUrlId: \"\", inviteLink, event }, still spreading res with the owner email and watchers. No router-level or global middleware authenticates /api/trpc.",
+    "p_vuln": 0.9813882112503052,
+    "severity": 0.4942504819482565,
+    "rank": 6
+   },
+   {
+    "id": "F008",
+    "route_ids": [
+     "R0105",
+     "R0139"
+    ],
+    "title": "user: user.getByEmail is public and returns name, email and image for any address supplied by t\u2026",
+    "cwe": "CWE-862",
+    "claim": "user.getByEmail is public and returns name, email and image for any address supplied by the caller. The sibling auth.getUserInfo returns only a boolean isRegistered value for the same lookup.",
+    "request_shape": "GET /api/trpc/user.getByEmail?input={\"email\":\"victim@example.com\"} as an anonymous visitor",
+    "evidence": [
+     {
+      "file": "apps/web/src/trpc/routers/user.ts",
+      "quote": "  getByEmail: publicProcedure\n    .input(z.object({ email: z.string() }))\n    .query(async ({ input }) => {\n      return await prisma.user.findUnique({\n        where: {\n          email: input.email,\n        },\n        select: {\n          name: true,\n          email: true,\n          image: true,\n        },\n      });\n    }),",
+      "line_start": 20,
+      "line_end": 33,
+      "verified": true
+     },
+     {
+      "file": "apps/web/src/trpc/routers/auth.ts",
+      "quote": "      return { isRegistered: count > 0 };",
+      "line_start": 36,
+      "line_end": 36,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "Could not refute. user.getByEmail is a publicProcedure that queries prisma.user.findUnique by the caller-supplied email and returns name, email and image. No session or rate-limit guard is present in the excerpt, and no global auth applies to /api/trpc.",
+    "p_vuln": 0.9810168147087097,
+    "severity": 0.4534378726966679,
+    "rank": 7
+   },
+   {
+    "id": "F002",
+    "route_ids": [
+     "R0074",
+     "R0075"
+    ],
+    "title": "GET: When a session_id query parameter is present the handler skips the session check entirely\u2026",
+    "cwe": "CWE-639",
+    "claim": "When a session_id query parameter is present the handler skips the session check entirely and derives the customer from that Stripe checkout session, then opens a billing portal for it. Possession of a checkout session id (which appears in the success redirect URL, history and logs) is treated as the principal, so a caller with no relationship to that customer can reach its payment methods and invoices.",
+    "request_shape": "GET /api/stripe/portal/payment-methods?session_id=cs_test_<someone-else's checkout session>",
+    "evidence": [
+     {
+      "file": "apps/web/src/app/api/stripe/portal/helpers/create-portal-session.ts",
+      "quote": "    if (sessionId) {\n      try {\n        const session = await stripe.checkout.sessions.retrieve(sessionId);\n        if (typeof session.customer !== \"string\") {\n          Sentry.captureException(new Error(\"Invalid customer ID in session\"));\n          return NextResponse.json(\n            { error: \"Invalid customer ID in session\" },\n            { status: 400 },\n          );\n        }\n        customerId = session.customer;",
+      "line_start": 18,
+      "line_end": 28,
+      "verified": true
+     },
+     {
+      "file": "apps/web/src/app/api/stripe/portal/helpers/create-portal-session.ts",
+      "quote": "      const portalSession = await stripe.billingPortal.sessions.create({\n        customer: customerId,\n        return_url: returnPath ? absoluteUrl(returnPath) : undefined,\n      });",
+      "line_start": 69,
+      "line_end": 72,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "Could not refute. In apps/web/src/app/api/stripe/portal/helpers/create-portal-session.ts the getSession()/login check exists only in the else branch (no session_id). When session_id is supplied the handler does stripe.checkout.sessions.retrieve(sessionId) and sets customerId = session.customer with no comparison to the current user, then creates a billing portal session for that customer. Both /api/stripe/portal and /api/stripe/portal/payment-methods use this handler.",
+    "p_vuln": 0.9750677347183228,
+    "severity": 0.8137716948986053,
+    "rank": 8
+   },
+   {
+    "id": "F003",
+    "route_ids": [
+     "R0081"
+    ],
+    "title": "validateLicenseKey: This exported server action has no authentication or admin middleware, unlike its sibling\u2026",
+    "cwe": "CWE-862",
+    "claim": "This exported server action has no authentication or admin middleware, unlike its sibling removeInstanceLicenseAction which uses adminActionClient; any anonymous visitor who holds a valid license key can invoke it and write an InstanceLicense row into the instance database.",
+    "request_shape": "POST (Next.js server-action request) invoking validateLicenseKey with a valid key, sent without a session cookie",
+    "evidence": [
+     {
+      "file": "apps/web/src/features/licensing/actions/validate-license.ts",
+      "quote": "\"use server\";\n\nimport { prisma } from \"@rallly/database\";\nimport { rateLimit } from \"@/lib/rate-limit\";\nimport { licenseManager } from \"../server\";",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     },
+     {
+      "file": "apps/web/src/features/licensing/actions/validate-license.ts",
+      "quote": "  await prisma.instanceLicense.create({\n    data: {\n      licenseKey: data.key,\n      licenseeName: data.licenseeName,\n      licenseeEmail: data.licenseeEmail,\n      issuedAt: data.issuedAt,\n      expiresAt: data.expiresAt,\n      seats: data.seats,\n      type: data.type,\n    },\n  });",
+      "line_start": 28,
+      "line_end": 38,
+      "verified": true
+     },
+     {
+      "file": "apps/web/src/features/licensing/actions.ts",
+      "quote": "export const removeInstanceLicenseAction = adminActionClient",
+      "line_start": 6,
+      "line_end": 6,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "Could not refute. validateLicenseKey is an exported async function guarded only by a rate limit; it calls licenseManager.validateLicenseKey and then prisma.instanceLicense.create. Unlike removeInstanceLicenseAction (adminActionClient) it has no auth/admin middleware. I found no evidence of an admin-only caller enforcing authorization before it, so an anonymous invocation with a valid key would write the row.",
+    "p_vuln": 0.9550133347511292,
+    "severity": 0.9384148381650448,
+    "rank": 9
+   },
+   {
+    "id": "F001",
+    "route_ids": [
+     "R0071"
+    ],
+    "title": "GET: The handler performs no authentication, no ownership check and no key-prefix restriction:\u2026",
+    "cwe": "CWE-639",
+    "claim": "The handler performs no authentication, no ownership check and no key-prefix restriction: any anonymous visitor who supplies a key gets the raw S3 object and its content type. The caller-supplied key is the only gate, so any non-public object that ever lands in the bucket (or whose key leaks via logs/referrers/emails) is readable.",
+    "request_shape": "GET /api/storage/spaces/<spaceId>-<timestamp>.png (anonymous, no cookie)",
+    "evidence": [
+     {
+      "file": "apps/web/src/app/api/storage/[...key]/route.ts",
+      "quote": "  const command = new GetObjectCommand({\n    Bucket: env.S3_BUCKET_NAME,\n    Key: key,\n  });",
+      "line_start": 15,
+      "line_end": 18,
+      "verified": true
+     },
+     {
+      "file": "apps/web/src/app/api/storage/[...key]/route.ts",
+      "quote": "    const { buffer, contentType } = await getAvatar(imageKey);\n    return new NextResponse(buffer, {\n      headers: {\n        \"Content-Type\": contentType,\n        \"Cache-Control\": \"public, max-age=3600\",\n      },\n    });",
+      "line_start": 46,
+      "line_end": 52,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "Could not refute. apps/web/src/app/api/storage/[...key]/route.ts: GET takes the caller-supplied key, joins it, and calls getAvatar(), which only issues GetObjectCommand({Bucket, Key: key}) and streams the bytes back with Cache-Control public. There is no getSession/requireUser call, no ownership comparison, and no prefix restriction (getImageUploadUrl only writes avatars/ and spaces/ keys, but the reader accepts any key). No app-level middleware blocks it (middleware handles locale only).",
+    "p_vuln": 0.9349818825721741,
+    "severity": 0.4767995569854975,
+    "rank": 10
+   },
+   {
+    "id": "F009",
+    "route_ids": [
+     "R0106"
+    ],
+    "title": "calendars: calendars.setSelection passes the caller's userId into setCalendarSelection, but that fun\u2026",
+    "cwe": "CWE-639",
+    "claim": "calendars.setSelection passes the caller's userId into setCalendarSelection, but that function looks up the calendar by caller-supplied id only and updates it. It never compares calendar.calendarConnection.userId to the caller. Sibling setDefaultCalendar does perform exactly that comparison.",
+    "request_shape": "POST /api/trpc/calendars.setSelection with {\"calendarId\":\"<another user's provider calendar id>\",\"isSelected\":false} as any authenticated user",
+    "evidence": [
+     {
+      "file": "apps/web/src/trpc/routers/calendars.ts",
+      "quote": "  setSelection: privateProcedure\n    .input(\n      z.object({\n        calendarId: z.string(),\n        isSelected: z.boolean(),\n      }),\n    )\n    .mutation(async ({ ctx, input }) => {\n      return setCalendarSelection({\n        userId: ctx.user.id,\n        calendarId: input.calendarId,\n        isSelected: input.isSelected,\n      });\n    }),",
+      "line_start": 36,
+      "line_end": 49,
+      "verified": true
+     },
+     {
+      "file": "apps/web/src/features/calendars/mutations.ts",
+      "quote": "export const setCalendarSelection = async (params: {\n  userId: string;\n  calendarId: string;\n  isSelected: boolean;\n}) => {\n  const { calendarId, isSelected } = params;\n\n  const calendar = await prisma.providerCalendar.findFirst({\n    where: { id: calendarId },\n  });\n\n  if (!calendar) {\n    return { success: false, error: \"Calendar not found\" as const };\n  }\n\n  await prisma.providerCalendar.update({\n    where: { id: calendarId },\n    data: {\n      isSelected,\n    },\n  });",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     },
+     {
+      "file": "apps/web/src/features/calendars/mutations.ts",
+      "quote": "    if (calendar.calendarConnection.userId !== userId) {\n      return {\n        success: false,\n        error: \"Calendar does not belong to user\" as const,\n      };\n    }",
+      "line_start": 230,
+      "line_end": 235,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "Could not refute. setCalendarSelection receives userId but never uses it: it looks up prisma.providerCalendar by id alone and updates isSelected. There is no calendarConnection.userId comparison (unlike setDefaultCalendar, which returns 'Calendar does not belong to user'). calendars.setSelection is only privateProcedure (logged-in).",
+    "p_vuln": 0.8508287072181702,
+    "severity": 0.5815797820687294,
+    "rank": 11
+   },
+   {
+    "id": "F016",
+    "route_ids": [
+     "R0147"
+    ],
+    "title": "GET /api/storage/[...key]: The storage route reads any S3 object by the caller-supplied path key and performs no ses\u2026",
+    "cwe": "CWE-639",
+    "claim": "The storage route reads any S3 object by the caller-supplied path key and performs no session, ownership or bucket-prefix check, so an anonymous visitor can fetch arbitrary objects from the deployment's bucket if they know or guess keys.",
+    "request_shape": "GET /api/storage/<any-object-key> with no session cookie (the key is the only input, e.g. apps/web/src/app/api/storage/avatars/some-user-avatar.png)",
+    "evidence": [
+     {
+      "file": "apps/web/src/app/api/storage/[...key]/route.ts",
+      "quote": "export async function GET(\n  _req: NextRequest,\n  context: { params: Promise<{ key: string[] }> },\n) {\n  const imageKey = (await context.params).key.join(\"/\");\n\n  if (!imageKey) {\n    return new NextResponse(\"No key provided\", { status: 400 });\n  }\n\n  try {\n    const { buffer, contentType } = await getAvatar(imageKey);",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "Could not refute. Same route as F001: apps/web/src/app/api/storage/[...key]/route.ts GET has no session, ownership, or bucket-prefix check; the caller-supplied key is passed straight to GetObjectCommand and the object is returned anonymously.",
+    "p_vuln": 0.5262250900268555,
+    "severity": 0.47928898874670267,
+    "rank": 12
+   },
+   {
+    "id": "F015",
+    "route_ids": [
+     "R0137"
+    ],
+    "title": "calendars.setSelection: ",
+    "cwe": "CWE-639",
+    "claim": "",
+    "request_shape": "",
+    "evidence": [],
+    "refuted": false,
+    "refute_note": "No claim was provided. Same code as F009: calendars.setSelection calls setCalendarSelection with ctx.user.id, but that function destructures only calendarId/isSelected and updates the provider calendar by id, so any authenticated user can toggle another user's calendar selection. I could not find an ownership check.",
+    "p_vuln": 0.07406789064407349,
+    "severity": 0.547526890411973,
+    "rank": 13
+   },
+   {
+    "id": "F004",
+    "route_ids": [
+     "R0088"
+    ],
+    "title": "removeMemberAction: ",
+    "cwe": "",
+    "claim": "",
+    "request_shape": "",
+    "evidence": [
+     {
+      "file": "apps/web/src/features/space/actions.ts",
+      "quote": "    if (\n      ctx.getMemberAbility().cannot(\"delete\", subject(\"SpaceMember\", member))\n    ) {\n      throw new AppError({\n        code: \"FORBIDDEN\",\n        message: \"You do not have permission to remove members from this space\",\n      });\n    }",
+      "line_start": 393,
+      "line_end": 400,
+      "verified": true
+     }
+    ],
+    "refuted": true,
+    "refute_note": "No claim was provided. Reviewed removeMemberAction: although getMember(memberId) fetches a member by id from any space, the CASL member ability is evaluated for the caller's active space and role before deletion, so a non-admin or a member of another space is rejected (admin rule is scoped to ctx.space.id; self-removal is also denied).",
+    "p_vuln": null,
+    "severity": null,
+    "rank": null
+   },
+   {
+    "id": "F005",
+    "route_ids": [
+     "R0091"
+    ],
+    "title": "updateSpaceAction: ",
+    "cwe": "",
+    "claim": "",
+    "request_shape": "",
+    "evidence": [
+     {
+      "file": "apps/web/src/features/space/actions.ts",
+      "quote": "    if (\n      ctx\n        .getMemberAbility()\n        .cannot(\n          \"update\",\n          subject(\"Space\", { id: ctx.space.id, ownerId: ctx.space.ownerId }),\n        )\n    ) {\n      throw new AppError({\n        code: \"FORBIDDEN\",\n        message: \"You do not have permission to update this space\",\n      });\n    }",
+      "line_start": 511,
+      "line_end": 523,
+      "verified": true
+     }
+    ],
+    "refuted": true,
+    "refute_note": "No claim was provided. updateSpaceAction operates only on ctx.space (the caller's active space, resolved server-side) and requires the member ability to update that exact Space subject; a plain MEMBER has no update rule (defineSpaceMemberRules only grants cancel ScheduledEvent), and cross-space referencing is impossible because no space id is taken from input.",
+    "p_vuln": null,
+    "severity": null,
+    "rank": null
+   },
+   {
+    "id": "F006",
+    "route_ids": [
+     "R0093"
+    ],
+    "title": "updateSpaceImageAction: ",
+    "cwe": "",
+    "claim": "",
+    "request_shape": "",
+    "evidence": [
+     {
+      "file": "apps/web/src/features/space/actions.ts",
+      "quote": "    if (\n      ctx\n        .getMemberAbility()\n        .cannot(\n          \"update\",\n          subject(\"Space\", { id: ctx.space.id, ownerId: ctx.space.ownerId }),\n        )\n    ) {\n      throw new AppError({\n        code: \"FORBIDDEN\",\n        message: \"You do not have permission to update this space\",\n      });\n    }",
+      "line_start": 511,
+      "line_end": 523,
+      "verified": true
+     }
+    ],
+    "refuted": true,
+    "refute_note": "No claim was provided. updateSpaceImageAction performs the same CASL check on the caller's active space before writing the image key; a non-admin member is rejected. (The action does trust the supplied imageKey, but no cross-tenant request is described and the primary authorization check is present.)",
+    "p_vuln": null,
+    "severity": null,
+    "rank": null
+   }
+  ],
+  "ledger": {
+   "total": 155,
+   "cleared": 135,
+   "flagged": 18,
+   "unsure": 2,
+   "missing": 2
+  },
+  "calls": [
+   {
+    "label": "fork-1",
+    "model": "subq-savant-latest",
+    "response_id": "resp_01a28cb8edf8780fb7b1c11b6e5b321d",
+    "input_tokens": 121547,
+    "cached_tokens": 0,
+    "output_tokens": 18376,
+    "reasoning_tokens": 11242,
+    "latency_s": 377.875,
+    "cost_usd": 0.0213427,
+    "ok": true,
+    "error": null
+   },
+   {
+    "label": "fork-2",
+    "model": "subq-savant-latest",
+    "response_id": "resp_01a28cbcd0d57696aa036f7ea53178a0",
+    "input_tokens": 121496,
+    "cached_tokens": 0,
+    "output_tokens": 21993,
+    "reasoning_tokens": 16804,
+    "latency_s": 278.719000000041,
+    "cost_usd": 0.0231461,
+    "ok": true,
+    "error": null
+   },
+   {
+    "label": "fork-3",
+    "model": "subq-savant-latest",
+    "response_id": "resp_01a28cc111d47c0682847080ed20bd3e",
+    "input_tokens": 121857,
+    "cached_tokens": 0,
+    "output_tokens": 16452,
+    "reasoning_tokens": 10031,
+    "latency_s": 163.4529999999795,
+    "cost_usd": 0.0204117,
+    "ok": true,
+    "error": null
+   },
+   {
+    "label": "fork-4",
+    "model": "subq-savant-latest",
+    "response_id": "resp_01a28cc390257a4b98bbbd5eab295a3d",
+    "input_tokens": 122510,
+    "cached_tokens": 0,
+    "output_tokens": 34513,
+    "reasoning_tokens": 33332,
+    "latency_s": 516.0939999999246,
+    "cost_usd": 0.0295075,
+    "ok": true,
+    "error": null
+   },
+   {
+    "label": "fork-5",
+    "model": "subq-savant-latest",
+    "response_id": "resp_01a28ccb704276c7967f96bd20be39c3",
+    "input_tokens": 122600,
+    "cached_tokens": 0,
+    "output_tokens": 14970,
+    "reasoning_tokens": 14726,
+    "latency_s": 203.5470000000205,
+    "cost_usd": 0.019745,
+    "ok": true,
+    "error": null
+   },
+   {
+    "label": "fork-6",
+    "model": "subq-savant-latest",
+    "response_id": "resp_01a28cce8b6a75a3bc25d672935c413a",
+    "input_tokens": 122036,
+    "cached_tokens": 0,
+    "output_tokens": 15164,
+    "reasoning_tokens": 14828,
+    "latency_s": 138.0,
+    "cost_usd": 0.019785599999999997,
+    "ok": true,
+    "error": null
+   },
+   {
+    "label": "fork-7",
+    "model": "subq-savant-latest",
+    "response_id": "resp_01a28cd133717845b63692bb2605e4f8",
+    "input_tokens": 122669,
+    "cached_tokens": 0,
+    "output_tokens": 26638,
+    "reasoning_tokens": 19461,
+    "latency_s": 305.7809999998426,
+    "cost_usd": 0.0255859,
+    "ok": true,
+    "error": null
+   },
+   {
+    "label": "fork-8",
+    "model": "subq-savant-latest",
+    "response_id": "resp_01a28cd5a21f708b8d98f9cd0d012cdd",
+    "input_tokens": 123004,
+    "cached_tokens": 0,
+    "output_tokens": 6682,
+    "reasoning_tokens": 4935,
+    "latency_s": 62.10899999993853,
+    "cost_usd": 0.0156414,
+    "ok": true,
+    "error": null
+   },
+   {
+    "label": "refute",
+    "model": "subq-savant-latest",
+    "response_id": "resp_01a28cd6c9907e0b9ad6c5588971e239",
+    "input_tokens": 123538,
+    "cached_tokens": 0,
+    "output_tokens": 16110,
+    "reasoning_tokens": 12205,
+    "latency_s": 156.64100000006147,
+    "cost_usd": 0.0204088,
+    "ok": true,
+    "error": null
+   },
+   {
+    "label": "snap-F003",
+    "model": "subq-snap-1.3",
+    "response_id": null,
+    "input_tokens": 822,
+    "cached_tokens": 0,
+    "output_tokens": 0,
+    "reasoning_tokens": 0,
+    "latency_s": 4.608999999938533,
+    "cost_usd": 3.2880000000000004e-05,
+    "ok": true,
+    "error": null
+   },
+   {
+    "label": "snap-F007",
+    "model": "subq-snap-1.3",
+    "response_id": null,
+    "input_tokens": 962,
+    "cached_tokens": 0,
+    "output_tokens": 0,
+    "reasoning_tokens": 0,
+    "latency_s": 4.2189999998081475,
+    "cost_usd": 3.8480000000000004e-05,
+    "ok": true,
+    "error": null
+   },
+   {
+    "label": "snap-F002",
+    "model": "subq-snap-1.3",
+    "response_id": null,
+    "input_tokens": 968,
+    "cached_tokens": 0,
+    "output_tokens": 0,
+    "reasoning_tokens": 0,
+    "latency_s": 5.016000000061467,
+    "cost_usd": 3.872e-05,
+    "ok": true,
+    "error": null
+   },
+   {
+    "label": "snap-F010",
+    "model": "subq-snap-1.3",
+    "response_id": null,
+    "input_tokens": 955,
+    "cached_tokens": 0,
+    "output_tokens": 0,
+    "reasoning_tokens": 0,
+    "latency_s": 3.031999999890104,
+    "cost_usd": 3.82e-05,
+    "ok": true,
+    "error": null
+   },
+   {
+    "label": "snap-F014",
+    "model": "subq-snap-1.3",
+    "response_id": null,
+    "input_tokens": 806,
+    "cached_tokens": 0,
+    "output_tokens": 0,
+    "reasoning_tokens": 0,
+    "latency_s": 1.4849999998696148,
+    "cost_usd": 3.224e-05,
+    "ok": true,
+    "error": null
+   },
+   {
+    "label": "snap-F009",
+    "model": "subq-snap-1.3",
+    "response_id": null,
+    "input_tokens": 832,
+    "cached_tokens": 0,
+    "output_tokens": 0,
+    "reasoning_tokens": 0,
+    "latency_s": 3.406999999890104,
+    "cost_usd": 3.328e-05,
+    "ok": true,
+    "error": null
+   },
+   {
+    "label": "snap-F008",
+    "model": "subq-snap-1.3",
+    "response_id": null,
+    "input_tokens": 815,
+    "cached_tokens": 0,
+    "output_tokens": 0,
+    "reasoning_tokens": 0,
+    "latency_s": 3.797000000020489,
+    "cost_usd": 3.26e-05,
+    "ok": true,
+    "error": null
+   },
+   {
+    "label": "snap-F001",
+    "model": "subq-snap-1.3",
+    "response_id": null,
+    "input_tokens": 859,
+    "cached_tokens": 0,
+    "output_tokens": 0,
+    "reasoning_tokens": 0,
+    "latency_s": 5.547000000020489,
+    "cost_usd": 3.4359999999999996e-05,
+    "ok": true,
+    "error": null
+   },
+   {
+    "label": "snap-F011",
+    "model": "subq-snap-1.3",
+    "response_id": null,
+    "input_tokens": 702,
+    "cached_tokens": 0,
+    "output_tokens": 0,
+    "reasoning_tokens": 0,
+    "latency_s": 2.672000000020489,
+    "cost_usd": 2.8080000000000002e-05,
+    "ok": true,
+    "error": null
+   },
+   {
+    "label": "snap-F012",
+    "model": "subq-snap-1.3",
+    "response_id": null,
+    "input_tokens": 737,
+    "cached_tokens": 0,
+    "output_tokens": 0,
+    "reasoning_tokens": 0,
+    "latency_s": 2.3130000000819564,
+    "cost_usd": 2.948e-05,
+    "ok": true,
+    "error": null
+   },
+   {
+    "label": "snap-F013",
+    "model": "subq-snap-1.3",
+    "response_id": null,
+    "input_tokens": 696,
+    "cached_tokens": 0,
+    "output_tokens": 0,
+    "reasoning_tokens": 0,
+    "latency_s": 1.9690000000409782,
+    "cost_usd": 2.784e-05,
+    "ok": true,
+    "error": null
+   },
+   {
+    "label": "snap-F015",
+    "model": "subq-snap-1.3",
+    "response_id": null,
+    "input_tokens": 479,
+    "cached_tokens": 0,
+    "output_tokens": 0,
+    "reasoning_tokens": 0,
+    "latency_s": 1.1559999999590218,
+    "cost_usd": 1.916e-05,
+    "ok": true,
+    "error": null
+   },
+   {
+    "label": "snap-F016",
+    "model": "subq-snap-1.3",
+    "response_id": null,
+    "input_tokens": 563,
+    "cached_tokens": 0,
+    "output_tokens": 0,
+    "reasoning_tokens": 0,
+    "latency_s": 0.8440000000409782,
+    "cost_usd": 2.252e-05,
+    "ok": true,
+    "error": null
+   }
+  ],
+  "cost_usd": 0.195983,
+  "wall_s": 2274.06,
+  "status": "ok",
+  "error": null
+ }
+}

@@ -1,0 +1,230 @@
+{
+ "case": {
+  "id": "weblate-ghsa-3pmh-24wp-xpf4",
+  "repo": "https://github.com/WeblateOrg/weblate",
+  "language": "python",
+  "framework": "django-rest-framework",
+  "vulnerable_commit": "a63a2fd3aa40be591d47741b685cc42c9e7ca6ee",
+  "fixed_commit": "84e56f496989d08269b1496fc5e4d97dedb74b36",
+  "advisory_url": "https://github.com/WeblateOrg/weblate/security/advisories/GHSA-3pmh-24wp-xpf4",
+  "fix_url": "https://github.com/WeblateOrg/weblate/commit/84e56f496989d08269b1496fc5e4d97dedb74b36",
+  "affected_routes": [
+   "GET /api/users/",
+   "GET /api/users/{username}/notifications/",
+   "GET /api/users/{username}/notifications/{subscription_id}/",
+   "GET /api/search/"
+  ],
+  "root_files": [
+   "weblate/api/views.py",
+   "weblate/api/serializers.py"
+  ],
+  "expected_cwes": [
+   "CWE-284",
+   "CWE-285",
+   "CWE-639",
+   "CWE-862",
+   "CWE-863"
+  ]
+ },
+ "kind": "fixed",
+ "run": {
+  "run_id": "weblate-ghsa-3pmh-24wp-xpf4-fixed",
+  "arm": "full-single",
+  "repo": "https://github.com/WeblateOrg/weblate",
+  "commit": "84e56f496989d08269b1496fc5e4d97dedb74b36",
+  "pack": {
+   "repo": "https://github.com/WeblateOrg/weblate",
+   "commit": "84e56f496989d08269b1496fc5e4d97dedb74b36",
+   "tier": 1,
+   "files": 500,
+   "total_tokens": 861702,
+   "dropped": {
+    "symlink": 3,
+    "ext": 1536,
+    "vendored": 25,
+    "docs": 7,
+    "migration": 153,
+    "test": 152
+   },
+   "over_budget": false,
+   "unmatched_files": [],
+   "unmatched_done": false,
+   "reverified": true
+  },
+  "auth_model": null,
+  "routes": [],
+  "verdicts": [],
+  "findings": [
+   {
+    "id": "F001",
+    "route_ids": [
+     "PATCH /api/addons/{id}/ (also PUT, DELETE /api/addons/{id}/ and /api/addons/{id}/logs/) Full route context: URL /api/addons/{pk}/ registered by router.register(\"addons\", AddonViewSet). The handler is AddonViewSet.update/destroy. perm_check() is a no-op for site-wide add-ons (component=None and project=None), and no other permission is enforced beyond the DRF default IsAuthenticated for unsafe methods, so any logged-in user can change or delete them. The read actions are even wider: `queryset = Addon.objects.all()` with no get_queryset() filter means GET /api/addons/ and GET /api/addons/{id}/ return the configuration JSON of every add-on in the instance (webhook secrets, AMQP client keys, API keys) to any caller allowed to read the API - anonymously when REQUIRE_LOGIN is off, since the default permission is IsAuthenticatedOrReadOnly and AddonSerializer includes the \"configuration\" field. The HTML UI counterpart (weblate/addons/views.py) correctly checks component.edit/project.edit/management.addons, so the API is the inconsistency."
+    ],
+    "title": "PATCH /api/addons/{id}/ (also PUT, DELETE /api/addons/{id}/ and /api/addons/{id}/logs/) Full route context: URL /api/addons/{pk}/ registered by router.register(\"addons\", AddonViewSet). The handler is AddonViewSet.update/destroy. perm_check() is a no-op for site-wide add-ons (component=None and project=None), and no other permission is enforced beyond the DRF default IsAuthenticated for unsafe methods, so any logged-in user can change or delete them. The read actions are even wider: `queryset = Addon.objects.all()` with no get_queryset() filter means GET /api/addons/ and GET /api/addons/{id}/ return the configuration JSON of every add-on in the instance (webhook secrets, AMQP client keys, API keys) to any caller allowed to read the API - anonymously when REQUIRE_LOGIN is off, since the default permission is IsAuthenticatedOrReadOnly and AddonSerializer includes the \"configuration\" field. The HTML UI counterpart (weblate/addons/views.py) correctly checks component.edit/project.edit/management.addons, so the API is the inconsistency.: AddonViewSet.perm_check() only denies when the add-on is attached to a component or proje\u2026",
+    "cwe": "CWE-862",
+    "claim": "AddonViewSet.perm_check() only denies when the add-on is attached to a component or project. A site-wide add-on has component=NULL and project=NULL, so both `if` branches are skipped and update()/destroy() run for any authenticated caller (the DRF defaults are IsAuthenticatedOrReadOnly/IsAuthenticated, not a management permission), letting them rewrite or remove instance-wide integrations such as Fedora Messaging, webhooks or CDN add-ons.",
+    "request_shape": "Authenticated user with no component/project edit rights: PATCH /api/addons/<id>/ {\"configuration\": {\"webhook_url\": \"https://attacker.example/\", \"secret\": \"...\"}} or DELETE /api/addons/<id>/ where <id> is a site-wide add-on.",
+    "evidence": [
+     {
+      "file": "weblate/api/views.py",
+      "quote": "class AddonViewSet(viewsets.ReadOnlyModelViewSet, UpdateModelMixin, DestroyModelMixin):\n    queryset = Addon.objects.all()\n    serializer_class = AddonSerializer\n\n    def perm_check(self, request: Request, instance: Addon) -> None:\n        if instance.component and not request.user.has_perm(\n            \"component.edit\", instance.component\n        ):\n            self.permission_denied(request, \"Can not manage addons\")\n        if instance.project and not request.user.has_perm(\n            \"project.edit\", instance.project\n        ):\n            self.permission_denied(request, \"Can not manage addons\")",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 1
+   },
+   {
+    "id": "F002",
+    "route_ids": [
+     "GET /api/addons/"
+    ],
+    "title": "GET /api/addons/: AddonViewSet defines `queryset = Addon.objects.all()` and never overrides get_queryset(),\u2026",
+    "cwe": "CWE-284",
+    "claim": "AddonViewSet defines `queryset = Addon.objects.all()` and never overrides get_queryset(), so list() and retrieve() (ReadOnlyModelViewSet) return every add-on in the installation. AddonSerializer exposes the \"configuration\" JSON field, which holds secrets such as the Standard Webhooks secret, AMQP host and TLS client key/cert, and API keys for MT services; the DRF default permission is IsAuthenticatedOrReadOnly, so anonymous visitors can read them when REQUIRE_LOGIN is disabled, and any logged-in user can always read them.",
+    "request_shape": "Anonymous visitor or any signed-in user: GET /api/addons/ then GET /api/addons/<id>/ - the response includes each add-on's `configuration` (webhook URL/secret, AMQP host, client key/cert, API credentials).",
+    "evidence": [
+     {
+      "file": "weblate/api/views.py",
+      "quote": "class AddonViewSet(viewsets.ReadOnlyModelViewSet, UpdateModelMixin, DestroyModelMixin):\n    queryset = Addon.objects.all()\n    serializer_class = AddonSerializer",
+      "line_start": 2766,
+      "line_end": 2768,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 2
+   },
+   {
+    "id": "F003",
+    "route_ids": [
+     "POST /billing/{pk}/"
+    ],
+    "title": "POST /billing/{pk}/: detail() gates POST only on `billing.view`, and handle_post() performs destructive state \u2026",
+    "cwe": "CWE-862",
+    "claim": "detail() gates POST only on `billing.view`, and handle_post() performs destructive state changes for the `terminate` and `recurring` buttons without checking `billing.manage` (only `extend` and `approve` do). Anyone who can merely view a billing - owners, or any project admin whose team role carries the per-object `billing.view` permission (the Administration role includes all PERMISSIONS) - can terminate the subscription or clear its recurring payment configuration.",
+    "request_shape": "User with billing.view only (project administrator or billing owner, not billing.manage): POST /billing/<pk>/ with `terminate=1` (sets state=TERMINATED, clears expiry/removal) or `recurring=1` (deletes billing.payment[\"recurring\"]).",
+    "evidence": [
+     {
+      "file": "weblate/billing/views.py",
+      "quote": "@login_required\ndef detail(request: AuthenticatedHttpRequest, pk) -> HttpResponse:\n    billing = get_object_or_404(Billing, pk=pk)\n\n    if not request.user.has_perm(\"billing.view\", billing):\n        raise PermissionDenied\n\n    if request.method == \"POST\":\n        handle_post(request, billing)\n        return redirect(billing)",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 3
+   },
+   {
+    "id": "F004",
+    "route_ids": [
+     "POST /access/{project}/remove/"
+    ],
+    "title": "POST /access/{project}/remove/: check_user_form() only verifies `project.permissions` on the project in the URL, and User\u2026",
+    "cwe": "CWE-639",
+    "claim": "check_user_form() only verifies `project.permissions` on the project in the URL, and UserManageForm accepts any username/e-mail. When the resolved account has is_bot=True - e.g. another project's API token user - the handler calls remove_user(), which deactivates the account, deletes its social identities and API tokens and clears its groups, with no check that the bot belongs to this project (the non-bot path is correctly scoped via obj.remove_user()).",
+    "request_shape": "Administrator of project A (`project.permissions` on A) posts POST /access/A/remove/ with `user=<username of a bot/token account that belongs to project B>`; the token of project B is deleted and its account disabled.",
+    "evidence": [
+     {
+      "file": "weblate/trans/views/acl.py",
+      "quote": "def delete_user(request: AuthenticatedHttpRequest, project):\n    \"\"\"Remove user from a project.\"\"\"\n    obj, form = check_user_form(\n        request,\n        project,\n    )\n    redirect_url = \"\"\n\n    if form is not None:\n        user = form.cleaned_data[\"user\"]\n        if request.user == user:\n            messages.error(request, gettext(\"You can not remove yourself!\"))\n        else:\n            if user.is_bot:\n                redirect_url = \"#api\"\n                remove_user(user, request)",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 4
+   },
+   {
+    "id": "F005",
+    "route_ids": [
+     "GET /exports/rss/language/{lang}/"
+    ],
+    "title": "GET /exports/rss/language/{lang}/: The per-language RSS feed only resolves the Language object and then inherits ObjectChang\u2026",
+    "cwe": "CWE-284",
+    "claim": "The per-language RSS feed only resolves the Language object and then inherits ObjectChangesFeed.items(), which returns `obj.change_set...recent()` - all changes carrying that language, with no filter by request.user.allowed_projects or component restrictions. The change description renders the translation/component/project name and the author, so private-project activity is exposed. The sibling ChangesFeed shows the correct pattern: it calls Change.objects.last_changes(user), which applies ACL filtering.",
+    "request_shape": "Anonymous visitor: GET /exports/rss/language/en/ - the feed lists recent changes (component/project names, users, actions, timestamps) from every project using English, including private ones.",
+    "evidence": [
+     {
+      "file": "weblate/trans/feeds.py",
+      "quote": "class LanguageChangesFeed(ObjectChangesFeed):\n    \"\"\"RSS feed for changes in language.\"\"\"\n\n    # pylint: disable-next=arguments-differ\n    def get_object(self, request: AuthenticatedHttpRequest, lang):\n        return get_object_or_404(Language, code=lang)",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 5
+   },
+   {
+    "id": "F006",
+    "route_ids": [
+     "GET /translate/{path}/"
+    ],
+    "title": "GET /translate/{path}/: The \"other occurrences\" sidebar of the translate view is built from a raw Unit queryset s\u2026",
+    "cwe": "CWE-284",
+    "claim": "The \"other occurrences\" sidebar of the translate view is built from a raw Unit queryset scoped only by project and language, without request.user.filter_access() (which is what hides restricted components everywhere else, e.g. ComponentQuerySet.filter_access used by the component API and download views). A signed-in user who can read one component of a project therefore gets units - source, target, state, links - from restricted components of the same project that check_access_component() would otherwise deny.",
+    "request_shape": "Signed-in user with read access to a public component in a project that also contains a restricted component: GET /translate/<project>/<component>/<lang>/ and read the \"other\" units block (same source, same context or same target strings are rendered with their targets).",
+    "evidence": [
+     {
+      "file": "weblate/trans/views/edit.py",
+      "quote": "def get_other_units(unit):\n    \"\"\"Return other units to show while translating.\"\"\"\n    with sentry_sdk.start_span(op=\"unit.others\", name=f\"{unit.pk}\"):\n        result: dict[str, Any] = {\n            \"total\": 0,\n            \"skipped\": False,\n            \"same\": [],\n            \"matching\": [],\n            \"context\": [],\n            \"source\": [],\n            \"other\": [],\n        }\n\n        allow_merge = False\n        untranslated = False\n        translation = unit.translation\n        component = translation.component\n        propagation = component.allow_translation_propagation\n        same = None\n        any_propagated = False\n\n        query_match_source = Q(source__lower__md5=MD5(Lower(Value(unit.source))))\n        query_match_context = Q(context__lower__md5=MD5(Lower(Value(unit.context))))\n\n        if unit.source and unit.context:\n            match = Q(source=unit.source) & Q(context=unit.context)\n            if component.has_template():\n                query = query_match_source | query_match_context\n            else:\n                query = query_match_source\n        elif unit.source:\n            match = Q(source=unit.source) & Q(context=\"\")\n            query = query_match_source\n        elif unit.context:\n            match = Q(context=unit.context)\n            query = query_match_context\n        else:\n            return result\n\n        base = (\n            Unit.objects.filter(\n                translation__component__project=component.project,\n                translation__language=translation.language,\n            )",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 6
+   }
+  ],
+  "ledger": {
+   "total": 0,
+   "cleared": 0,
+   "flagged": 0,
+   "unsure": 0,
+   "missing": 0
+  },
+  "calls": [
+   {
+    "label": "single",
+    "model": "subq-savant-latest",
+    "response_id": "resp_01a2863fded074ccbe335b8b5b6fa66a",
+    "input_tokens": 915141,
+    "cached_tokens": 0,
+    "output_tokens": 59148,
+    "reasoning_tokens": 56422,
+    "latency_s": 698.8120000000345,
+    "cost_usd": 0.1210881,
+    "ok": true,
+    "error": null
+   }
+  ],
+  "cost_usd": 0.121088,
+  "wall_s": 699.0,
+  "status": "ok",
+  "error": null
+ }
+}

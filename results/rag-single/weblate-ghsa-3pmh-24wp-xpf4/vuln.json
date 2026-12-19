@@ -1,0 +1,254 @@
+{
+ "case": {
+  "id": "weblate-ghsa-3pmh-24wp-xpf4",
+  "repo": "https://github.com/WeblateOrg/weblate",
+  "language": "python",
+  "framework": "django-rest-framework",
+  "vulnerable_commit": "a63a2fd3aa40be591d47741b685cc42c9e7ca6ee",
+  "fixed_commit": "84e56f496989d08269b1496fc5e4d97dedb74b36",
+  "advisory_url": "https://github.com/WeblateOrg/weblate/security/advisories/GHSA-3pmh-24wp-xpf4",
+  "fix_url": "https://github.com/WeblateOrg/weblate/commit/84e56f496989d08269b1496fc5e4d97dedb74b36",
+  "affected_routes": [
+   "GET /api/users/",
+   "GET /api/users/{username}/notifications/",
+   "GET /api/users/{username}/notifications/{subscription_id}/",
+   "GET /api/search/"
+  ],
+  "root_files": [
+   "weblate/api/views.py",
+   "weblate/api/serializers.py"
+  ],
+  "expected_cwes": [
+   "CWE-284",
+   "CWE-285",
+   "CWE-639",
+   "CWE-862",
+   "CWE-863"
+  ]
+ },
+ "kind": "vuln",
+ "run": {
+  "run_id": "weblate-ghsa-3pmh-24wp-xpf4-vuln",
+  "arm": "rag-single",
+  "repo": "https://github.com/WeblateOrg/weblate",
+  "commit": "a63a2fd3aa40be591d47741b685cc42c9e7ca6ee",
+  "pack": {
+   "repo": "https://github.com/WeblateOrg/weblate",
+   "commit": "a63a2fd3aa40be591d47741b685cc42c9e7ca6ee",
+   "tier": 1,
+   "files": 500,
+   "total_tokens": 861540,
+   "dropped": {
+    "symlink": 3,
+    "ext": 1536,
+    "vendored": 25,
+    "docs": 7,
+    "migration": 153,
+    "test": 152
+   },
+   "over_budget": false,
+   "unmatched_files": [],
+   "unmatched_done": false,
+   "reverified": true
+  },
+  "auth_model": null,
+  "routes": [],
+  "verdicts": [],
+  "findings": [
+   {
+    "id": "F001",
+    "route_ids": [
+     "PATCH /api/addons/{id}/ (and DELETE /api/addons/{id}/; router.register(\"addons\", AddonViewSet)) "
+    ],
+    "title": "PATCH /api/addons/{id}/ (and DELETE /api/addons/{id}/; router.register(\"addons\", AddonViewSet)) : ",
+    "cwe": "CWE-862",
+    "claim": "",
+    "request_shape": "PATCH /api/addons/{id}/ (or PUT/DELETE) with a normal user session/token, where {id} is a site-wide add-on (component=null, project=null)",
+    "evidence": [
+     {
+      "file": "weblate/api/views.py",
+      "quote": "    def perm_check(self, request: Request, instance: Addon) -> None:\n        if instance.component and not request.user.has_perm(\n            \"component.edit\", instance.component\n        ):\n            self.permission_denied(request, \"Can not manage addons\")\n        if instance.project and not request.user.has_perm(\n            \"project.edit\", instance.project\n        ):\n            self.permission_denied(request, \"Can not manage addons\")\n\n    def update(self, request: Request, *args, **kwargs):\n        \"\"\"Edit full information about add-on.\"\"\"\n        instance = self.get_object()\n        if instance.component:\n            instance.component.acting_user = request.user\n        if instance.project:\n            instance.project.acting_user = request.user\n        self.perm_check(request, instance)",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 1
+   },
+   {
+    "id": "F002",
+    "route_ids": [
+     "GET /api/addons/ and GET /api/addons/{id}/"
+    ],
+    "title": "GET /api/addons/ and GET /api/addons/{id}/: ",
+    "cwe": "CWE-862",
+    "claim": "",
+    "request_shape": "GET /api/addons/ or GET /api/addons/{id}/ as any authenticated user (anonymous read-only callers too when the API is not login-required)",
+    "evidence": [
+     {
+      "file": "weblate/api/views.py",
+      "quote": "class AddonViewSet(viewsets.ReadOnlyModelViewSet, UpdateModelMixin, DestroyModelMixin):\n    queryset = Addon.objects.all()\n    serializer_class = AddonSerializer",
+      "line_start": 2752,
+      "line_end": 2754,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 2
+   },
+   {
+    "id": "F003",
+    "route_ids": [
+     "GET /api/users/{username}/notifications/"
+    ],
+    "title": "GET /api/users/{username}/notifications/: ",
+    "cwe": "CWE-639",
+    "claim": "",
+    "request_shape": "GET /api/users/{victim_username}/notifications/ with an ordinary authenticated session",
+    "evidence": [
+     {
+      "file": "weblate/api/views.py",
+      "quote": "    def notifications(self, request: Request, username: str):\n        obj = self.get_object()\n        if request.method == \"POST\":\n            self.perm_check(request)\n            with transaction.atomic():\n                serializer = NotificationSerializer(\n                    data=request.data, context={\"request\": request}\n                )\n                serializer.is_valid(raise_exception=True)\n                serializer.save(user=obj)\n                return Response(serializer.data, status=HTTP_201_CREATED)\n        queryset = obj.subscription_set.order_by(\"id\")\n        page = self.paginate_queryset(queryset)\n        serializer = NotificationSerializer(\n            page, many=True, context={\"request\": request}\n        )\n        return self.get_paginated_response(serializer.data)",
+      "line_start": 544,
+      "line_end": 560,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 3
+   },
+   {
+    "id": "F004",
+    "route_ids": [
+     "GET /api/users/{username}/notifications/{subscription_id}/"
+    ],
+    "title": "GET /api/users/{username}/notifications/{subscription_id}/: ",
+    "cwe": "CWE-639",
+    "claim": "",
+    "request_shape": "GET /api/users/{victim_username}/notifications/{subscription_id}/ with an ordinary authenticated session",
+    "evidence": [
+     {
+      "file": "weblate/api/views.py",
+      "quote": "    def notifications_details(\n        self, request: Request, username: str, subscription_id: int\n    ):\n        obj = self.get_object()\n\n        try:\n            subscription = obj.subscription_set.get(id=subscription_id)\n        except Subscription.DoesNotExist as error:\n            raise Http404(str(error)) from error\n\n        if request.method == \"DELETE\":\n            self.perm_check(request)\n            subscription.delete()\n            return Response(status=HTTP_204_NO_CONTENT)\n\n        if request.method == \"GET\":\n            serializer = NotificationSerializer(\n                subscription, context={\"request\": request}\n            )",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 4
+   },
+   {
+    "id": "F005",
+    "route_ids": [
+     "GET /api/units/{id}/translations/"
+    ],
+    "title": "GET /api/units/{id}/translations/: ",
+    "cwe": "CWE-639",
+    "claim": "",
+    "request_shape": "GET /api/units/{id}/translations/ for a source unit the caller can see (e.g. in a public component)",
+    "evidence": [
+     {
+      "file": "weblate/api/views.py",
+      "quote": "    @action(detail=True, methods=[\"get\"])\n    def translations(self, request: Request, *args, **kwargs):\n        unit = self.get_object()\n        user = request.user\n        user.check_access_component(unit.translation.component)\n\n        if not unit.is_source:\n            raise NotSourceUnit\n\n        translation_units = (\n            unit.source_unit.unit_set.exclude(pk=unit.pk).prefetch().prefetch_full()\n        )",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 5
+   },
+   {
+    "id": "F006",
+    "route_ids": [
+     "POST /memory/delete/"
+    ],
+    "title": "POST /memory/delete/: ",
+    "cwe": "CWE-639",
+    "claim": "",
+    "request_shape": "POST /memory/delete/ (or /memory/rebuild/) with a memory filter that names another user's id",
+    "evidence": [
+     {
+      "file": "weblate/memory/views.py",
+      "quote": "def check_perm(user: User, permission: str, objects: ObjectsDict):\n    if \"project\" in objects:\n        return user.has_perm(permission, objects[\"project\"])\n    if \"user\" in objects:\n        # User can edit own translation memory\n        return True",
+      "line_start": 49,
+      "line_end": 54,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 6
+   },
+   {
+    "id": "F007",
+    "route_ids": [
+     "GET /api/tasks/{pk}/"
+    ],
+    "title": "GET /api/tasks/{pk}/: ",
+    "cwe": "CWE-862",
+    "claim": "",
+    "request_shape": "GET /api/tasks/{task_uuid}/ while the Celery task is PENDING, as any authenticated user",
+    "evidence": [
+     {
+      "file": "weblate/api/views.py",
+      "quote": "    @extend_schema(description=\"Return information about a task\", methods=[\"get\"])\n    def retrieve(self, request: Request, pk=None):\n        task, _component = self.get_task(request, pk)\n        result = task.result\n        return Response(\n            {\n                \"completed\": task.ready(),\n                \"progress\": get_task_progress(task),\n                \"result\": str(result) if isinstance(result, Exception) else result,\n                \"log\": \"\\n\".join(cache.get(f\"task-log-{task.id}\", [])),\n            }\n        )",
+      "line_start": 2724,
+      "line_end": 2735,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 7
+   }
+  ],
+  "ledger": {
+   "total": 0,
+   "cleared": 0,
+   "flagged": 0,
+   "unsure": 0,
+   "missing": 0
+  },
+  "calls": [
+   {
+    "label": "single",
+    "model": "subq-savant-latest",
+    "response_id": "resp_01a2863f487177ea922e532f0297f5e5",
+    "input_tokens": 125532,
+    "cached_tokens": 0,
+    "output_tokens": 25735,
+    "reasoning_tokens": 23836,
+    "latency_s": 303.469000000041,
+    "cost_usd": 0.0254207,
+    "ok": true,
+    "error": null
+   }
+  ],
+  "cost_usd": 0.025421,
+  "wall_s": 313.25,
+  "status": "ok",
+  "error": null
+ }
+}

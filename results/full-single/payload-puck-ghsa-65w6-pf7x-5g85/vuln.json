@@ -1,0 +1,369 @@
+{
+ "case": {
+  "id": "payload-puck-ghsa-65w6-pf7x-5g85",
+  "repo": "https://github.com/delmaredigital/payload-puck",
+  "language": "typescript",
+  "framework": "payload",
+  "vulnerable_commit": "7abe44499cf11c4d007e686a4c8cc7ed35cbf0e4",
+  "fixed_commit": "9148201c6bbfa140d44546438027a2f8a70f79a4",
+  "advisory_url": "https://github.com/advisories/GHSA-65w6-pf7x-5g85",
+  "fix_url": "https://github.com/delmaredigital/payload-puck/commit/9148201c6bbfa140d44546438027a2f8a70f79a4",
+  "affected_routes": [
+   "GET /api/puck/{collection}",
+   "POST /api/puck/{collection}",
+   "GET /api/puck/{collection}/{id}",
+   "PATCH /api/puck/{collection}/{id}",
+   "DELETE /api/puck/{collection}/{id}",
+   "GET /api/puck/{collection}/{id}/versions",
+   "POST /api/puck/{collection}/{id}/restore"
+  ],
+  "root_files": [
+   "src/endpoints/index.ts"
+  ],
+  "expected_cwes": [
+   "CWE-862",
+   "CWE-863"
+  ]
+ },
+ "kind": "vuln",
+ "run": {
+  "run_id": "payload-puck-ghsa-65w6-pf7x-5g85-vuln",
+  "arm": "full-single",
+  "repo": "https://github.com/delmaredigital/payload-puck",
+  "commit": "7abe44499cf11c4d007e686a4c8cc7ed35cbf0e4",
+  "pack": {
+   "repo": "https://github.com/delmaredigital/payload-puck",
+   "commit": "7abe44499cf11c4d007e686a4c8cc7ed35cbf0e4",
+   "tier": 1,
+   "files": 220,
+   "total_tokens": 315019,
+   "dropped": {
+    "ext": 16,
+    "docs": 12,
+    "vendored": 1
+   },
+   "over_budget": false,
+   "unmatched_files": [],
+   "unmatched_done": false
+  },
+  "auth_model": null,
+  "routes": [],
+  "verdicts": [],
+  "findings": [
+   {
+    "id": "F001",
+    "route_ids": [
+     "DELETE /api/puck/:collection/:id"
+    ],
+    "title": "DELETE /api/puck/:collection/:id: The handler validates only that the collection is configured.",
+    "cwe": "CWE-862",
+    "claim": "The handler validates only that the collection is configured. It never checks req.user or calls a permission hook, and req.payload.delete uses Payload's local API (overrideAccess defaults true), so an anonymous caller can delete any document by ID in pages or any other configured Puck collection.",
+    "request_shape": "DELETE /api/puck/{collection}/{id} with no credentials.",
+    "evidence": [
+     {
+      "file": "src/endpoints/index.ts",
+      "quote": "export function createDeleteHandler(options: PuckEndpointOptions): PayloadHandler {\n  const { collections } = options\n\n  return async (req) => {\n    try {\n      const collection = req.routeParams?.collection as string\n      const id = req.routeParams?.id as string\n\n      if (!collections.includes(collection)) {\n        return Response.json(\n          { error: `Collection '${collection}' is not configured for Puck` },\n          { status: 400 }\n        )\n      }\n\n      await req.payload.delete({\n        collection: collection as CollectionSlug,\n        id,\n      })",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 1
+   },
+   {
+    "id": "F002",
+    "route_ids": [
+     "PATCH /api/puck/:collection/:id"
+    ],
+    "title": "PATCH /api/puck/:collection/:id: The handler checks only the collection slug, not the caller.",
+    "cwe": "CWE-862",
+    "claim": "The handler checks only the collection slug, not the caller. An anonymous request can update any document, including publishing it by sending _status: 'published', because the subsequent payload.update runs with local-API access and bypasses collection access rules.",
+    "request_shape": "PATCH /api/puck/{collection}/{id} with JSON body containing arbitrary fields, e.g. {_status: 'published'}.",
+    "evidence": [
+     {
+      "file": "src/endpoints/index.ts",
+      "quote": "export function createUpdateHandler(options: PuckEndpointOptions): PayloadHandler {\n  const { collections } = options\n\n  return async (req) => {\n    try {\n      const collection = req.routeParams?.collection as string\n      const id = req.routeParams?.id as string\n\n      if (!collections.includes(collection)) {\n        return Response.json(\n          { error: `Collection '${collection}' is not configured for Puck` },\n          { status: 400 }\n        )\n      }\n\n      const body = await req.json?.()\n      const { _status, _locale, swapHomepage, ...data } = body || {}\n      let locale = resolveLocale(req, _locale);\n      const referrer = req.headers.get('referer');\n      if(referrer && !locale){\n          const { searchParams } = new URL(referrer);\n          locale = searchParams.get('locale') || undefined;\n      }\n\n      // Determine if this is a publish or draft save\n      const shouldPublish = _status === 'published'\n\n      // Handle homepage swap if requested\n      // When swapHomepage is true and isHomepage is being set to true,\n      // we need to unset the current homepage first\n      if (swapHomepage && data.isHomepage === true) {\n        // Find the current homepage\n        const existingHomepage = await req.payload.find({\n          collection: collection as CollectionSlug,\n          where: {\n            and: [\n              { isHomepage: { equals: true } },\n              { id: { not_equals: id } },\n            ],\n          },\n          limit: 1,\n          depth: 0,\n          ...(locale ? { locale: locale.toString() } : {}),\n        })\n\n        // Unset the existing homepage if found\n        if (existingHomepage.docs.length > 0) {\n          const existingId = String(existingHomepage.docs[0].id)\n          await unsetHomepage(req.payload, collection, existingId, locale)\n        }\n      }\n\n      const doc = await req.payload.update({",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 2
+   },
+   {
+    "id": "F003",
+    "route_ids": [
+     "POST /api/puck/:collection"
+    ],
+    "title": "POST /api/puck/:collection: The handler validates only the collection slug.",
+    "cwe": "CWE-862",
+    "claim": "The handler validates only the collection slug. An anonymous caller can create documents in any configured Puck collection because there is no req.user check and payload.create uses the local API, bypassing collection create access.",
+    "request_shape": "POST /api/puck/{collection} with a JSON document body.",
+    "evidence": [
+     {
+      "file": "src/endpoints/index.ts",
+      "quote": "export function createCreateHandler(options: PuckEndpointOptions): PayloadHandler {\n  const { collections } = options\n\n  return async (req) => {\n    try {\n      const collection = req.routeParams?.collection as string\n\n      if (!collections.includes(collection)) {\n        return Response.json(\n          { error: `Collection '${collection}' is not configured for Puck` },\n          { status: 400 }\n        )\n      }\n\n      const body = await req.json?.()\n      const { _locale, ...data } = body || {}\n      let locale = resolveLocale(req, _locale)\n      const referrer = req.headers.get('referer');\n      if(referrer && !locale){\n          const { searchParams } = new URL(referrer);\n          locale = searchParams.get('locale') || undefined;\n      }\n\n      const doc = await req.payload.create({",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 3
+   },
+   {
+    "id": "F004",
+    "route_ids": [
+     "GET /api/puck/:collection/:id"
+    ],
+    "title": "GET /api/puck/:collection/:id: The handler checks only that the collection is configured.",
+    "cwe": "CWE-862",
+    "claim": "The handler checks only that the collection is configured. An anonymous caller can read any document by ID, including drafts, because there is no req.user check and findByID uses the local API with draft: true.",
+    "request_shape": "GET /api/puck/{collection}/{id} with no credentials.",
+    "evidence": [
+     {
+      "file": "src/endpoints/index.ts",
+      "quote": "export function createGetHandler(options: PuckEndpointOptions): PayloadHandler {\n  const { collections } = options\n\n  return async (req) => {\n    try {\n      const collection = req.routeParams?.collection as string\n      const id = req.routeParams?.id as string\n\n      if (!collections.includes(collection)) {\n        return Response.json(\n          { error: `Collection '${collection}' is not configured for Puck` },\n          { status: 400 }\n        )\n      }\n      const body = await req.json?.()\n      const { _locale } = body || {}\n      const locale = resolveLocale(req, _locale)\n\n      const doc = await req.payload.findByID({",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 4
+   },
+   {
+    "id": "F005",
+    "route_ids": [
+     "GET /api/puck/:collection"
+    ],
+    "title": "GET /api/puck/:collection: The handler checks only the collection slug.",
+    "cwe": "CWE-862",
+    "claim": "The handler checks only the collection slug. An anonymous caller can list up to 100 documents, including drafts, from any configured Puck collection because there is no req.user check and payload.find uses the local API.",
+    "request_shape": "GET /api/puck/{collection} with no credentials.",
+    "evidence": [
+     {
+      "file": "src/endpoints/index.ts",
+      "quote": "export function createListHandler(options: PuckEndpointOptions): PayloadHandler {\n  const { collections } = options\n\n  return async (req) => {\n    try {\n      const collection = req.routeParams?.collection as string\n\n      if (!collections.includes(collection)) {\n        return Response.json(\n          { error: `Collection '${collection}' is not configured for Puck` },\n          { status: 400 }\n        )\n      }\n\n      const body = await req.json?.()\n      const { _locale } = body || {}\n      const locale = resolveLocale(req, _locale)\n\n      const result = await req.payload.find({",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 5
+   },
+   {
+    "id": "F006",
+    "route_ids": [
+     "GET /api/puck/:collection/:id/versions"
+    ],
+    "title": "GET /api/puck/:collection/:id/versions: The handler checks only the collection slug.",
+    "cwe": "CWE-862",
+    "claim": "The handler checks only the collection slug. An anonymous caller can read version history for any document ID because there is no req.user check and findVersions uses the local API.",
+    "request_shape": "GET /api/puck/{collection}/{id}/versions with no credentials.",
+    "evidence": [
+     {
+      "file": "src/endpoints/index.ts",
+      "quote": "export function createVersionsHandler(options: PuckEndpointOptions): PayloadHandler {\n  const { collections } = options\n\n  return async (req) => {\n      const locale = resolveLocale(req)\n    try {\n      const collection = req.routeParams?.collection as string\n      const id = req.routeParams?.id as string\n\n      if (!collections.includes(collection)) {\n        return Response.json(\n          { error: `Collection '${collection}' is not configured for Puck` },\n          { status: 400 }\n        )\n      }\n\n      const versions = await req.payload.findVersions({",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 6
+   },
+   {
+    "id": "F007",
+    "route_ids": [
+     "POST /api/puck/:collection/:id/restore"
+    ],
+    "title": "POST /api/puck/:collection/:id/restore: The handler checks only the collection slug.",
+    "cwe": "CWE-862",
+    "claim": "The handler checks only the collection slug. An anonymous caller can restore any version by supplying its versionId; the :id path parameter is read but never used, and restoreVersion runs through the local API.",
+    "request_shape": "POST /api/puck/{collection}/{id}/restore with JSON {versionId: '<version id>'}.",
+    "evidence": [
+     {
+      "file": "src/endpoints/index.ts",
+      "quote": "export function createRestoreHandler(options: PuckEndpointOptions): PayloadHandler {\n  const { collections } = options\n\n  return async (req) => {\n    try {\n      const collection = req.routeParams?.collection as string\n      const id = req.routeParams?.id as string\n\n      if (!collections.includes(collection)) {\n        return Response.json(\n          { error: `Collection '${collection}' is not configured for Puck` },\n          { status: 400 }\n        )\n      }\n\n      const body = await req.json?.()\n      const { versionId, locale } = body || {}\n\n      if (!versionId) {\n        return Response.json(\n          { error: 'Missing versionId in request body' },\n          { status: 400 }\n        )\n      }\n\n      const doc = await req.payload.restoreVersion({\n        collection: collection as CollectionSlug,\n        id: versionId,",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 7
+   },
+   {
+    "id": "F008",
+    "route_ids": [
+     "POST /api/puck/pages/:id/versions"
+    ],
+    "title": "POST /api/puck/pages/:id/versions: After authenticating and checking canEdit(user, id), the handler reads versionId from the\u2026",
+    "cwe": "CWE-639",
+    "claim": "After authenticating and checking canEdit(user, id), the handler reads versionId from the body and calls payload.restoreVersion with id: versionId. It never verifies that versionId belongs to page :id, so an editor allowed to edit page A can restore a version of page B by supplying B's version ID.",
+    "request_shape": "POST /api/puck/pages/{id}/versions with JSON {versionId: '<version of another page>'} using a session that can edit {id}.",
+    "evidence": [
+     {
+      "file": "src/api/createPuckApiRoutesVersions.ts",
+      "quote": "  async function POST(\n    request: NextRequest,\n    context: RouteHandlerWithIdContext\n  ): Promise<Response> {\n    try {\n      // Get page ID from params\n      const params = await context.params\n      const id = params.id\n\n      if (!id) {\n        return NextResponse.json(\n          { error: 'Page ID is required' },\n          { status: 400 }\n        )\n      }\n\n      // Authenticate\n      const authResult = await auth.authenticate(request)\n      if (!authResult.authenticated || !authResult.user) {\n        return NextResponse.json(\n          { error: authResult.error || 'Unauthorized' },\n          { status: 401 }\n        )\n      }\n\n      // Check edit permission\n      if (auth.canEdit) {\n        const permission = await auth.canEdit(authResult.user, id)\n        if (!permission.allowed) {\n          return NextResponse.json(\n            { error: permission.error || 'Forbidden' },\n            { status: 403 }\n          )\n        }\n      }\n\n      // Parse request body\n      const body = await request.json()\n      const { versionId } = body as { versionId: string }\n\n      if (!versionId) {\n        return NextResponse.json(\n          { error: 'Version ID is required' },\n          { status: 400 }\n        )\n      }\n\n      // Get Payload instance with provided config\n      const config = await payloadConfig\n      const payload = await getPayload({ config })\n\n      // Restore the version\n      const restoredDoc = await payload.restoreVersion({\n        collection,\n        id: versionId,",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 8
+   },
+   {
+    "id": "F009",
+    "route_ids": [
+     "PATCH /api/puck/pages/:id"
+    ],
+    "title": "PATCH /api/puck/pages/:id: Even when canEdit is configured, the handler checks only the target :id.",
+    "cwe": "CWE-639",
+    "claim": "Even when canEdit is configured, the handler checks only the target :id. If the body sets swapHomepage:true and isHomepage:true, it finds the existing homepage and calls payload.update on that other document without checking canEdit or canDelete for it, so an editor of one page can unset another page's homepage flag.",
+    "request_shape": "PATCH /api/puck/pages/{id} with JSON {isHomepage: true, swapHomepage: true} as a user allowed to edit {id} but not the current homepage.",
+    "evidence": [
+     {
+      "file": "src/api/createPuckApiRoutesWithId.ts",
+      "quote": "  async function PATCH(\n    request: NextRequest,\n    context: RouteHandlerWithIdContext\n  ): Promise<Response> {\n    try {\n      // Get page ID from params\n      const params = await context.params\n      const id = params.id\n\n      if (!id) {\n        return NextResponse.json(\n          { error: 'Page ID is required' },\n          { status: 400 }\n        )\n      }\n\n      // Authenticate\n      const authResult = await auth.authenticate(request)\n      if (!authResult.authenticated || !authResult.user) {\n        return NextResponse.json(\n          { error: authResult.error || 'Unauthorized' },\n          { status: 401 }\n        )\n      }\n\n      // Check edit permission\n      if (auth.canEdit) {\n        const permission = await auth.canEdit(authResult.user, id)\n        if (!permission.allowed) {\n          return NextResponse.json(\n            { error: permission.error || 'Forbidden' },\n            { status: 403 }\n          )\n        }\n      }\n\n      // Parse request body\n      const body = (await request.json()) as UpdatePageBody\n      const { puckData, title, slug, status: statusField, _status, draft, isHomepage, swapHomepage, folder, pageSegment } = body\n      // Accept both `status` and `_status` (editor sends `_status` per Payload convention)\n      const status = statusField || _status\n\n      // Check publish permission only if explicitly publishing\n      if (status === 'published') {\n        const canPublish = auth.canPublish || auth.canEdit\n        if (canPublish) {\n          const permission = await canPublish(authResult.user, id)\n          if (!permission.allowed) {\n            return NextResponse.json(\n              { error: permission.error || 'Not authorized to publish pages' },\n              { status: 403 }\n            )\n          }\n        }\n      }\n\n      // Get Payload instance with provided config\n      const config = await payloadConfig\n      const payload = await getPayload({ config })\n\n      // Handle homepage swap - if swapHomepage is true and isHomepage is being set,\n      // unset the existing homepage first\n      if (swapHomepage && isHomepage === true) {\n        const existingHomepage = await payload.find({\n          collection,\n          where: {\n            and: [\n              { isHomepage: { equals: true } },\n              { id: { not_equals: id } },\n            ],\n          },\n          limit: 1,\n          depth: 0,\n        })\n\n        if (existingHomepage.docs.length > 0) {\n          await payload.update({\n            collection,\n            id: existingHomepage.docs[0].id as string,\n            data: { isHomepage: false },\n            // Pass context to skip the uniqueness hook on this update\n            context: { skipIsHomepageHook: true },\n          })\n        }\n      }",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 9
+   },
+   {
+    "id": "F010",
+    "route_ids": [
+     "POST /api/puck/ai"
+    ],
+    "title": "POST /api/puck/ai: The handler's own comment says AI features are admin-only, but the only check is Boolean(\u2026",
+    "cwe": "CWE-863",
+    "claim": "The handler's own comment says AI features are admin-only, but the only check is Boolean(req.user). Any authenticated editor can invoke Puck AI, and configured tools execute with that user's Payload request, potentially querying collections the UI would not expose to them.",
+    "request_shape": "POST /api/puck/ai with a valid non-admin session and an AI chat body.",
+    "evidence": [
+     {
+      "file": "src/endpoints/ai.ts",
+      "quote": "export function createAiEndpointHandler(options: AiEndpointOptions = {}): PayloadHandler {\n  return async (req) => {\n    // 1. Require authentication - AI features are admin-only\n    if (!req.user) {\n      return Response.json({ error: 'Unauthorized' }, { status: 401 })\n    }",
+      "line_start": 100,
+      "line_end": 105,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 10
+   },
+   {
+    "id": "F011",
+    "route_ids": [
+     "GET /api/puck/pages"
+    ],
+    "title": "GET /api/puck/pages: Authentication is required, but the authorization check is `if (auth.canList)`.",
+    "cwe": "CWE-862",
+    "claim": "Authentication is required, but the authorization check is `if (auth.canList)`. When the hook is not configured (the documented default), any authenticated user reaches payload.find, which uses the local API and bypasses the Pages collection access rules, so a user from one tenant can list all pages.",
+    "request_shape": "GET /api/puck/pages?limit=100 as any authenticated user when canList is not supplied.",
+    "evidence": [
+     {
+      "file": "src/api/createPuckApiRoutes.ts",
+      "quote": "  async function GET(request: NextRequest, _context: RouteHandlerContext): Promise<Response> {\n    try {\n      // Authenticate\n      const authResult = await auth.authenticate(request)\n      if (!authResult.authenticated || !authResult.user) {\n        return NextResponse.json(\n          { error: authResult.error || 'Unauthorized' },\n          { status: 401 }\n        )\n      }\n\n      // Check list permission\n      if (auth.canList) {\n        const permission = await auth.canList(authResult.user)\n        if (!permission.allowed) {\n          return NextResponse.json(\n            { error: permission.error || 'Forbidden' },\n            { status: 403 }\n          )\n        }\n      }",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 11
+   },
+   {
+    "id": "F012",
+    "route_ids": [
+     "DELETE /api/puck/pages/:id"
+    ],
+    "title": "DELETE /api/puck/pages/:id: After authentication, the handler runs `if (auth.canDelete)` and then calls payload.delet\u2026",
+    "cwe": "CWE-862",
+    "claim": "After authentication, the handler runs `if (auth.canDelete)` and then calls payload.delete. If the app does not configure canDelete, any authenticated user can delete any page ID; the local API call also bypasses collection access.",
+    "request_shape": "DELETE /api/puck/pages/{id} as any authenticated user when canDelete is not supplied.",
+    "evidence": [
+     {
+      "file": "src/api/createPuckApiRoutesWithId.ts",
+      "quote": "  async function DELETE(\n    request: NextRequest,\n    context: RouteHandlerWithIdContext\n  ): Promise<Response> {\n    try {\n      // Get page ID from params\n      const params = await context.params\n      const id = params.id\n\n      if (!id) {\n        return NextResponse.json(\n          { error: 'Page ID is required' },\n          { status: 400 }\n        )\n      }\n\n      // Authenticate\n      const authResult = await auth.authenticate(request)\n      if (!authResult.authenticated || !authResult.user) {\n        return NextResponse.json(\n          { error: authResult.error || 'Unauthorized' },\n          { status: 401 }\n        )\n      }\n\n      // Check delete permission\n      if (auth.canDelete) {\n        const permission = await auth.canDelete(authResult.user, id)\n        if (!permission.allowed) {\n          return NextResponse.json(\n            { error: permission.error || 'Forbidden' },\n            { status: 403 }\n          )\n        }\n      }\n\n      // Get Payload instance with provided config\n      const config = await payloadConfig\n      const payload = await getPayload({ config })\n\n      await payload.delete({\n        collection,\n        id,\n      })",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 12
+   }
+  ],
+  "ledger": {
+   "total": 0,
+   "cleared": 0,
+   "flagged": 0,
+   "unsure": 0,
+   "missing": 0
+  },
+  "calls": [
+   {
+    "label": "single",
+    "model": "subq-savant-latest",
+    "response_id": "resp_01a28b0a6cb17e14b80b715472a37eb7",
+    "input_tokens": 323203,
+    "cached_tokens": 0,
+    "output_tokens": 25895,
+    "reasoning_tokens": 20558,
+    "latency_s": 256.875,
+    "cost_usd": 0.045267800000000004,
+    "ok": true,
+    "error": null
+   }
+  ],
+  "cost_usd": 0.045268,
+  "wall_s": 1085.28,
+  "status": "ok",
+  "error": null
+ }
+}

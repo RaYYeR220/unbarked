@@ -1,0 +1,272 @@
+{
+ "case": {
+  "id": "weblate-ghsa-wppc-7cq7-cgfv",
+  "repo": "https://github.com/WeblateOrg/weblate",
+  "language": "python",
+  "framework": "django-rest-framework",
+  "vulnerable_commit": "b49b70bea874648b66006c68c3f49988bc840dae",
+  "fixed_commit": "3f58f9a4152bc0cbdd6eff5954f9c7bc4d9f0af9",
+  "advisory_url": "https://github.com/WeblateOrg/weblate/security/advisories/GHSA-wppc-7cq7-cgfv",
+  "fix_url": "https://github.com/WeblateOrg/weblate/commit/3f58f9a4152bc0cbdd6eff5954f9c7bc4d9f0af9",
+  "affected_routes": [
+   "/api/addons/",
+   "/api/addons/{id}/"
+  ],
+  "root_files": [
+   "weblate/api/views.py"
+  ],
+  "expected_cwes": [
+   "CWE-862",
+   "CWE-200"
+  ]
+ },
+ "kind": "fixed",
+ "run": {
+  "run_id": "weblate-ghsa-wppc-7cq7-cgfv-fixed",
+  "arm": "full-single",
+  "repo": "https://github.com/WeblateOrg/weblate",
+  "commit": "3f58f9a4152bc0cbdd6eff5954f9c7bc4d9f0af9",
+  "pack": {
+   "repo": "https://github.com/WeblateOrg/weblate",
+   "commit": "3f58f9a4152bc0cbdd6eff5954f9c7bc4d9f0af9",
+   "tier": 1,
+   "files": 519,
+   "total_tokens": 882367,
+   "dropped": {
+    "symlink": 3,
+    "ext": 1454,
+    "vendored": 25,
+    "docs": 7,
+    "migration": 165,
+    "test": 154
+   },
+   "over_budget": false,
+   "unmatched_files": [],
+   "unmatched_done": false,
+   "reverified": true
+  },
+  "auth_model": null,
+  "routes": [],
+  "verdicts": [],
+  "findings": [
+   {
+    "id": "F001",
+    "route_ids": [
+     "POST /auto-translate/<object_path:path>/"
+    ],
+    "title": "POST /auto-translate/<object_path:path>/: AutoForm builds the source-component choices from every component of the translation's pr\u2026",
+    "cwe": "CWE-639",
+    "claim": "AutoForm builds the source-component choices from every component of the translation's project (plus every shared-TM component) without calling ComponentQuerySet.filter_access(), so a user who holds translation.auto on a translation can submit the primary key of a restricted component of the same project. AutoTranslate.process_others() only re-checks shared-TM contribution and source language before copying that component's translated strings into the caller's translation, where they become readable; with fewer than 30 components the restricted component's name is also rendered in the dropdown.",
+    "request_shape": "POST /auto-translate/<project>/<component>/<language>/ with auto_source=others&component=<restricted component pk>&q=state:<translated&mode=translate (the same AutoForm is used by POST /api/translations/<project>/<component>/<language>/autotranslate/)",
+    "evidence": [
+     {
+      "file": "weblate/trans/forms.py",
+      "quote": "        if isinstance(obj, Component):\n            self.components = obj.project.component_set.filter(\n                source_language=obj.source_language\n            ) | Component.objects.filter(\n                source_language_id=obj.source_language_id,\n                project__contribute_shared_tm=True,\n            ).exclude(project=obj.project)",
+      "line_start": 1022,
+      "line_end": 1028,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 1
+   },
+   {
+    "id": "F002",
+    "route_ids": [
+     "POST /access/<project>/remove/"
+    ],
+    "title": "POST /access/<project>/remove/: Authorization is checked only against the project in the URL (project.permissions via che\u2026",
+    "cwe": "CWE-639",
+    "claim": "Authorization is checked only against the project in the URL (project.permissions via check_user_form). The target comes from UserManageForm, an unrestricted user lookup, and for any target with is_bot the view calls remove_user(), which deactivates the account, clears its groups and deletes its API tokens globally. A manager of one project can therefore destroy project tokens or other bot accounts belonging to unrelated projects.",
+    "request_shape": "POST /access/<project-slug>/remove/ with form field user=<bot username or e-mail>",
+    "evidence": [
+     {
+      "file": "weblate/trans/views/acl.py",
+      "quote": "def delete_user(request: AuthenticatedHttpRequest, project):\n    \"\"\"Remove user from a project.\"\"\"\n    obj, form = check_user_form(\n        request,\n        project,\n    )\n    redirect_url = \"\"\n\n    if form is not None:\n        user = form.cleaned_data[\"user\"]\n        if request.user == user:\n            messages.error(request, gettext(\"You can not remove yourself!\"))\n        else:\n            if user.is_bot:\n                redirect_url = \"#api\"\n                remove_user(user, request)",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 2
+   },
+   {
+    "id": "F003",
+    "route_ids": [
+     "GET /api/projects/<slug>/changes/"
+    ],
+    "title": "GET /api/projects/<slug>/changes/: The action reads obj.change_set directly, so ChangeQuerySet.filter_components() (used by \u2026",
+    "cwe": "CWE-863",
+    "claim": "The action reads obj.change_set directly, so ChangeQuerySet.filter_components() (used by Change.objects.last_changes() in the general changes API and web views) is never applied. A user who is allowed into the project but not into one of its restricted components receives change rows for it, including the translated text in target/old and a unit hyperlink.",
+    "request_shape": "GET /api/projects/<project-slug>/changes/ with any token or session of a user who can access the project",
+    "evidence": [
+     {
+      "file": "weblate/api/views.py",
+      "quote": "    @extend_schema(description=\"Return a list of project changes.\", methods=[\"get\"])\n    @action(detail=True, methods=[\"get\"])\n    def changes(self, request: Request, **kwargs):\n        obj = self.get_object()\n\n        queryset = obj.change_set.prefetch().order()\n        queryset = ChangesFilterBackend().filter_queryset(request, queryset, self)\n        page = self.paginate_queryset(queryset)\n\n        serializer = ChangeSerializer(page, many=True, context={\"request\": request})\n\n        return self.get_paginated_response(serializer.data)",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 3
+   },
+   {
+    "id": "F004",
+    "route_ids": [
+     "GET /translate/<object_path:path>/"
+    ],
+    "title": "GET /translate/<object_path:path>/: get_other_units() queries all units of the project and language without filter_access() o\u2026",
+    "cwe": "CWE-863",
+    "claim": "get_other_units() queries all units of the project and language without filter_access() or restricted-component filtering, and the result (source, target and links) is rendered in the translation editor for any signed-in user who can read the edited unit. Strings from restricted components of the same project therefore leak to users who are not entitled to them.",
+    "request_shape": "GET /translate/<project>/<component>/<language>/?q=... as an authenticated user with access to one component only",
+    "evidence": [
+     {
+      "file": "weblate/trans/views/edit.py",
+      "quote": "        base = (\n            Unit.objects.filter(\n                translation__component__project=component.project,\n                translation__language=translation.language,\n            )\n            .annotate(matches_current=Count(\"id\", filter=match))\n            .prefetch()\n            .prefetch_source()\n            .order_by(\"-matches_current\")\n        )",
+      "line_start": 135,
+      "line_end": 144,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 4
+   },
+   {
+    "id": "F005",
+    "route_ids": [
+     "POST /create/component/vcs/"
+    ],
+    "title": "POST /create/component/vcs/: duplicate_existing_component is taken straight from request.GET and the hidden source_com\u2026",
+    "cwe": "CWE-639",
+    "claim": "duplicate_existing_component is taken straight from request.GET and the hidden source_component field's queryset is set to Component.objects.filter(pk=...) without filter_access(), so any signed-in user who may create a component can reference a private component. form_valid() then copies its agreement, merge_style and all commit-message templates into the new component, which the attacker can read in their own component's settings afterwards.",
+    "request_shape": "GET /create/component/vcs/?source_component=<victim pk> followed by POST of the create stage with hidden field source_component=<victim pk>",
+    "evidence": [
+     {
+      "file": "weblate/trans/views/create.py",
+      "quote": "        if \"source_component\" in form.fields and self.duplicate_existing_component:\n            self.components = Component.objects.filter(\n                pk=self.duplicate_existing_component\n            )\n            form.fields[\"source_component\"].queryset = self.components\n            form.initial[\"source_component\"] = self.duplicate_existing_component",
+      "line_start": 343,
+      "line_end": 348,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 5
+   },
+   {
+    "id": "F006",
+    "route_ids": [
+     "POST /hooks/<service>/"
+    ],
+    "title": "POST /hooks/<service>/: ServiceHookView sets authentication_classes = [] and AllowAny and trusts the JSON payload\u2026",
+    "cwe": "CWE-862",
+    "claim": "ServiceHookView sets authentication_classes = [] and AllowAny and trusts the JSON payload to select components. Anyone can post a forged GitHub/GitLab-style payload with a repository full name; matching falls back to repo__iendswith, so a guessed owner/name selects private components. The response discloses their full slugs ('Update triggered: ...') and the request queues repository updates and change-log entries for them.",
+    "request_shape": "POST /hooks/github/ with {\"repository\": {\"owner\": {\"login\": \"owner\"}, \"name\": \"repo\", \"url\": \"https://github.com/owner/repo\"}, \"ref\": \"refs/heads/main\"}",
+    "evidence": [
+     {
+      "file": "weblate/trans/views/hooks.py",
+      "quote": "        repo_components = Component.objects.filter(spfilter)\n\n        if not repo_components.exists() and validate_full_name(full_name):\n            # Fall back to endswith matching if repository full name is reasonable\n            repo_components = Component.objects.filter(\n                Q(repo__iendswith=full_name)\n                | Q(repo__iendswith=f\"{full_name}/\")\n                | Q(repo__iendswith=f\"{full_name}.git\")\n            )",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 6
+   },
+   {
+    "id": "F007",
+    "route_ids": [
+     "GET /projects/<object_path:path>/"
+    ],
+    "title": "GET /projects/<object_path:path>/: show_project_language() paginates obj.translation_set, and ProjectLanguage.translation_se\u2026",
+    "cwe": "CWE-863",
+    "claim": "show_project_language() paginates obj.translation_set, and ProjectLanguage.translation_set only filters by project (and shared links), never by component restriction. A user admitted to the project but not to a restricted component sees its translation name and statistics in the listing, while the project page itself uses get_child_components_access(user) to hide it.",
+    "request_shape": "GET /projects/<project>/-/<language>/ as a user with project access but no permission on a restricted component",
+    "evidence": [
+     {
+      "file": "weblate/trans/views/basic.py",
+      "quote": "    translations = translation_prefetch_tasks(\n        get_paginator(\n            request,\n            obj.translation_set,\n            stats=True,\n            sort_by=request.GET.get(\"sort_by\"),\n        )\n    )",
+      "line_start": 242,
+      "line_end": 249,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 7
+   },
+   {
+    "id": "F008",
+    "route_ids": [
+     "GET /api/users/<username>/statistics/"
+    ],
+    "title": "GET /api/users/<username>/statistics/: Unlike the sibling notifications actions, statistics() performs no perm_check(); UserView\u2026",
+    "cwe": "CWE-862",
+    "claim": "Unlike the sibling notifications actions, statistics() performs no perm_check(); UserViewSet.get_queryset() returns every user to any authenticated user, so anyone logged in can read another account's translation/suggestion/upload/comment counters and language count.",
+    "request_shape": "GET /api/users/<victim-username>/statistics/ with any authenticated session or token",
+    "evidence": [
+     {
+      "file": "weblate/api/views.py",
+      "quote": "    @action(\n        detail=True,\n        methods=[\"get\"],\n        renderer_classes=(*api_settings.DEFAULT_RENDERER_CLASSES, FlatJsonRenderer),\n    )\n    def statistics(self, request: Request, **kwargs):\n        obj = self.get_object()\n\n        serializer = UserStatisticsSerializer(obj, context={\"request\": request})\n\n        return Response(serializer.data)",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 8
+   }
+  ],
+  "ledger": {
+   "total": 0,
+   "cleared": 0,
+   "flagged": 0,
+   "unsure": 0,
+   "missing": 0
+  },
+  "calls": [
+   {
+    "label": "single",
+    "model": "subq-savant-latest",
+    "response_id": "resp_01a285fe17ac756cbd7ac48feab0275c",
+    "input_tokens": 937006,
+    "cached_tokens": 0,
+    "output_tokens": 50999,
+    "reasoning_tokens": 48398,
+    "latency_s": 309.655999999959,
+    "cost_usd": 0.1192001,
+    "ok": true,
+    "error": null
+   }
+  ],
+  "cost_usd": 0.1192,
+  "wall_s": 309.8,
+  "status": "ok",
+  "error": null
+ }
+}

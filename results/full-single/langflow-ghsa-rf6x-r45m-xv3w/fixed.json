@@ -1,0 +1,102 @@
+{
+ "case": {
+  "id": "langflow-ghsa-rf6x-r45m-xv3w",
+  "repo": "https://github.com/langflow-ai/langflow",
+  "language": "python",
+  "framework": "fastapi",
+  "vulnerable_commit": "36eea7ee9db1ce6119dfd85364f870a219ea2f7c",
+  "fixed_commit": "fdc1b3b1448ff3317d73d3e769a6c4a1717f74d7",
+  "advisory_url": "https://github.com/langflow-ai/langflow/security/advisories/GHSA-rf6x-r45m-xv3w",
+  "fix_url": "https://github.com/langflow-ai/langflow/commit/fdc1b3b1448ff3317d73d3e769a6c4a1717f74d7",
+  "affected_routes": [
+   "DELETE /api/v1/api_key/{api_key_id}"
+  ],
+  "root_files": [
+   "src/backend/base/langflow/api/v1/api_key.py",
+   "src/backend/base/langflow/services/database/models/api_key/crud.py"
+  ],
+  "expected_cwes": [
+   "CWE-639"
+  ]
+ },
+ "kind": "fixed",
+ "run": {
+  "run_id": "langflow-ghsa-rf6x-r45m-xv3w-fixed",
+  "arm": "full-single",
+  "repo": "https://github.com/langflow-ai/langflow",
+  "commit": "fdc1b3b1448ff3317d73d3e769a6c4a1717f74d7",
+  "pack": {
+   "repo": "https://github.com/langflow-ai/langflow",
+   "commit": "fdc1b3b1448ff3317d73d3e769a6c4a1717f74d7",
+   "tier": 1,
+   "files": 2298,
+   "total_tokens": 3256008,
+   "dropped": {
+    "ext": 898,
+    "docs": 15,
+    "vendored": 18,
+    "test": 821,
+    "migration": 52
+   },
+   "over_budget": false,
+   "unmatched_files": [],
+   "unmatched_done": false,
+   "reverified": true
+  },
+  "auth_model": null,
+  "routes": [],
+  "verdicts": [],
+  "findings": [
+   {
+    "id": "F001",
+    "route_ids": [
+     "POST /build/{flow_id}/flow"
+    ],
+    "title": "POST /build/{flow_id}/flow: build_flow resolves the flow with session.get(Flow, flow_id) and never compares flow.user\u2026",
+    "cwe": "CWE-639",
+    "claim": "build_flow resolves the flow with session.get(Flow, flow_id) and never compares flow.user_id to current_user.id. The build then loads the flow from the database and streams its events under a job_id handed back to the caller, so an ordinary authenticated user can execute another tenant's flow and read its outputs.",
+    "request_shape": "POST /api/v1/build/{victim_flow_uuid}/flow with a valid session cookie (empty body is enough); the response returns {\"job_id\": ...} and GET /api/v1/build/{job_id}/events then streams the victim flow's execution events.",
+    "evidence": [
+     {
+      "file": "src/backend/base/langflow/api/v1/chat.py",
+      "quote": "        flow = await session.get(Flow, flow_id)\n        if not flow:\n            raise HTTPException(status_code=404, detail=f\"Flow with id {flow_id} not found\")",
+      "line_start": 173,
+      "line_end": 175,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 1
+   }
+  ],
+  "ledger": {
+   "total": 0,
+   "cleared": 0,
+   "flagged": 0,
+   "unsure": 0,
+   "missing": 0
+  },
+  "calls": [
+   {
+    "label": "single",
+    "model": "subq-savant-latest",
+    "response_id": "resp_01a285fd86037bf09f63a5c3d9b931b1",
+    "input_tokens": 2867220,
+    "cached_tokens": 0,
+    "output_tokens": 27353,
+    "reasoning_tokens": 27092,
+    "latency_s": 376.7030000000959,
+    "cost_usd": 0.3003985,
+    "ok": true,
+    "error": null
+   }
+  ],
+  "cost_usd": 0.300399,
+  "wall_s": 528.22,
+  "status": "ok",
+  "error": null
+ }
+}

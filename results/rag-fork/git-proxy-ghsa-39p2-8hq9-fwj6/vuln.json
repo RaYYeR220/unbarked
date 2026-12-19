@@ -1,0 +1,3608 @@
+{
+ "case": {
+  "id": "git-proxy-ghsa-39p2-8hq9-fwj6",
+  "repo": "https://github.com/finos/git-proxy",
+  "language": "typescript",
+  "framework": "express",
+  "vulnerable_commit": "d4d9239a76d1e14d3db7a3ba1b9fd70959ad8678",
+  "fixed_commit": "12fce21a18b86f7637b61dbe25e788528cc6ea93",
+  "advisory_url": "https://github.com/finos/git-proxy/security/advisories/GHSA-39p2-8hq9-fwj6",
+  "fix_url": "https://github.com/finos/git-proxy/commit/a620a2f33c39c78e01783a274580bf822af3cc3a",
+  "affected_routes": [
+   "POST /:owner/:repo.git/git-receive-pack"
+  ],
+  "root_files": [
+   "src/proxy/chain.ts",
+   "src/proxy/processors/push-action/getDiff.ts",
+   "src/proxy/processors/push-action/parsePush.ts",
+   "src/proxy/processors/push-action/index.ts",
+   "src/proxy/routes/index.ts"
+  ],
+  "expected_cwes": [
+   "CWE-285",
+   "CWE-862"
+  ]
+ },
+ "kind": "vuln",
+ "run": {
+  "run_id": "git-proxy-ghsa-39p2-8hq9-fwj6-vuln",
+  "arm": "rag-fork",
+  "repo": "https://github.com/finos/git-proxy",
+  "commit": "d4d9239a76d1e14d3db7a3ba1b9fd70959ad8678",
+  "pack": {
+   "repo": "https://github.com/finos/git-proxy",
+   "commit": "d4d9239a76d1e14d3db7a3ba1b9fd70959ad8678",
+   "tier": 1,
+   "files": 208,
+   "total_tokens": 131652,
+   "dropped": {
+    "ext": 103,
+    "test": 55,
+    "vendored": 4
+   },
+   "over_budget": false,
+   "unmatched_files": [
+    "src/index.tsx",
+    "src/service/index.js",
+    "src/proxy/index.ts",
+    "experimental/license-inventory/src/app.ts"
+   ],
+   "unmatched_done": true
+  },
+  "auth_model": {
+   "principals": [
+    "anonymous visitor",
+    "authenticated user via Passport session (local, Active Directory, or OIDC)",
+    "API caller authenticated by JWT bearer token",
+    "admin user (`user.admin === true`)",
+    "repository contributor (`users.canPush`)",
+    "repository reviewer/authoriser (`users.canAuthorise`)",
+    "Git client / push author identified by commit committer and mapped `gitAccount`",
+    "UI visitor subject to client-side `uiRouteAuth` rules"
+   ],
+   "roles": [
+    "admin",
+    "canPush",
+    "canAuthorise",
+    "Active Directory `userGroup`",
+    "Active Directory `adminGroup`",
+    "JWT role mapping keys such as `admin`",
+    "UI route rule flags `loginRequired` and `adminOnly`",
+    "push authorization states `authorised`, `rejected`, `canceled` (state, not principal role)"
+   ],
+   "ownership": "Records are tied to principals through a small set of fields rather than tenants or workspaces. `User` records carry `username`, `email`, `gitAccount`, `admin`, and `oidcId`; a push `Action` carries `repoName` and `user` (the commit committer/git account). Repo documents carry `users.canPush` and `users.canAuthorise` string arrays, which are the main ACL. Push approval/rejection resolves the push's repo and checks the caller against `canAuthorise`; cancellation checks `canPush` or `canAuthorise`. Admins are global (`user.admin`) and can manage repos/users and bypass the self-approval check, though repo ACL checks still apply in push routes. There is no per-owner scoping on list/read APIs: authenticated (or, when JWT auth is disabled, anonymous) callers can list all pushes, repos, and users. UI route visibility is path-pattern based via `uiRouteAuth`, not record ownership.",
+   "guards": [
+    {
+     "name": "passport.session()",
+     "kind": "dependency",
+     "enforces": "Loads the Passport session principal onto `req.user` for browser and API session authentication.",
+     "evidence": [
+      {
+       "file": "src/service/index.js",
+       "quote": "  app.use(passport.session());",
+       "line_start": 52,
+       "line_end": 52,
+       "verified": true
+      }
+     ]
+    },
+    {
+     "name": "jwtAuthHandler",
+     "kind": "middleware",
+     "enforces": "If API JWT auth is enabled, allows either an authenticated Passport session or a Bearer JWT, validates the JWT, assigns roles, and otherwise passes the request through.",
+     "evidence": [
+      {
+       "file": "src/service/passport/jwtAuthHandler.js",
+       "quote": "      if (req.isAuthenticated()) {\n          return next();\n      }",
+       "line_start": 20,
+       "line_end": 22,
+       "verified": true
+      }
+     ]
+    },
+    {
+     "name": "validateJwt",
+     "kind": "helper",
+     "enforces": "Validates JWT signature using OIDC JWKS, restricts to RS256, and checks issuer, audience, and authorized party (`azp`) against client ID.",
+     "evidence": [
+      {
+       "file": "src/service/passport/jwtUtils.js",
+       "quote": "      const verifiedPayload = jwt.verify(token, pubKey, {\n          algorithms: [\"RS256\"],\n          issuer: authorityUrl,\n          audience: expectedAudience,\n      });",
+       "line_start": 43,
+       "line_end": 47,
+       "verified": true
+      }
+     ]
+    },
+    {
+     "name": "assignRoles",
+     "kind": "policy",
+     "enforces": "Maps configured JWT claim/value pairs onto user role flags such as `admin`.",
+     "evidence": [
+      {
+       "file": "src/service/passport/jwtUtils.js",
+       "quote": "            if (payload[claim] && payload[claim] === value) {\n                user[role] = true;\n            }",
+       "line_start": 79,
+       "line_end": 81,
+       "verified": true
+      }
+     ]
+    },
+    {
+     "name": "RouteGuard",
+     "kind": "middleware",
+     "enforces": "Client-side React route guard that applies `uiRouteAuth` rules by regex path: redirects unauthenticated users to `/login` and non-admin users to `/not-authorized` when `adminOnly` is set.",
+     "evidence": [
+      {
+       "file": "src/ui/components/RouteGuard/RouteGuard.tsx",
+       "quote": "  if (adminOnly && !user?.admin) {\n    return <Navigate to=\"/not-authorized\" />;\n  }",
+       "line_start": 50,
+       "line_end": 52,
+       "verified": true
+      }
+     ]
+    },
+    {
+     "name": "canUserApproveRejectPush",
+     "kind": "helper",
+     "enforces": "For a push ID, resolves the push's repository and checks whether the user may approve/reject on that repo.",
+     "evidence": [
+      {
+       "file": "src/db/file/pushes.ts",
+       "quote": "    const repoName = trimTrailingDotGit(action.repoName);\n    const isAllowed = await repo.canUserApproveRejectPushRepo(repoName, user);",
+       "line_start": 148,
+       "line_end": 149,
+       "verified": true
+      }
+     ]
+    },
+    {
+     "name": "canUserApproveRejectPushRepo",
+     "kind": "helper",
+     "enforces": "Requires the user to be listed in the repository's `users.canAuthorise` ACL.",
+     "evidence": [
+      {
+       "file": "src/db/file/repo.ts",
+       "quote": "    if (repo.users.canAuthorise.includes(user)) {",
+       "line_start": 232,
+       "line_end": 232,
+       "verified": true
+      }
+     ]
+    },
+    {
+     "name": "canUserCancelPush",
+     "kind": "helper",
+     "enforces": "For a push ID, checks whether the user is allowed to push to the repo, which covers both `canPush` and `canAuthorise`.",
+     "evidence": [
+      {
+       "file": "src/db/file/pushes.ts",
+       "quote": "    const isAllowed = await repo.isUserPushAllowed(repoName, user);",
+       "line_start": 126,
+       "line_end": 126,
+       "verified": true
+      }
+     ]
+    },
+    {
+     "name": "isUserPushAllowed",
+     "kind": "helper",
+     "enforces": "Allows a user when they are in either the repository's `canPush` or `canAuthorise` ACL.",
+     "evidence": [
+      {
+       "file": "src/db/file/repo.ts",
+       "quote": "    if (repo.users.canPush.includes(user) || repo.users.canAuthorise.includes(user)) {",
+       "line_start": 219,
+       "line_end": 219,
+       "verified": true
+      }
+     ]
+    },
+    {
+     "name": "checkUserPushPermission",
+     "kind": "middleware",
+     "enforces": "Proxy push-chain processor: maps the Git account to exactly one user and requires that user to have push permission on the repository.",
+     "evidence": [
+      {
+       "file": "src/proxy/processors/push-action/checkUserPushPermission.ts",
+       "quote": "    isUserAllowed = await isUserPushAllowed(repoName, user);",
+       "line_start": 25,
+       "line_end": 25,
+       "verified": true
+      }
+     ]
+    },
+    {
+     "name": "checkRepoInAuthorisedList",
+     "kind": "middleware",
+     "enforces": "Proxy chain processor: rejects repositories that are not in the configured/authorised repository list.",
+     "evidence": [
+      {
+       "file": "src/proxy/processors/push-action/checkRepoInAuthorisedList.ts",
+       "quote": "    step.setError(`Rejecting repo ${action.repo} not in the authorisedList`);",
+       "line_start": 36,
+       "line_end": 36,
+       "verified": true
+      }
+     ]
+    },
+    {
+     "name": "checkIfWaitingAuth",
+     "kind": "middleware",
+     "enforces": "Proxy push-chain processor: if a stored push record is already authorised, it replaces the action and sets `allowPush`.",
+     "evidence": [
+      {
+       "file": "src/proxy/processors/push-action/checkIfWaitingAuth.ts",
+       "quote": "        if (existingAction.authorised) {\n          action = existingAction;\n          action.setAllowPush();\n        }",
+       "line_start": 11,
+       "line_end": 14,
+       "verified": true
+      }
+     ]
+    }
+   ],
+   "route_patterns": [
+    {
+     "regex": "(?:router|app)\\.(get|post|patch|delete|use)\\(\\s*['\"]([^'\"]+)['\"]",
+     "globs": [
+      "src/service/**/*.js",
+      "src/proxy/**/*.ts",
+      "experimental/license-inventory/src/**/*.ts"
+     ],
+     "method_group": 1,
+     "path_group": 2,
+     "note": "Express router/app route or mount registration; method is the HTTP verb or `use`."
+    },
+    {
+     "regex": "<Route\\s+path=['\"]([^'\"]+)['\"]",
+     "globs": [
+      "src/**/*.tsx"
+     ],
+     "method_group": null,
+     "path_group": 1,
+     "note": "Static React Router `<Route path=\"...\">` registration."
+    },
+    {
+     "regex": "<Route\\s+path=\\{([^}]+)\\}",
+     "globs": [
+      "src/ui/layouts/Dashboard.tsx"
+     ],
+     "method_group": null,
+     "path_group": 1,
+     "note": "Dynamic React Router route mapper (`path={prop.path}`) expanding `dashboardRoutes`."
+    },
+    {
+     "regex": "path:\\s*['\"]([^'\"]+)['\"]",
+     "globs": [
+      "src/routes.tsx"
+     ],
+     "method_group": null,
+     "path_group": 1,
+     "note": "Route config object entries (`path: '/repo'`, etc.) consumed by the dashboard route mapper."
+    }
+   ],
+   "route_files": [
+    "src/index.tsx",
+    "src/routes.tsx",
+    "src/ui/layouts/Dashboard.tsx",
+    "src/service/index.js",
+    "src/service/routes/index.js",
+    "src/service/routes/auth.js",
+    "src/service/routes/config.js",
+    "src/service/routes/healthcheck.js",
+    "src/service/routes/home.js",
+    "src/service/routes/push.js",
+    "src/service/routes/repo.js",
+    "src/service/routes/users.js",
+    "src/proxy/index.ts",
+    "src/proxy/routes/index.ts",
+    "experimental/license-inventory/src/app.ts",
+    "experimental/license-inventory/src/routes/api/index.ts",
+    "experimental/license-inventory/src/routes/api/v0/index.ts",
+    "experimental/license-inventory/src/routes/api/v0/licenses.ts"
+   ],
+   "notes": "Express mounts `/api` (home), `/api/auth`, `/api/v1/healthcheck`, `/api/v1/push`, `/api/v1/repo`, `/api/v1/user`, and `/api/v1/config`; only push/repo/user are wrapped in `jwtAuthHandler()`. When no API JWT auth method is enabled, `jwtAuthHandler` calls `next()` for everyone, so API read endpoints are effectively public, and the config endpoint has no auth middleware at all. Admin checks on the server are repeated inline `req.user.admin` checks rather than a shared middleware. The React `RouteGuard` is client-side only; the Express app serves the static build to any visitor. The Git HTTP proxy is unauthenticated at the Express layer and runs the push/pull chain, where repo allow-listing and user push permission are checked; the pull chain only checks the authorised repo list. Push list/detail APIs are not scoped to the caller's repos or organizations."
+  },
+  "routes": [
+   {
+    "id": "R0001",
+    "method": "USE",
+    "path": "/v0",
+    "file": "experimental/license-inventory/src/routes/api/index.ts",
+    "line": 8,
+    "decl": "router.use('/v0', createV0Router(lds));"
+   },
+   {
+    "id": "R0002",
+    "method": "USE",
+    "path": "/licenses",
+    "file": "experimental/license-inventory/src/routes/api/v0/index.ts",
+    "line": 8,
+    "decl": "router.use('/licenses', createLicensesRouter(lds));"
+   },
+   {
+    "id": "R0003",
+    "method": "POST",
+    "path": "/",
+    "file": "experimental/license-inventory/src/routes/api/v0/licenses.ts",
+    "line": 13,
+    "decl": "router.post('/', async (req, res) => {"
+   },
+   {
+    "id": "R0004",
+    "method": "GET",
+    "path": "/:id",
+    "file": "experimental/license-inventory/src/routes/api/v0/licenses.ts",
+    "line": 35,
+    "decl": "router.get('/:id', async (req, res) => {"
+   },
+   {
+    "id": "R0005",
+    "method": "PATCH",
+    "path": "/:id",
+    "file": "experimental/license-inventory/src/routes/api/v0/licenses.ts",
+    "line": 60,
+    "decl": "router.patch('/:id', async (req, res) => {"
+   },
+   {
+    "id": "R0006",
+    "method": "DELETE",
+    "path": "/:id",
+    "file": "experimental/license-inventory/src/routes/api/v0/licenses.ts",
+    "line": 85,
+    "decl": "router.delete('/:id', async (req, res) => {"
+   },
+   {
+    "id": "R0007",
+    "method": "GET",
+    "path": "/",
+    "file": "experimental/license-inventory/src/routes/api/v0/licenses.ts",
+    "line": 106,
+    "decl": "router.get('/', async (req, res) => {"
+   },
+   {
+    "id": "R0008",
+    "method": "USE",
+    "path": "/",
+    "file": "src/proxy/routes/index.ts",
+    "line": 114,
+    "decl": "router.use("
+   },
+   {
+    "id": "R0009",
+    "method": null,
+    "path": "/repo",
+    "file": "src/routes.tsx",
+    "line": 35,
+    "decl": "path: '/repo',"
+   },
+   {
+    "id": "R0010",
+    "method": null,
+    "path": "/repo/:id",
+    "file": "src/routes.tsx",
+    "line": 43,
+    "decl": "path: '/repo/:id',"
+   },
+   {
+    "id": "R0011",
+    "method": null,
+    "path": "/push",
+    "file": "src/routes.tsx",
+    "line": 53,
+    "decl": "path: '/push',"
+   },
+   {
+    "id": "R0012",
+    "method": null,
+    "path": "/push/:id",
+    "file": "src/routes.tsx",
+    "line": 63,
+    "decl": "path: '/push/:id',"
+   },
+   {
+    "id": "R0013",
+    "method": null,
+    "path": "/profile",
+    "file": "src/routes.tsx",
+    "line": 73,
+    "decl": "path: '/profile',"
+   },
+   {
+    "id": "R0014",
+    "method": null,
+    "path": "/admin/user",
+    "file": "src/routes.tsx",
+    "line": 81,
+    "decl": "path: '/admin/user',"
+   },
+   {
+    "id": "R0015",
+    "method": null,
+    "path": "/admin/user/:id",
+    "file": "src/routes.tsx",
+    "line": 91,
+    "decl": "path: '/admin/user/:id',"
+   },
+   {
+    "id": "R0016",
+    "method": "GET",
+    "path": "/",
+    "file": "src/service/routes/auth.js",
+    "line": 13,
+    "decl": "router.get('/', (req, res) => {"
+   },
+   {
+    "id": "R0017",
+    "method": "POST",
+    "path": "/login",
+    "file": "src/service/routes/auth.js",
+    "line": 71,
+    "decl": "router.post("
+   },
+   {
+    "id": "R0018",
+    "method": "GET",
+    "path": "/oidc",
+    "file": "src/service/routes/auth.js",
+    "line": 85,
+    "decl": "router.get('/oidc', passport.authenticate(authStrategies['openidconnect'].type));"
+   },
+   {
+    "id": "R0019",
+    "method": "GET",
+    "path": "/oidc/callback",
+    "file": "src/service/routes/auth.js",
+    "line": 87,
+    "decl": "router.get('/oidc/callback', (req, res, next) => {"
+   },
+   {
+    "id": "R0020",
+    "method": "POST",
+    "path": "/logout",
+    "file": "src/service/routes/auth.js",
+    "line": 108,
+    "decl": "router.post('/logout', (req, res, next) => {"
+   },
+   {
+    "id": "R0021",
+    "method": "GET",
+    "path": "/profile",
+    "file": "src/service/routes/auth.js",
+    "line": 116,
+    "decl": "router.get('/profile', async (req, res) => {"
+   },
+   {
+    "id": "R0022",
+    "method": "POST",
+    "path": "/gitAccount",
+    "file": "src/service/routes/auth.js",
+    "line": 125,
+    "decl": "router.post('/gitAccount', async (req, res) => {"
+   },
+   {
+    "id": "R0023",
+    "method": "GET",
+    "path": "/me",
+    "file": "src/service/routes/auth.js",
+    "line": 162,
+    "decl": "router.get('/me', async (req, res) => {"
+   },
+   {
+    "id": "R0024",
+    "method": "GET",
+    "path": "/attestation",
+    "file": "src/service/routes/config.js",
+    "line": 6,
+    "decl": "router.get('/attestation', function ({ res }) {"
+   },
+   {
+    "id": "R0025",
+    "method": "GET",
+    "path": "/urlShortener",
+    "file": "src/service/routes/config.js",
+    "line": 10,
+    "decl": "router.get('/urlShortener', function ({ res }) {"
+   },
+   {
+    "id": "R0026",
+    "method": "GET",
+    "path": "/contactEmail",
+    "file": "src/service/routes/config.js",
+    "line": 14,
+    "decl": "router.get('/contactEmail', function ({ res }) {"
+   },
+   {
+    "id": "R0027",
+    "method": "GET",
+    "path": "/uiRouteAuth",
+    "file": "src/service/routes/config.js",
+    "line": 18,
+    "decl": "router.get('/uiRouteAuth', function ({ res }) {"
+   },
+   {
+    "id": "R0028",
+    "method": "GET",
+    "path": "/",
+    "file": "src/service/routes/healthcheck.js",
+    "line": 4,
+    "decl": "router.get('/', function (req, res) {"
+   },
+   {
+    "id": "R0029",
+    "method": "GET",
+    "path": "/",
+    "file": "src/service/routes/home.js",
+    "line": 10,
+    "decl": "router.get('/', function (req, res) {"
+   },
+   {
+    "id": "R0030",
+    "method": "USE",
+    "path": "/api",
+    "file": "src/service/routes/index.js",
+    "line": 12,
+    "decl": "router.use('/api', home);"
+   },
+   {
+    "id": "R0031",
+    "method": "USE",
+    "path": "/api/auth",
+    "file": "src/service/routes/index.js",
+    "line": 13,
+    "decl": "router.use('/api/auth', auth.router);"
+   },
+   {
+    "id": "R0032",
+    "method": "USE",
+    "path": "/api/v1/healthcheck",
+    "file": "src/service/routes/index.js",
+    "line": 14,
+    "decl": "router.use('/api/v1/healthcheck', healthcheck);"
+   },
+   {
+    "id": "R0033",
+    "method": "USE",
+    "path": "/api/v1/push",
+    "file": "src/service/routes/index.js",
+    "line": 15,
+    "decl": "router.use('/api/v1/push', jwtAuthHandler(), push);"
+   },
+   {
+    "id": "R0034",
+    "method": "USE",
+    "path": "/api/v1/repo",
+    "file": "src/service/routes/index.js",
+    "line": 16,
+    "decl": "router.use('/api/v1/repo', jwtAuthHandler(), repo);"
+   },
+   {
+    "id": "R0035",
+    "method": "USE",
+    "path": "/api/v1/user",
+    "file": "src/service/routes/index.js",
+    "line": 17,
+    "decl": "router.use('/api/v1/user', jwtAuthHandler(), users);"
+   },
+   {
+    "id": "R0036",
+    "method": "USE",
+    "path": "/api/v1/config",
+    "file": "src/service/routes/index.js",
+    "line": 18,
+    "decl": "router.use('/api/v1/config', config);"
+   },
+   {
+    "id": "R0037",
+    "method": "GET",
+    "path": "/",
+    "file": "src/service/routes/push.js",
+    "line": 5,
+    "decl": "router.get('/', async (req, res) => {"
+   },
+   {
+    "id": "R0038",
+    "method": "GET",
+    "path": "/:id",
+    "file": "src/service/routes/push.js",
+    "line": 24,
+    "decl": "router.get('/:id', async (req, res) => {"
+   },
+   {
+    "id": "R0039",
+    "method": "POST",
+    "path": "/:id/reject",
+    "file": "src/service/routes/push.js",
+    "line": 36,
+    "decl": "router.post('/:id/reject', async (req, res) => {"
+   },
+   {
+    "id": "R0040",
+    "method": "POST",
+    "path": "/:id/authorise",
+    "file": "src/service/routes/push.js",
+    "line": 83,
+    "decl": "router.post('/:id/authorise', async (req, res) => {"
+   },
+   {
+    "id": "R0041",
+    "method": "POST",
+    "path": "/:id/cancel",
+    "file": "src/service/routes/push.js",
+    "line": 160,
+    "decl": "router.post('/:id/cancel', async (req, res) => {"
+   },
+   {
+    "id": "R0042",
+    "method": "GET",
+    "path": "/",
+    "file": "src/service/routes/repo.js",
+    "line": 6,
+    "decl": "router.get('/', async (req, res) => {"
+   },
+   {
+    "id": "R0043",
+    "method": "GET",
+    "path": "/:name",
+    "file": "src/service/routes/repo.js",
+    "line": 25,
+    "decl": "router.get('/:name', async (req, res) => {"
+   },
+   {
+    "id": "R0044",
+    "method": "PATCH",
+    "path": "/:name/user/push",
+    "file": "src/service/routes/repo.js",
+    "line": 32,
+    "decl": "router.patch('/:name/user/push', async (req, res) => {"
+   },
+   {
+    "id": "R0045",
+    "method": "PATCH",
+    "path": "/:name/user/authorise",
+    "file": "src/service/routes/repo.js",
+    "line": 52,
+    "decl": "router.patch('/:name/user/authorise', async (req, res) => {"
+   },
+   {
+    "id": "R0046",
+    "method": "DELETE",
+    "path": "/:name/user/authorise/:username",
+    "file": "src/service/routes/repo.js",
+    "line": 72,
+    "decl": "router.delete('/:name/user/authorise/:username', async (req, res) => {"
+   },
+   {
+    "id": "R0047",
+    "method": "DELETE",
+    "path": "/:name/user/push/:username",
+    "file": "src/service/routes/repo.js",
+    "line": 92,
+    "decl": "router.delete('/:name/user/push/:username', async (req, res) => {"
+   },
+   {
+    "id": "R0048",
+    "method": "DELETE",
+    "path": "/:name/delete",
+    "file": "src/service/routes/repo.js",
+    "line": 112,
+    "decl": "router.delete('/:name/delete', async (req, res) => {"
+   },
+   {
+    "id": "R0049",
+    "method": "POST",
+    "path": "/",
+    "file": "src/service/routes/repo.js",
+    "line": 125,
+    "decl": "router.post('/', async (req, res) => {"
+   },
+   {
+    "id": "R0050",
+    "method": "GET",
+    "path": "/",
+    "file": "src/service/routes/users.js",
+    "line": 6,
+    "decl": "router.get('/', async (req, res) => {"
+   },
+   {
+    "id": "R0051",
+    "method": "GET",
+    "path": "/:id",
+    "file": "src/service/routes/users.js",
+    "line": 25,
+    "decl": "router.get('/:id', async (req, res) => {"
+   },
+   {
+    "id": "R0052",
+    "method": null,
+    "path": "prop.path",
+    "file": "src/ui/layouts/Dashboard.tsx",
+    "line": 53,
+    "decl": "return <Route path={prop.path} element={<Component />} key={key} />;"
+   },
+   {
+    "id": "R0053",
+    "method": null,
+    "path": "/dashboard",
+    "file": "src/ui/layouts/Dashboard.tsx",
+    "line": 57,
+    "decl": "<Route path='/dashboard' element={<Navigate to='/dashboard/repo' />} />"
+   },
+   {
+    "id": "R0054",
+    "method": null,
+    "path": "/dashboard/*",
+    "file": "src/index.tsx",
+    "line": 14,
+    "decl": "<Route path='/dashboard/*' element={<Dashboard />} />"
+   },
+   {
+    "id": "R0055",
+    "method": null,
+    "path": "/login",
+    "file": "src/index.tsx",
+    "line": 15,
+    "decl": "<Route path='/login' element={<Login />} />"
+   },
+   {
+    "id": "R0056",
+    "method": null,
+    "path": "/not-authorized",
+    "file": "src/index.tsx",
+    "line": 16,
+    "decl": "<Route path='/not-authorized' element={<NotAuthorized />} />"
+   },
+   {
+    "id": "R0057",
+    "method": null,
+    "path": "/",
+    "file": "src/index.tsx",
+    "line": 17,
+    "decl": "<Route path='/' element={<Navigate to='/dashboard/repo' />} />"
+   },
+   {
+    "id": "R0058",
+    "method": null,
+    "path": "*",
+    "file": "src/index.tsx",
+    "line": 18,
+    "decl": "<Route path='*' element={<NotFound />} />"
+   },
+   {
+    "id": "R0059",
+    "method": "POST",
+    "path": "/api/v1/admin/reload-config",
+    "file": "src/service/index.js",
+    "line": 29,
+    "decl": "app.post('/api/v1/admin/reload-config', async (req, res) => {"
+   },
+   {
+    "id": "R0060",
+    "method": "USE",
+    "path": "/",
+    "file": "src/service/index.js",
+    "line": 91,
+    "decl": "app.use('/', routes);"
+   },
+   {
+    "id": "R0061",
+    "method": "USE",
+    "path": "/",
+    "file": "src/service/index.js",
+    "line": 92,
+    "decl": "app.use('/', express.static(absBuildPath));"
+   },
+   {
+    "id": "R0062",
+    "method": "GET",
+    "path": "/*",
+    "file": "src/service/index.js",
+    "line": 93,
+    "decl": "app.get('/*', (req, res) => {"
+   },
+   {
+    "id": "R0063",
+    "method": "USE",
+    "path": "/",
+    "file": "src/proxy/index.ts",
+    "line": 67,
+    "decl": "app.use('/', router);"
+   },
+   {
+    "id": "R0064",
+    "method": "USE",
+    "path": "/api",
+    "file": "experimental/license-inventory/src/app.ts",
+    "line": 40,
+    "decl": "app.use('/api', createApiRouter(lds));"
+   },
+   {
+    "id": "R0065",
+    "method": "GET",
+    "path": "/",
+    "file": "src/index.tsx",
+    "line": 21,
+    "decl": "<Route path='/' element={<Navigate to='/dashboard/repo' />} />"
+   },
+   {
+    "id": "R0066",
+    "method": "GET",
+    "path": "/dashboard/*",
+    "file": "src/index.tsx",
+    "line": 19,
+    "decl": "<Route path='/dashboard/*' element={<Dashboard />} />"
+   },
+   {
+    "id": "R0067",
+    "method": "GET",
+    "path": "/login",
+    "file": "src/index.tsx",
+    "line": 18,
+    "decl": "<Route path='/login' element={<Login />} />"
+   },
+   {
+    "id": "R0068",
+    "method": "GET",
+    "path": "/not-authorized",
+    "file": "src/index.tsx",
+    "line": 20,
+    "decl": "<Route path='/not-authorized' element={<NotAuthorized />} />"
+   },
+   {
+    "id": "R0069",
+    "method": "GET",
+    "path": "*",
+    "file": "src/index.tsx",
+    "line": 22,
+    "decl": "<Route path='*' element={<NotFound />} />"
+   },
+   {
+    "id": "R0070",
+    "method": "POST",
+    "path": "/api/v1/admin/reload-config",
+    "file": "src/service/index.js",
+    "line": 34,
+    "decl": "app.post('/api/v1/admin/reload-config', ...)"
+   },
+   {
+    "id": "R0071",
+    "method": "GET",
+    "path": "/*",
+    "file": "src/service/index.js",
+    "line": 90,
+    "decl": "app.get('/*', (req, res) => res.sendFile(...index.html))"
+   },
+   {
+    "id": "R0072",
+    "method": "GET|POST",
+    "path": "/{owner}/{repo}.git/{info/refs?service=git-upload-pack|git-upload-pack}",
+    "file": "src/proxy/index.ts",
+    "line": 64,
+    "decl": "app.use('/', router) - pull path"
+   },
+   {
+    "id": "R0073",
+    "method": "GET|POST",
+    "path": "/{owner}/{repo}.git/{info/refs?service=git-receive-pack|git-receive-pack}",
+    "file": "src/proxy/index.ts",
+    "line": 64,
+    "decl": "app.use('/', router) - push path"
+   },
+   {
+    "id": "R0074",
+    "method": "POST",
+    "path": "/api/v0/licenses/",
+    "file": "experimental/license-inventory/src/app.ts",
+    "line": 38,
+    "decl": "app.use('/api', createApiRouter(lds)) -> router.post('/', ...)"
+   },
+   {
+    "id": "R0075",
+    "method": "GET",
+    "path": "/api/v0/licenses/",
+    "file": "experimental/license-inventory/src/app.ts",
+    "line": 38,
+    "decl": "app.use('/api', createApiRouter(lds)) -> router.get('/', ...)"
+   },
+   {
+    "id": "R0076",
+    "method": "GET",
+    "path": "/api/v0/licenses/:id",
+    "file": "experimental/license-inventory/src/app.ts",
+    "line": 38,
+    "decl": "app.use('/api', createApiRouter(lds)) -> router.get('/:id', ...)"
+   },
+   {
+    "id": "R0077",
+    "method": "PATCH",
+    "path": "/api/v0/licenses/:id",
+    "file": "experimental/license-inventory/src/app.ts",
+    "line": 38,
+    "decl": "app.use('/api', createApiRouter(lds)) -> router.patch('/:id', ...)"
+   },
+   {
+    "id": "R0078",
+    "method": "DELETE",
+    "path": "/api/v0/licenses/:id",
+    "file": "experimental/license-inventory/src/app.ts",
+    "line": 38,
+    "decl": "app.use('/api', createApiRouter(lds)) -> router.delete('/:id', ...)"
+   }
+  ],
+  "verdicts": [
+   {
+    "route_id": "R0001",
+    "status": "flagged",
+    "invariant": "The v0 router should only expose the license API to callers entitled to it.",
+    "enforcement": [],
+    "violation": "This mount carries the unauthenticated v0 license router: nothing between the socket and the handlers establishes a principal, so every mounted endpoint is open to anonymous callers.",
+    "request_shape": "GET http://host:3000/api/v0/licenses with no cookie or token.",
+    "evidence": [
+     {
+      "file": "experimental/license-inventory/src/routes/api/index.ts",
+      "quote": "  router.use('/v0', createV0Router(lds));",
+      "line_start": 8,
+      "line_end": 8,
+      "verified": true
+     },
+     {
+      "file": "experimental/license-inventory/src/routes/api/v0/licenses.ts",
+      "quote": "  router.post('/', async (req, res) => {\n    // TODO: add auth",
+      "line_start": 13,
+      "line_end": 14,
+      "verified": true
+     }
+    ],
+    "siblings": [
+     "none - no router in the license-inventory service applies authentication"
+    ]
+   },
+   {
+    "route_id": "R0002",
+    "status": "flagged",
+    "invariant": "The licenses router should only be reachable by callers entitled to manage license data.",
+    "enforcement": [],
+    "violation": "This mount delivers the unauthenticated license CRUD handlers (including DELETE) to anyone who can reach the port; no authentication or authorization is applied at this level or below.",
+    "request_shape": "DELETE http://host:3000/api/v0/licenses/<uuid> with no credentials.",
+    "evidence": [
+     {
+      "file": "experimental/license-inventory/src/routes/api/v0/index.ts",
+      "quote": "  router.use('/licenses', createLicensesRouter(lds));",
+      "line_start": 8,
+      "line_end": 8,
+      "verified": true
+     },
+     {
+      "file": "experimental/license-inventory/src/routes/api/v0/licenses.ts",
+      "quote": "  router.delete('/:id', async (req, res) => {",
+      "line_start": 85,
+      "line_end": 86,
+      "verified": true
+     }
+    ],
+    "siblings": [
+     "none - no router in the license-inventory service applies authentication"
+    ]
+   },
+   {
+    "route_id": "R0003",
+    "status": "flagged",
+    "invariant": "Only an operator/administrator may insert license records; an anonymous visitor may not.",
+    "enforcement": [],
+    "violation": "The create handler validates only the request body shape; there is no authentication or role check, and the code is explicitly marked `// TODO: add auth`. Anyone on the network can write records.",
+    "request_shape": "POST /api/v0/licenses  Content-Type: application/json  {\"name\":\"x\",\"spdxID\":\"MIT\"} with no cookie.",
+    "evidence": [
+     {
+      "file": "experimental/license-inventory/src/routes/api/v0/licenses.ts",
+      "quote": "  router.post('/', async (req, res) => {\n    // TODO: add auth",
+      "line_start": 13,
+      "line_end": 14,
+      "verified": true
+     }
+    ],
+    "siblings": [
+     "none in this router enforces a check; GET /:id, PATCH /:id and DELETE /:id are equally open"
+    ]
+   },
+   {
+    "route_id": "R0004",
+    "status": "flagged",
+    "invariant": "License records should only be readable by callers entitled to the inventory.",
+    "enforcement": [],
+    "violation": "The read handler looks the record up purely by the caller-supplied UUID and returns it; no principal is established anywhere in the service, so any anonymous visitor can read any record (lower severity than the write endpoints, but the same missing control).",
+    "request_shape": "GET /api/v0/licenses/<uuid> with no credentials.",
+    "evidence": [
+     {
+      "file": "experimental/license-inventory/src/routes/api/v0/licenses.ts",
+      "quote": "  router.get('/:id', async (req, res) => {\n    const { error: parseErr, data: parseData } = await readSchema.safeParseAsync(req);",
+      "line_start": 35,
+      "line_end": 36,
+      "verified": true
+     }
+    ],
+    "siblings": [
+     "none - the read, update and delete handlers share the same absence of a check"
+    ]
+   },
+   {
+    "route_id": "R0005",
+    "status": "flagged",
+    "invariant": "Only an operator/administrator may modify a license record.",
+    "enforcement": [],
+    "violation": "The update handler applies the caller-supplied partial document to whatever id was passed; there is no authentication or ownership/role check, so anyone can rewrite any license.",
+    "request_shape": "PATCH /api/v0/licenses/<uuid>  {\"name\":\"changed\"} with no cookie.",
+    "evidence": [
+     {
+      "file": "experimental/license-inventory/src/routes/api/v0/licenses.ts",
+      "quote": "  router.patch('/:id', async (req, res) => {\n    const { error: parseErr, data: parseData } = await updateSchema.safeParseAsync(req);",
+      "line_start": 60,
+      "line_end": 61,
+      "verified": true
+     }
+    ],
+    "siblings": [
+     "none - no handler in this router checks a principal"
+    ]
+   },
+   {
+    "route_id": "R0006",
+    "status": "flagged",
+    "invariant": "Only an operator/administrator may delete a license record.",
+    "enforcement": [],
+    "violation": "The delete handler removes the document identified by the path parameter without establishing who the caller is; any anonymous visitor can destroy inventory data.",
+    "request_shape": "DELETE /api/v0/licenses/<uuid> with no cookie.",
+    "evidence": [
+     {
+      "file": "experimental/license-inventory/src/routes/api/v0/licenses.ts",
+      "quote": "  router.delete('/:id', async (req, res) => {",
+      "line_start": 85,
+      "line_end": 86,
+      "verified": true
+     },
+     {
+      "file": "experimental/license-inventory/src/services/data/mongoose/index.ts",
+      "quote": "  async deleteByUUID(id: string) {\n    try {\n      await this.db.License.deleteOne({ _id: id }).exec();",
+      "line_start": 109,
+      "line_end": 112,
+      "verified": true
+     }
+    ],
+    "siblings": [
+     "none - no handler in this router checks a principal"
+    ]
+   },
+   {
+    "route_id": "R0007",
+    "status": "flagged",
+    "invariant": "The inventory listing should only be returned to entitled callers.",
+    "enforcement": [],
+    "violation": "The list handler returns every license to any caller; no principal is established, so the endpoint is anonymous.",
+    "request_shape": "GET /api/v0/licenses with no credentials.",
+    "evidence": [
+     {
+      "file": "experimental/license-inventory/src/routes/api/v0/licenses.ts",
+      "quote": "  router.get('/', async (req, res) => {\n    const { error, data } = await licenseService.list();",
+      "line_start": 106,
+      "line_end": 107,
+      "verified": true
+     }
+    ],
+    "siblings": [
+     "none - the whole router is unauthenticated"
+    ]
+   },
+   {
+    "route_id": "R0008",
+    "status": "cleared",
+    "invariant": "A push may only be relayed for a repository in the authorised list and by a git account mapped to a user with canPush (the pull chain must at least be in the authorised list).",
+    "enforcement": [
+     {
+      "file": "src/proxy/routes/index.ts",
+      "quote": "router.use(teeAndValidate);",
+      "line_start": 112,
+      "line_end": 112,
+      "verified": true
+     },
+     {
+      "file": "src/proxy/routes/index.ts",
+      "quote": "    if (verdict.error || verdict.blocked) {",
+      "line_start": 95,
+      "line_end": 95,
+      "verified": true
+     },
+     {
+      "file": "src/proxy/processors/push-action/checkUserPushPermission.ts",
+      "quote": "  if (!isUserAllowed) {",
+      "line_start": 47,
+      "line_end": 47,
+      "verified": true
+     }
+    ],
+    "violation": "",
+    "request_shape": "",
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0009",
+    "status": "cleared",
+    "invariant": "Browsing repositories is open to any visitor; mutating repo ACLs requires an admin.",
+    "enforcement": [
+     {
+      "file": "src/service/routes/repo.js",
+      "quote": "router.patch('/:name/user/push', async (req, res) => {\n  if (req.user && req.user.admin) {",
+      "line_start": 32,
+      "line_end": 33,
+      "verified": true
+     }
+    ],
+    "violation": "",
+    "request_shape": "",
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0010",
+    "status": "cleared",
+    "invariant": "Reading one repo is public browsing; ACL changes require admin.",
+    "enforcement": [
+     {
+      "file": "src/service/routes/repo.js",
+      "quote": "router.delete('/:name/user/authorise/:username', async (req, res) => {\n  if (req.user && req.user.admin) {",
+      "line_start": 72,
+      "line_end": 76,
+      "verified": true
+     }
+    ],
+    "violation": "",
+    "request_shape": "",
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0011",
+    "status": "cleared",
+    "invariant": "The push list is the public activity feed; it must not expose the diff/steps.",
+    "enforcement": [
+     {
+      "file": "src/db/mongo/pushes.ts",
+      "quote": "export const getPushes = async (query: PushQuery = defaultPushQuery): Promise<Push[]> => {\n  return findDocuments<Push>(collectionName, query, {\n    projection: {",
+      "line_start": 16,
+      "line_end": 20,
+      "verified": true
+     }
+    ],
+    "violation": "",
+    "request_shape": "",
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0012",
+    "status": "flagged",
+    "invariant": "A push record - including its diff, author e-mail and step logs - may be read only by its author, by reviewers of the target repo (users.canAuthorise) and by admins.",
+    "enforcement": [],
+    "violation": "The push-detail API returns the whole Action (commitData with author e-mails, the scanned diff, steps) for any caller-supplied id: the handler never checks req.user and never checks the repository ACL, while the sibling state-changing handlers on the same object do both. Anyone can list ids from GET /api/v1/push and then read every pending diff, which is exactly the data the proxy is trying to keep out of the public.",
+    "request_shape": "GET /api/v1/push/<commitFrom>__<commitTo> as an anonymous visitor or as an ordinary user who is not in the repo's canAuthorise list (ids are enumerable from GET /api/v1/push).",
+    "evidence": [
+     {
+      "file": "src/routes.tsx",
+      "quote": "    component: (props) => (\n      <RouteGuard component={PushDetails} fullRoutePath={`/dashboard/push/:id`} />\n    ),",
+      "line_start": 67,
+      "line_end": 69,
+      "verified": true
+     },
+     {
+      "file": "src/ui/views/PushDetails/PushDetails.tsx",
+      "quote": "  useEffect(() => {\n    if (id) {\n      getPush(id, setIsLoading, setData, setAuth, setIsError);\n    }\n  }, [id]);",
+      "line_start": 49,
+      "line_end": 53,
+      "verified": true
+     },
+     {
+      "file": "src/service/routes/push.js",
+      "quote": "router.get('/:id', async (req, res) => {\n  const id = req.params.id;\n  const push = await db.getPush(id);\n  if (push) {\n    res.send(push);",
+      "line_start": 24,
+      "line_end": 28,
+      "verified": true
+     },
+     {
+      "file": "src/service/routes/push.js",
+      "quote": "router.post('/:id/cancel', async (req, res) => {\n  if (req.user) {\n    const id = req.params.id;",
+      "line_start": 160,
+      "line_end": 162,
+      "verified": true
+     }
+    ],
+    "siblings": [
+     "POST /api/v1/push/:id/authorise (src/service/routes/push.js:83) - requires req.user and db.canUserApproveRejectPush",
+     "POST /api/v1/push/:id/reject (src/service/routes/push.js:36) - requires req.user and db.canUserApproveRejectPush",
+     "POST /api/v1/push/:id/cancel (src/service/routes/push.js:160) - requires req.user and db.canUserCancelPush"
+    ]
+   },
+   {
+    "route_id": "R0013",
+    "status": "cleared",
+    "invariant": "A user may only read/update their own profile through this page.",
+    "enforcement": [
+     {
+      "file": "src/service/routes/auth.js",
+      "quote": "router.get('/profile', async (req, res) => {\n  if (req.user) {\n    const userVal = await db.findUser(req.user.username);",
+      "line_start": 116,
+      "line_end": 118,
+      "verified": true
+     }
+    ],
+    "violation": "",
+    "request_shape": "",
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0014",
+    "status": "flagged",
+    "invariant": "Only an admin may list all users (the UI declares /admin/* adminOnly).",
+    "enforcement": [],
+    "violation": "The admin-only user directory is protected only by the client-side RouteGuard (inert unless uiRouteAuth.enabled, false in the shipped config), while the API it calls, GET /api/v1/user, requires nothing beyond jwtAuthHandler - which passes everyone when no API auth method is enabled - and performs no req.user.admin check. Any visitor can enumerate every user with e-mail and git account.",
+    "request_shape": "GET /api/v1/user as a non-admin session, or with no cookie at all when apiAuthentication has no enabled method.",
+    "evidence": [
+     {
+      "file": "src/routes.tsx",
+      "quote": "    component: (props) => (\n      <RouteGuard component={UserList} fullRoutePath={`/dashboard/admin/user`} />\n    ),",
+      "line_start": 85,
+      "line_end": 87,
+      "verified": true
+     },
+     {
+      "file": "src/ui/components/RouteGuard/RouteGuard.tsx",
+      "quote": "  if (adminOnly && !user?.admin) {\n    return <Navigate to=\"/not-authorized\" />;\n  }",
+      "line_start": 50,
+      "line_end": 52,
+      "verified": true
+     },
+     {
+      "file": "src/service/routes/users.js",
+      "quote": "router.get('/', async (req, res) => {\n  const query = {};",
+      "line_start": 6,
+      "line_end": 7,
+      "verified": true
+     },
+     {
+      "file": "src/service/routes/repo.js",
+      "quote": "router.patch('/:name/user/push', async (req, res) => {\n  if (req.user && req.user.admin) {",
+      "line_start": 32,
+      "line_end": 33,
+      "verified": true
+     }
+    ],
+    "siblings": [
+     "PATCH /api/v1/repo/:name/user/push (admin-checked)",
+     "PATCH /api/v1/repo/:name/user/authorise (admin-checked)",
+     "DELETE /api/v1/repo/:name/user/push/:username (admin-checked)",
+     "DELETE /api/v1/repo/:name/delete (admin-checked)"
+    ]
+   },
+   {
+    "route_id": "R0015",
+    "status": "flagged",
+    "invariant": "Only an admin may read another user's account record.",
+    "enforcement": [],
+    "violation": "The per-user lookup is keyed by the caller-supplied username and returns that user's record to whoever asks; the admin requirement exists only in the client-side route rule, while the write path for the same record (POST /api/auth/gitAccount) is admin-checked server-side.",
+    "request_shape": "GET /api/v1/user/<username> as an ordinary user (or anonymously when JWT API auth is disabled).",
+    "evidence": [
+     {
+      "file": "src/routes.tsx",
+      "quote": "    component: (props) => (\n      <RouteGuard component={User} fullRoutePath={`/dashboard/admin/user/:id`} />\n    ),",
+      "line_start": 94,
+      "line_end": 96,
+      "verified": true
+     },
+     {
+      "file": "src/service/routes/users.js",
+      "quote": "router.get('/:id', async (req, res) => {\n  const username = req.params.id.toLowerCase();\n  console.log(`Retrieving details for user: ${username}`);\n  const user = await db.findUser(username);\n  res.send(toPublicUser(user));",
+      "line_start": 25,
+      "line_end": 30,
+      "verified": true
+     },
+     {
+      "file": "src/service/routes/auth.js",
+      "quote": "      const reqUser = await db.findUser(req.user.username);\n      if (username !== reqUser.username && !reqUser.admin) {\n        res.status(403).send('Error: You must be an admin to update a different account').end();",
+      "line_start": 145,
+      "line_end": 148,
+      "verified": true
+     }
+    ],
+    "siblings": [
+     "POST /api/auth/gitAccount (src/service/routes/auth.js:125) - enforces reqUser.admin before touching another account"
+    ]
+   },
+   {
+    "route_id": "R0016",
+    "status": "cleared",
+    "invariant": "Anyone may discover the auth API endpoints; no principal-specific data is returned.",
+    "enforcement": [
+     {
+      "file": "src/service/routes/auth.js",
+      "quote": "router.get('/', (req, res) => {\n  res.status(200).json({",
+      "line_start": 13,
+      "line_end": 14,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0017",
+    "status": "cleared",
+    "invariant": "Only credentials accepted by the enabled password strategy can establish a session.",
+    "enforcement": [
+     {
+      "file": "src/service/routes/auth.js",
+      "quote": "    return passport.authenticate(authType)(req, res, next);",
+      "line_start": 82,
+      "line_end": 82,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0018",
+    "status": "cleared",
+    "invariant": "OIDC initiation delegates to the configured Passport strategy.",
+    "enforcement": [
+     {
+      "file": "src/service/routes/auth.js",
+      "quote": "router.get('/oidc', passport.authenticate(authStrategies['openidconnect'].type));",
+      "line_start": 85,
+      "line_end": 85,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0019",
+    "status": "cleared",
+    "invariant": "Only a successfully authenticated OIDC user is logged in; errors and missing users are rejected.",
+    "enforcement": [
+     {
+      "file": "src/service/routes/auth.js",
+      "quote": "  passport.authenticate(authStrategies['openidconnect'].type, (err, user, info) => {\n    if (err) {\n      console.error('Authentication error:', err);\n      return res.status(401).end();\n    }\n    if (!user) {\n      console.error('No user found:', info);\n      return res.status(401).end();\n    }",
+      "line_start": 87,
+      "line_end": 96,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0020",
+    "status": "cleared",
+    "invariant": "Logout only affects the caller's own session.",
+    "enforcement": [
+     {
+      "file": "src/service/routes/auth.js",
+      "quote": "router.post('/logout', (req, res, next) => {\n  req.logout(req.user, (err) => {",
+      "line_start": 108,
+      "line_end": 109,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0021",
+    "status": "cleared",
+    "invariant": "A caller can only read their own profile.",
+    "enforcement": [
+     {
+      "file": "src/service/routes/auth.js",
+      "quote": "router.get('/profile', async (req, res) => {\n  if (req.user) {\n    const userVal = await db.findUser(req.user.username);",
+      "line_start": 116,
+      "line_end": 118,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0022",
+    "status": "cleared",
+    "invariant": "A caller may only change their own git account unless they are an admin.",
+    "enforcement": [
+     {
+      "file": "src/service/routes/auth.js",
+      "quote": "      const reqUser = await db.findUser(req.user.username);\n      if (username !== reqUser.username && !reqUser.admin) {\n        res.status(403).send('Error: You must be an admin to update a different account').end();\n        return;\n      }",
+      "line_start": 140,
+      "line_end": 144,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0023",
+    "status": "cleared",
+    "invariant": "A caller can only read their own account.",
+    "enforcement": [
+     {
+      "file": "src/service/routes/auth.js",
+      "quote": "router.get('/me', async (req, res) => {\n  if (req.user) {\n    const userVal = await db.findUser(req.user.username);",
+      "line_start": 162,
+      "line_end": 164,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0024",
+    "status": "cleared",
+    "invariant": "Public, non-secret attestation form configuration is readable by the UI.",
+    "enforcement": [
+     {
+      "file": "src/service/routes/config.js",
+      "quote": "router.get('/attestation', function ({ res }) {\n  res.send(config.getAttestationConfig());\n});",
+      "line_start": 6,
+      "line_end": 8,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0025",
+    "status": "cleared",
+    "invariant": "Public URL shortener setting is readable by the UI.",
+    "enforcement": [
+     {
+      "file": "src/service/routes/config.js",
+      "quote": "router.get('/urlShortener', function ({ res }) {\n  res.send(config.getURLShortener());\n});",
+      "line_start": 10,
+      "line_end": 12,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0026",
+    "status": "cleared",
+    "invariant": "Public contact e-mail setting is readable by the UI.",
+    "enforcement": [
+     {
+      "file": "src/service/routes/config.js",
+      "quote": "router.get('/contactEmail', function ({ res }) {\n  res.send(config.getContactEmail());\n});",
+      "line_start": 14,
+      "line_end": 16,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0027",
+    "status": "cleared",
+    "invariant": "Client-side route-visibility rules are intentionally served to the UI so its guard can apply them.",
+    "enforcement": [
+     {
+      "file": "src/service/routes/config.js",
+      "quote": "router.get('/uiRouteAuth', function ({ res }) {\n  res.send(config.getUIRouteAuth());\n});",
+      "line_start": 18,
+      "line_end": 20,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0028",
+    "status": "cleared",
+    "invariant": "Health check is public and returns no principal data.",
+    "enforcement": [
+     {
+      "file": "src/service/routes/healthcheck.js",
+      "quote": "router.get('/', function (req, res) {\n  res.send({\n    message: 'ok',\n  });\n});",
+      "line_start": 4,
+      "line_end": 8,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0029",
+    "status": "cleared",
+    "invariant": "API index is public and returns only route names.",
+    "enforcement": [
+     {
+      "file": "src/service/routes/home.js",
+      "quote": "router.get('/', function (req, res) {\n  res.send(resource);\n});",
+      "line_start": 10,
+      "line_end": 12,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0030",
+    "status": "cleared",
+    "invariant": "API index mount exposes only the public resource map.",
+    "enforcement": [
+     {
+      "file": "src/service/routes/index.js",
+      "quote": "router.use('/api', home);",
+      "line_start": 12,
+      "line_end": 12,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0031",
+    "status": "cleared",
+    "invariant": "Auth routes are mounted and each performs its own authentication handling.",
+    "enforcement": [
+     {
+      "file": "src/service/routes/index.js",
+      "quote": "router.use('/api/auth', auth.router);",
+      "line_start": 13,
+      "line_end": 13,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0032",
+    "status": "cleared",
+    "invariant": "Health check mount is public by design and exposes no principal data.",
+    "enforcement": [
+     {
+      "file": "src/service/routes/index.js",
+      "quote": "router.use('/api/v1/healthcheck', healthcheck);",
+      "line_start": 14,
+      "line_end": 14,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0033",
+    "status": "cleared",
+    "invariant": "Push API is wrapped in the API authentication handler; individual mutating handlers additionally require req.user and repo ACLs.",
+    "enforcement": [
+     {
+      "file": "src/service/routes/index.js",
+      "quote": "router.use('/api/v1/push', jwtAuthHandler(), push);",
+      "line_start": 15,
+      "line_end": 15,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0034",
+    "status": "cleared",
+    "invariant": "Repo API is wrapped in the API authentication handler and its mutating handlers check admin.",
+    "enforcement": [
+     {
+      "file": "src/service/routes/index.js",
+      "quote": "router.use('/api/v1/repo', jwtAuthHandler(), repo);",
+      "line_start": 16,
+      "line_end": 16,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0035",
+    "status": "cleared",
+    "invariant": "User API is wrapped in the API authentication handler.",
+    "enforcement": [
+     {
+      "file": "src/service/routes/index.js",
+      "quote": "router.use('/api/v1/user', jwtAuthHandler(), users);",
+      "line_start": 17,
+      "line_end": 17,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0036",
+    "status": "cleared",
+    "invariant": "Config endpoints are deliberately public UI bootstrap data and contain no secrets.",
+    "enforcement": [
+     {
+      "file": "src/service/routes/index.js",
+      "quote": "router.use('/api/v1/config', config);",
+      "line_start": 18,
+      "line_end": 18,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0037",
+    "status": "flagged",
+    "invariant": "Only principals with a role on a push's repository (its author, a canPush/canAuthorise member) or an admin may list push records.",
+    "enforcement": [],
+    "violation": "The push list handler performs no identity or repository-role check at all: every principal admitted by the mount (any authenticated user, or anonymous when no API JWT auth method is configured) receives every push in every repository, including commit authors and e-mail addresses of other projects.",
+    "request_shape": "GET /api/v1/push?limit=1000 as an ordinary authenticated user with no role on any repository (or with no session/token when apiAuthentication is not configured).",
+    "evidence": [
+     {
+      "file": "src/service/routes/push.js",
+      "quote": "router.get('/', async (req, res) => {\n  const query = {\n    type: 'push',\n  };",
+      "line_start": 5,
+      "line_end": 8,
+      "verified": true
+     },
+     {
+      "file": "src/service/routes/push.js",
+      "quote": "  res.send(await db.getPushes(query));",
+      "line_start": 23,
+      "line_end": 23,
+      "verified": true
+     }
+    ],
+    "siblings": [
+     "R0039",
+     "R0040",
+     "R0041"
+    ]
+   },
+   {
+    "route_id": "R0038",
+    "status": "flagged",
+    "invariant": "Only principals entitled to a push (its author, repository canPush/canAuthorise members, or an admin) may read that push's record.",
+    "enforcement": [],
+    "violation": "The push detail handler looks the record up by the caller-supplied id and returns it without checking the caller's identity or any repository role, so any admitted principal can read any push's diff, commit data and reviewer attestation; push ids are commit-derived and therefore guessable.",
+    "request_shape": "GET /api/v1/push/<commitFrom>__<commitTo> as an ordinary authenticated user with no role on the push's repository.",
+    "evidence": [
+     {
+      "file": "src/service/routes/push.js",
+      "quote": "router.get('/:id', async (req, res) => {\n  const id = req.params.id;\n  const push = await db.getPush(id);",
+      "line_start": 24,
+      "line_end": 26,
+      "verified": true
+     }
+    ],
+    "siblings": [
+     "R0039",
+     "R0040",
+     "R0041"
+    ]
+   },
+   {
+    "route_id": "R0039",
+    "status": "cleared",
+    "invariant": "Only a logged-in reviewer listed in the repository's canAuthorise ACL (and not the non-admin author) may reject a push.",
+    "enforcement": [
+     {
+      "file": "src/service/routes/push.js",
+      "quote": "    if (list[0].username.toLowerCase() === req.user.username.toLowerCase() && !list[0].admin) {",
+      "line_start": 53,
+      "line_end": 53,
+      "verified": true
+     },
+     {
+      "file": "src/service/routes/push.js",
+      "quote": "    const isAllowed = await db.canUserApproveRejectPush(id, req.user.username);",
+      "line_start": 61,
+      "line_end": 61,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0040",
+    "status": "cleared",
+    "invariant": "Only a logged-in reviewer listed in the repository's canAuthorise ACL, with a complete attestation and an associated git account, may approve a push.",
+    "enforcement": [
+     {
+      "file": "src/service/routes/push.js",
+      "quote": "    const isAllowed = await db.canUserApproveRejectPush(id, req.user.username);",
+      "line_start": 127,
+      "line_end": 127,
+      "verified": true
+     },
+     {
+      "file": "src/service/routes/push.js",
+      "quote": "      if (!reviewerGitAccount) {",
+      "line_start": 136,
+      "line_end": 136,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0041",
+    "status": "cleared",
+    "invariant": "Only a logged-in user with canPush or canAuthorise on the push's repository may cancel it.",
+    "enforcement": [
+     {
+      "file": "src/service/routes/push.js",
+      "quote": "    const isAllowed = await db.canUserCancelPush(id, req.user.username);",
+      "line_start": 164,
+      "line_end": 164,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0042",
+    "status": "cleared",
+    "invariant": "Any authenticated API caller (and, by design, anonymous callers when no API authentication is enabled) may list repositories; only admins may mutate them.",
+    "enforcement": [
+     {
+      "file": "src/service/routes/index.js",
+      "quote": "router.use('/api/v1/repo', jwtAuthHandler(), repo);",
+      "line_start": 16,
+      "line_end": 16,
+      "verified": true
+     },
+     {
+      "file": "src/service/routes/repo.js",
+      "quote": "  const qd = await db.getRepos(query);\n  res.send(qd.map((d) => ({ ...d, proxyURL })));",
+      "line_start": 12,
+      "line_end": 23,
+      "verified": true
+     }
+    ],
+    "violation": "",
+    "request_shape": "",
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0043",
+    "status": "cleared",
+    "invariant": "Any authenticated API caller may read a repository's metadata and ACL lists; no record is owned by a single user, so there is no ownership scope to bind.",
+    "enforcement": [
+     {
+      "file": "src/service/routes/index.js",
+      "quote": "router.use('/api/v1/repo', jwtAuthHandler(), repo);",
+      "line_start": 16,
+      "line_end": 16,
+      "verified": true
+     },
+     {
+      "file": "src/service/routes/repo.js",
+      "quote": "  const qd = await db.getRepo(name);\n  res.send({ ...qd, proxyURL });",
+      "line_start": 27,
+      "line_end": 29,
+      "verified": true
+     }
+    ],
+    "violation": "",
+    "request_shape": "",
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0044",
+    "status": "cleared",
+    "invariant": "Only an admin may add a user to a repository's canPush ACL; a non-admin must receive 401.",
+    "enforcement": [
+     {
+      "file": "src/service/routes/repo.js",
+      "quote": "router.patch('/:name/user/push', async (req, res) => {\n  if (req.user && req.user.admin) {",
+      "line_start": 32,
+      "line_end": 33,
+      "verified": true
+     }
+    ],
+    "violation": "",
+    "request_shape": "",
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0045",
+    "status": "cleared",
+    "invariant": "Only an admin may add a user to a repository's canAuthorise ACL; a non-admin must receive 401.",
+    "enforcement": [
+     {
+      "file": "src/service/routes/repo.js",
+      "quote": "router.patch('/:name/user/authorise', async (req, res) => {\n  if (req.user && req.user.admin) {",
+      "line_start": 52,
+      "line_end": 53,
+      "verified": true
+     }
+    ],
+    "violation": "",
+    "request_shape": "",
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0046",
+    "status": "cleared",
+    "invariant": "Only an admin may remove a user from a repository's canAuthorise ACL.",
+    "enforcement": [
+     {
+      "file": "src/service/routes/repo.js",
+      "quote": "router.delete('/:name/user/authorise/:username', async (req, res) => {\n  if (req.user && req.user.admin) {",
+      "line_start": 72,
+      "line_end": 73,
+      "verified": true
+     }
+    ],
+    "violation": "",
+    "request_shape": "",
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0047",
+    "status": "cleared",
+    "invariant": "Only an admin may remove a user from a repository's canPush ACL.",
+    "enforcement": [
+     {
+      "file": "src/service/routes/repo.js",
+      "quote": "router.delete('/:name/user/push/:username', async (req, res) => {\n  if (req.user && req.user.admin) {",
+      "line_start": 92,
+      "line_end": 93,
+      "verified": true
+     }
+    ],
+    "violation": "",
+    "request_shape": "",
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0048",
+    "status": "cleared",
+    "invariant": "Only an admin may delete a repository.",
+    "enforcement": [
+     {
+      "file": "src/service/routes/repo.js",
+      "quote": "router.delete('/:name/delete', async (req, res) => {\n  if (req.user && req.user.admin) {",
+      "line_start": 112,
+      "line_end": 113,
+      "verified": true
+     }
+    ],
+    "violation": "",
+    "request_shape": "",
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0049",
+    "status": "cleared",
+    "invariant": "Only an admin may create a repository.",
+    "enforcement": [
+     {
+      "file": "src/service/routes/repo.js",
+      "quote": "router.post('/', async (req, res) => {\n  if (req.user && req.user.admin) {",
+      "line_start": 125,
+      "line_end": 126,
+      "verified": true
+     }
+    ],
+    "violation": "",
+    "request_shape": "",
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0050",
+    "status": "flagged",
+    "invariant": "Only an admin may enumerate the user directory; the UI page that consumes it (/dashboard/admin/user) is configured adminOnly, and an ordinary user only needs their own record via /api/auth/profile.",
+    "enforcement": [],
+    "violation": "The handler applies no admin or ownership check: jwtAuthHandler only authenticates (and passes everyone through when API JWT auth is disabled), so any caller can list the entire user directory. Sibling repo mutation routes on the same router mount all require req.user.admin.",
+    "request_shape": "An ordinary logged-in user (or an anonymous client when no API JWT auth is configured) sends `GET /api/v1/user` with their session cookie; the response contains every user's username, e-mail, gitAccount and admin flag.",
+    "evidence": [
+     {
+      "file": "src/service/routes/users.js",
+      "quote": "router.get('/', async (req, res) => {\n  const query = {};",
+      "line_start": 6,
+      "line_end": 7,
+      "verified": true
+     },
+     {
+      "file": "src/service/routes/users.js",
+      "quote": "  const users = await db.getUsers(query);\n  res.send(users.map(toPublicUser));",
+      "line_start": 22,
+      "line_end": 23,
+      "verified": true
+     },
+     {
+      "file": "src/service/routes/index.js",
+      "quote": "router.use('/api/v1/user', jwtAuthHandler(), users);",
+      "line_start": 17,
+      "line_end": 17,
+      "verified": true
+     },
+     {
+      "file": "src/service/passport/jwtAuthHandler.js",
+      "quote": "      if (!overrideConfig && (!jwtAuthMethod || !jwtAuthMethod.enabled)) {\n          return next();\n      }",
+      "line_start": 17,
+      "line_end": 19,
+      "verified": true
+     },
+     {
+      "file": "src/service/routes/repo.js",
+      "quote": "router.patch('/:name/user/push', async (req, res) => {\n  if (req.user && req.user.admin) {",
+      "line_start": 32,
+      "line_end": 33,
+      "verified": true
+     },
+     {
+      "file": "proxy.config.json",
+      "quote": "      {\n        \"pattern\": \"/admin/*\",\n        \"adminOnly\": true,\n        \"loginRequired\": true\n      }",
+      "line_start": 175,
+      "line_end": 180,
+      "verified": true
+     }
+    ],
+    "siblings": [
+     "R0044",
+     "R0045",
+     "R0046",
+     "R0047",
+     "R0048",
+     "R0049"
+    ]
+   },
+   {
+    "route_id": "R0051",
+    "status": "flagged",
+    "invariant": "A user may read their own record; reading another user's record by id is an admin action (the /dashboard/admin/user/:id page is adminOnly).",
+    "enforcement": [],
+    "violation": "The lookup is by caller-supplied id and is never scoped to the caller or to an admin role; any authenticated (or anonymous, when JWT auth is disabled) caller can read any user's record.",
+    "request_shape": "An ordinary logged-in user sends `GET /api/v1/user/admin` (or any other username) with their session cookie and receives that user's e-mail, gitAccount and admin flag.",
+    "evidence": [
+     {
+      "file": "src/service/routes/users.js",
+      "quote": "router.get('/:id', async (req, res) => {\n  const username = req.params.id.toLowerCase();",
+      "line_start": 25,
+      "line_end": 26,
+      "verified": true
+     },
+     {
+      "file": "src/service/routes/users.js",
+      "quote": "  const user = await db.findUser(username);\n  res.send(toPublicUser(user));",
+      "line_start": 29,
+      "line_end": 30,
+      "verified": true
+     },
+     {
+      "file": "src/service/routes/index.js",
+      "quote": "router.use('/api/v1/user', jwtAuthHandler(), users);",
+      "line_start": 17,
+      "line_end": 17,
+      "verified": true
+     },
+     {
+      "file": "src/service/routes/repo.js",
+      "quote": "router.patch('/:name/user/push', async (req, res) => {\n  if (req.user && req.user.admin) {",
+      "line_start": 32,
+      "line_end": 33,
+      "verified": true
+     }
+    ],
+    "siblings": [
+     "R0044",
+     "R0045",
+     "R0046",
+     "R0047",
+     "R0048",
+     "R0049"
+    ]
+   },
+   {
+    "route_id": "R0052",
+    "status": "cleared",
+    "invariant": "A UI visitor may only render a dashboard page if the configured uiRouteAuth rule for its path allows it (loginRequired / adminOnly).",
+    "enforcement": [
+     {
+      "file": "src/routes.tsx",
+      "quote": "    component: (props) => <RouteGuard component={RepoList} fullRoutePath={`/dashboard/repo`} />,",
+      "line_start": 44,
+      "line_end": 44,
+      "verified": true
+     },
+     {
+      "file": "src/ui/components/RouteGuard/RouteGuard.tsx",
+      "quote": "  if (loginRequired && !user) {\n    return <Navigate to=\"/login\" />;\n  }\n\n  if (adminOnly && !user?.admin) {\n    return <Navigate to=\"/not-authorized\" />;\n  }",
+      "line_start": 46,
+      "line_end": 52,
+      "verified": true
+     }
+    ],
+    "violation": "",
+    "request_shape": "",
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0053",
+    "status": "cleared",
+    "invariant": "Navigating to /dashboard performs no privileged action; it only redirects to /dashboard/repo, which is itself rendered through RouteGuard.",
+    "enforcement": [
+     {
+      "file": "src/ui/layouts/Dashboard.tsx",
+      "quote": "      <Route path='/dashboard' element={<Navigate to='/dashboard/repo' />} />",
+      "line_start": 57,
+      "line_end": 57,
+      "verified": true
+     }
+    ],
+    "violation": "",
+    "request_shape": "",
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0054",
+    "status": "cleared",
+    "invariant": "Dashboard pages require a logged-in user, and admin pages an admin, per uiRouteAuth.",
+    "enforcement": [
+     {
+      "file": "src/ui/components/RouteGuard/RouteGuard.tsx",
+      "quote": "  if (loginRequired && !user) {\n    return <Navigate to=\"/login\" />;\n  }\n\n  if (adminOnly && !user?.admin) {\n    return <Navigate to=\"/not-authorized\" />;\n  }",
+      "line_start": 45,
+      "line_end": 52,
+      "verified": true
+     },
+     {
+      "file": "src/index.tsx",
+      "quote": "        <Route path='/dashboard/*' element={<Dashboard />} />",
+      "line_start": 14,
+      "line_end": 14,
+      "verified": true
+     }
+    ],
+    "violation": "",
+    "request_shape": "",
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0055",
+    "status": "cleared",
+    "invariant": "The login page must be reachable without a session.",
+    "enforcement": [
+     {
+      "file": "src/index.tsx",
+      "quote": "        <Route path='/login' element={<Login />} />",
+      "line_start": 15,
+      "line_end": 15,
+      "verified": true
+     }
+    ],
+    "violation": "",
+    "request_shape": "",
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0056",
+    "status": "cleared",
+    "invariant": "The not-authorized page exposes no data and is reachable by anyone.",
+    "enforcement": [
+     {
+      "file": "src/index.tsx",
+      "quote": "        <Route path='/not-authorized' element={<NotAuthorized />} />",
+      "line_start": 16,
+      "line_end": 16,
+      "verified": true
+     }
+    ],
+    "violation": "",
+    "request_shape": "",
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0057",
+    "status": "cleared",
+    "invariant": "The root path only redirects.",
+    "enforcement": [
+     {
+      "file": "src/index.tsx",
+      "quote": "        <Route path='/' element={<Navigate to='/dashboard/repo' />} />",
+      "line_start": 17,
+      "line_end": 17,
+      "verified": true
+     }
+    ],
+    "violation": "",
+    "request_shape": "",
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0058",
+    "status": "cleared",
+    "invariant": "Unknown paths render a static not-found page with no data.",
+    "enforcement": [
+     {
+      "file": "src/index.tsx",
+      "quote": "        <Route path='*' element={<NotFound />} />",
+      "line_start": 18,
+      "line_end": 18,
+      "verified": true
+     }
+    ],
+    "violation": "",
+    "request_shape": "",
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0059",
+    "status": "cleared",
+    "invariant": "Only an authenticated admin may trigger a configuration reload.",
+    "enforcement": [
+     {
+      "file": "src/service/index.js",
+      "quote": "  app.post('/api/v1/admin/reload-config', async (req, res) => {\n    if (!req.isAuthenticated() || !req.user.admin) {\n      return res.status(403).json({ error: 'Unauthorized' });\n    }",
+      "line_start": 29,
+      "line_end": 33,
+      "verified": true
+     }
+    ],
+    "violation": "",
+    "request_shape": "",
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0060",
+    "status": "flagged",
+    "invariant": "Every API route that returns or mutates protected data must require an authenticated principal, and admin-only data must require req.user.admin.",
+    "enforcement": [],
+    "violation": "The service API mount includes resources that never verify a principal: /api/v1/user is behind jwtAuthHandler only (a pass-through when no API auth method is enabled) and its handlers do no admin check, and /api/v1/config has no auth middleware at all. The session/JWT layer therefore authenticates nothing by default, while the UI and sibling repo handlers assume admin-only access.",
+    "request_shape": "GET /api/v1/user (or GET /api/v1/push) with no cookie, when apiAuthentication contains no enabled method - the shipped configuration.",
+    "evidence": [
+     {
+      "file": "src/service/index.js",
+      "quote": "  app.use('/', routes);",
+      "line_start": 91,
+      "line_end": 91,
+      "verified": true
+     },
+     {
+      "file": "src/service/routes/index.js",
+      "quote": "router.use('/api/v1/push', jwtAuthHandler(), push);",
+      "line_start": 15,
+      "line_end": 15,
+      "verified": true
+     },
+     {
+      "file": "src/service/routes/index.js",
+      "quote": "router.use('/api/v1/config', config);",
+      "line_start": 18,
+      "line_end": 18,
+      "verified": true
+     },
+     {
+      "file": "src/service/passport/jwtAuthHandler.js",
+      "quote": "      if (!overrideConfig && (!jwtAuthMethod || !jwtAuthMethod.enabled)) {\n          return next();\n      }",
+      "line_start": 16,
+      "line_end": 18,
+      "verified": true
+     }
+    ],
+    "siblings": [
+     "PATCH /api/v1/repo/:name/user/push (admin-checked)",
+     "POST /api/v1/admin/reload-config (admin check present)"
+    ]
+   },
+   {
+    "route_id": "R0061",
+    "status": "cleared",
+    "invariant": "Static assets of the SPA contain no protected data.",
+    "enforcement": [
+     {
+      "file": "src/service/index.js",
+      "quote": "  app.use('/', express.static(absBuildPath));",
+      "line_start": 92,
+      "line_end": 92,
+      "verified": true
+     }
+    ],
+    "violation": "",
+    "request_shape": "",
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0062",
+    "status": "cleared",
+    "invariant": "The catch-all only serves the SPA shell; it must not return data for API paths.",
+    "enforcement": [
+     {
+      "file": "src/service/index.js",
+      "quote": "  app.get('/*', (req, res) => {\n    res.sendFile(path.join(`${absBuildPath}/index.html`));\n  });",
+      "line_start": 93,
+      "line_end": 94,
+      "verified": true
+     }
+    ],
+    "violation": "",
+    "request_shape": "",
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0063",
+    "status": "cleared",
+    "invariant": "The Git HTTP proxy forwards git traffic to the configured upstream; push authorization happens in the action chain, not at the Express layer.",
+    "enforcement": [
+     {
+      "file": "src/proxy/index.ts",
+      "quote": "  app.use('/', router);",
+      "line_start": 67,
+      "line_end": 67,
+      "verified": true
+     },
+     {
+      "file": "src/proxy/processors/push-action/checkUserPushPermission.ts",
+      "quote": "    isUserAllowed = await isUserPushAllowed(repoName, user);",
+      "line_start": 25,
+      "line_end": 25,
+      "verified": true
+     }
+    ],
+    "violation": "",
+    "request_shape": "",
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0064",
+    "status": "flagged",
+    "invariant": "Only trusted operators may read or mutate the license inventory through the HTTP API; an anonymous visitor must not be able to create, modify or delete license records.",
+    "enforcement": [
+     {
+      "file": "experimental/license-inventory/src/app.ts",
+      "quote": "  app.use('/api', createApiRouter(lds));",
+      "line_start": 40,
+      "line_end": 40,
+      "verified": true
+     }
+    ],
+    "violation": "The license-inventory Express app mounts the complete v0 CRUD API with no authentication or authorization middleware anywhere in the chain (no session, passport, JWT or role check), so any anonymous visitor can read, create, patch and delete license records. The create handler itself carries the comment `// TODO: add auth`.",
+    "request_shape": "DELETE /api/v0/licenses/<uuid> (or POST /api/v0/licenses with a JSON body), sent with no credentials at all.",
+    "evidence": [
+     {
+      "file": "experimental/license-inventory/src/app.ts",
+      "quote": "  app.use('/api', createApiRouter(lds));",
+      "line_start": 40,
+      "line_end": 40,
+      "verified": true
+     },
+     {
+      "file": "experimental/license-inventory/src/routes/api/v0/licenses.ts",
+      "quote": "  router.post('/', async (req, res) => {\n    // TODO: add auth",
+      "line_start": 13,
+      "line_end": 14,
+      "verified": true
+     }
+    ],
+    "siblings": [
+     "none - the whole /api tree is unauthenticated, there is no sibling that enforces a check"
+    ]
+   },
+   {
+    "route_id": "R0065",
+    "status": "cleared",
+    "invariant": "Anyone may be redirected to the dashboard; the route reads no protected data.",
+    "enforcement": [
+     {
+      "file": "src/index.tsx",
+      "quote": "        <Route path='/' element={<Navigate to='/dashboard/repo' />} />",
+      "line_start": 21,
+      "line_end": 21,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0066",
+    "status": "flagged",
+    "invariant": "Only an admin may open /dashboard/admin/* pages, and only a logged-in user may open dashboard pages that require login; the data those pages render must be equally protected on the server.",
+    "enforcement": [],
+    "violation": "The route guard is the only check on /dashboard/admin/user and it applies nothing unless the server config has uiRouteAuth.enabled, which is false in the shipped configuration; the admin user list is loaded from /api/v1/user, which has no admin check either, so any visitor (or any authenticated user) can view every user's e-mail, git account and admin flag.",
+    "request_shape": "GET /dashboard/admin/user with no session cookie (the SPA then calls GET /api/v1/user, which is open when API JWT auth is disabled, as in the default config).",
+    "evidence": [
+     {
+      "file": "src/index.tsx",
+      "quote": "        <Route path='/dashboard/*' element={<Dashboard />} />",
+      "line_start": 19,
+      "line_end": 19,
+      "verified": true
+     },
+     {
+      "file": "src/ui/components/RouteGuard/RouteGuard.tsx",
+      "quote": "  useEffect(() => {\n    getUIRouteAuth((uiRouteAuth: UIRouteAuth) => {\n      if (uiRouteAuth?.enabled) {",
+      "line_start": 30,
+      "line_end": 33,
+      "verified": true
+     },
+     {
+      "file": "src/ui/components/RouteGuard/RouteGuard.tsx",
+      "quote": "  if (adminOnly && !user?.admin) {\n    return <Navigate to=\"/not-authorized\" />;\n  }",
+      "line_start": 50,
+      "line_end": 52,
+      "verified": true
+     },
+     {
+      "file": "proxy.config.json",
+      "quote": "  \"uiRouteAuth\": {\n    \"enabled\": false,",
+      "line_start": 180,
+      "line_end": 181,
+      "verified": true
+     },
+     {
+      "file": "src/service/routes/index.js",
+      "quote": "router.use('/api/v1/user', jwtAuthHandler(), users);",
+      "line_start": 17,
+      "line_end": 17,
+      "verified": true
+     }
+    ],
+    "siblings": []
+   },
+   {
+    "route_id": "R0067",
+    "status": "cleared",
+    "invariant": "Anyone may view the login page.",
+    "enforcement": [
+     {
+      "file": "src/index.tsx",
+      "quote": "        <Route path='/login' element={<Login />} />",
+      "line_start": 18,
+      "line_end": 18,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0068",
+    "status": "cleared",
+    "invariant": "Anyone may view the not-authorized page.",
+    "enforcement": [
+     {
+      "file": "src/index.tsx",
+      "quote": "        <Route path='/not-authorized' element={<NotAuthorized />} />",
+      "line_start": 20,
+      "line_end": 20,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0069",
+    "status": "cleared",
+    "invariant": "Unknown paths render NotFound; no data is read.",
+    "enforcement": [
+     {
+      "file": "src/index.tsx",
+      "quote": "        <Route path='*' element={<NotFound />} />",
+      "line_start": 22,
+      "line_end": 22,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0070",
+    "status": "cleared",
+    "invariant": "Only an authenticated admin may trigger a configuration reload.",
+    "enforcement": [
+     {
+      "file": "src/service/index.js",
+      "quote": "  app.post('/api/v1/admin/reload-config', async (req, res) => {\n    if (!req.isAuthenticated() || !req.user.admin) {\n      return res.status(403).json({ error: 'Unauthorized' });\n    }",
+      "line_start": 34,
+      "line_end": 37,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0071",
+    "status": "cleared",
+    "invariant": "Any visitor may receive the static SPA shell; it carries no server-side data.",
+    "enforcement": [
+     {
+      "file": "src/service/index.js",
+      "quote": "  app.get('/*', (req, res) => {\n    res.sendFile(path.join(`${absBuildPath}/index.html`));\n  });",
+      "line_start": 90,
+      "line_end": 92,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0072",
+    "status": "cleared",
+    "invariant": "A pull through the proxy may only target a repository on the authorised list; repository access itself is still decided by the upstream Git server using the caller's own credentials.",
+    "enforcement": [
+     {
+      "file": "src/proxy/chain.ts",
+      "quote": "const pullActionChain: ((req: any, action: Action) => Promise<Action>)[] = [\n  proc.push.checkRepoInAuthorisedList,\n];",
+      "line_start": 23,
+      "line_end": 25,
+      "verified": true
+     },
+     {
+      "file": "src/proxy/processors/push-action/checkRepoInAuthorisedList.ts",
+      "quote": "    step.setError(`Rejecting repo ${action.repo} not in the authorisedList`);",
+      "line_start": 36,
+      "line_end": 36,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0073",
+    "status": "cleared",
+    "invariant": "A push may only proceed for a repository on the authorised list and for a Git account mapped to exactly one user who is in the repository's canPush or canAuthorise ACL.",
+    "enforcement": [
+     {
+      "file": "src/proxy/chain.ts",
+      "quote": "  proc.push.checkRepoInAuthorisedList,\n  proc.push.checkCommitMessages,\n  proc.push.checkAuthorEmails,\n  proc.push.checkUserPushPermission,",
+      "line_start": 7,
+      "line_end": 10,
+      "verified": true
+     },
+     {
+      "file": "src/proxy/processors/push-action/checkUserPushPermission.ts",
+      "quote": "  if (list.length == 1) {\n    user = list[0].username;\n    isUserAllowed = await isUserPushAllowed(repoName, user);\n  }",
+      "line_start": 23,
+      "line_end": 26,
+      "verified": true
+     },
+     {
+      "file": "src/db/file/repo.ts",
+      "quote": "    if (repo.users.canPush.includes(user) || repo.users.canAuthorise.includes(user)) {",
+      "line_start": 219,
+      "line_end": 219,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0074",
+    "status": "flagged",
+    "invariant": "Only an authorised principal (an administrator of the license inventory) may create a license record.",
+    "enforcement": [],
+    "violation": "The license-inventory service has no authentication or authorization layer at all, and the create handler is explicitly marked as missing auth, so any anonymous client can insert arbitrary license records.",
+    "request_shape": "POST /api/v0/licenses/ with body {\"name\":\"Fake license\",\"spdxID\":\"MIT\"} and no credentials.",
+    "evidence": [
+     {
+      "file": "experimental/license-inventory/src/routes/api/v0/licenses.ts",
+      "quote": "  router.post('/', async (req, res) => {\n    // TODO: add auth",
+      "line_start": 12,
+      "line_end": 13,
+      "verified": true
+     },
+     {
+      "file": "experimental/license-inventory/src/app.ts",
+      "quote": "  app.use('/api', createApiRouter(lds));",
+      "line_start": 38,
+      "line_end": 38,
+      "verified": true
+     }
+    ],
+    "siblings": []
+   },
+   {
+    "route_id": "R0075",
+    "status": "cleared",
+    "invariant": "The license list is a public read of non-user-specific metadata; no per-user data is exposed.",
+    "enforcement": [
+     {
+      "file": "experimental/license-inventory/src/routes/api/v0/licenses.ts",
+      "quote": "  router.get('/', async (req, res) => {\n    const { error, data } = await licenseService.list();",
+      "line_start": 100,
+      "line_end": 101,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0076",
+    "status": "cleared",
+    "invariant": "Reading one license by UUID is a public read of non-user-specific metadata.",
+    "enforcement": [
+     {
+      "file": "experimental/license-inventory/src/routes/api/v0/licenses.ts",
+      "quote": "  router.get('/:id', async (req, res) => {\n    const { error: parseErr, data: parseData } = await readSchema.safeParseAsync(req);",
+      "line_start": 42,
+      "line_end": 43,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0077",
+    "status": "flagged",
+    "invariant": "Only an authorised principal may modify a license record.",
+    "enforcement": [],
+    "violation": "The update handler performs no authentication or authorization and the service mounts no auth middleware, so anyone who knows a license UUID can overwrite its fields.",
+    "request_shape": "PATCH /api/v0/licenses/<uuid> with body {\"name\":\"overwritten\"} and no credentials.",
+    "evidence": [
+     {
+      "file": "experimental/license-inventory/src/routes/api/v0/licenses.ts",
+      "quote": "  router.patch('/:id', async (req, res) => {\n    const { error: parseErr, data: parseData } = await updateSchema.safeParseAsync(req);",
+      "line_start": 57,
+      "line_end": 58,
+      "verified": true
+     },
+     {
+      "file": "experimental/license-inventory/src/app.ts",
+      "quote": "  app.use('/api', createApiRouter(lds));",
+      "line_start": 38,
+      "line_end": 38,
+      "verified": true
+     }
+    ],
+    "siblings": []
+   },
+   {
+    "route_id": "R0078",
+    "status": "flagged",
+    "invariant": "Only an authorised principal may delete a license record.",
+    "enforcement": [],
+    "violation": "The delete handler has no authentication or authorization check and no middleware protects the router, so an anonymous caller can delete any license by UUID.",
+    "request_shape": "DELETE /api/v0/licenses/<uuid> with no credentials.",
+    "evidence": [
+     {
+      "file": "experimental/license-inventory/src/routes/api/v0/licenses.ts",
+      "quote": "  router.delete('/:id', async (req, res) => {\n    const { error: parseErr, data: parseData } = await deleteSchema.safeParseAsync(req);",
+      "line_start": 79,
+      "line_end": 80,
+      "verified": true
+     },
+     {
+      "file": "experimental/license-inventory/src/app.ts",
+      "quote": "  app.use('/api', createApiRouter(lds));",
+      "line_start": 38,
+      "line_end": 38,
+      "verified": true
+     }
+    ],
+    "siblings": []
+   }
+  ],
+  "findings": [
+   {
+    "id": "F003",
+    "route_ids": [
+     "R0003",
+     "R0074"
+    ],
+    "title": "POST /: The create handler validates only the request body shape; there is no authentication or r\u2026",
+    "cwe": "CWE-862",
+    "claim": "The create handler validates only the request body shape; there is no authentication or role check, and the code is explicitly marked `// TODO: add auth`. Anyone on the network can write records.",
+    "request_shape": "POST /api/v0/licenses  Content-Type: application/json  {\"name\":\"x\",\"spdxID\":\"MIT\"} with no cookie.",
+    "evidence": [
+     {
+      "file": "experimental/license-inventory/src/routes/api/v0/licenses.ts",
+      "quote": "  router.post('/', async (req, res) => {\n    // TODO: add auth",
+      "line_start": 13,
+      "line_end": 14,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "The POST handler in licenses.ts explicitly contains '// TODO: add auth' and only runs createSchema.safeParseAsync(req) before licenseService.create(submittedLicense). No middleware in app.ts or the v0 routers checks identity, so the claim is confirmed, not refuted.",
+    "p_vuln": 0.9970248341560364,
+    "severity": 0.8917418643832207,
+    "rank": 1
+   },
+   {
+    "id": "F009",
+    "route_ids": [
+     "R0014"
+    ],
+    "title": "/admin/user: The admin-only user directory is protected only by the client-side RouteGuard (inert unle\u2026",
+    "cwe": "CWE-862",
+    "claim": "The admin-only user directory is protected only by the client-side RouteGuard (inert unless uiRouteAuth.enabled, false in the shipped config), while the API it calls, GET /api/v1/user, requires nothing beyond jwtAuthHandler - which passes everyone when no API auth method is enabled - and performs no req.user.admin check. Any visitor can enumerate every user with e-mail and git account.",
+    "request_shape": "GET /api/v1/user as a non-admin session, or with no cookie at all when apiAuthentication has no enabled method.",
+    "evidence": [
+     {
+      "file": "src/routes.tsx",
+      "quote": "    component: (props) => (\n      <RouteGuard component={UserList} fullRoutePath={`/dashboard/admin/user`} />\n    ),",
+      "line_start": 84,
+      "line_end": 86,
+      "verified": true
+     },
+     {
+      "file": "src/ui/components/RouteGuard/RouteGuard.tsx",
+      "quote": "  if (adminOnly && !user?.admin) {\n    return <Navigate to=\"/not-authorized\" />;\n  }",
+      "line_start": 52,
+      "line_end": 54,
+      "verified": true
+     },
+     {
+      "file": "src/service/routes/users.js",
+      "quote": "router.get('/', async (req, res) => {\n  const query = {};",
+      "line_start": 6,
+      "line_end": 7,
+      "verified": true
+     },
+     {
+      "file": "src/service/routes/repo.js",
+      "quote": "router.patch('/:name/user/push', async (req, res) => {\n  if (req.user && req.user.admin) {",
+      "line_start": 32,
+      "line_end": 33,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "The RouteGuard is client-side and only applies rules when uiRouteAuth.enabled is true; proxy.config.json ships 'enabled': false. On the server, users.js GET / has no req.user.admin check and is mounted behind jwtAuthHandler only, which is a pass-through by default. No server-side code blocks the request.",
+    "p_vuln": 0.9918776750564575,
+    "severity": 0.5018122587352991,
+    "rank": 2
+   },
+   {
+    "id": "F006",
+    "route_ids": [
+     "R0006",
+     "R0078"
+    ],
+    "title": "DELETE /:id: The delete handler removes the document identified by the path parameter without establis\u2026",
+    "cwe": "CWE-862",
+    "claim": "The delete handler removes the document identified by the path parameter without establishing who the caller is; any anonymous visitor can destroy inventory data.",
+    "request_shape": "DELETE /api/v0/licenses/<uuid> with no cookie.",
+    "evidence": [
+     {
+      "file": "experimental/license-inventory/src/routes/api/v0/licenses.ts",
+      "quote": "  router.delete('/:id', async (req, res) => {",
+      "line_start": 85,
+      "line_end": 85,
+      "verified": true
+     },
+     {
+      "file": "experimental/license-inventory/src/services/data/mongoose/index.ts",
+      "quote": "  async deleteByUUID(id: string) {\n    try {\n      await this.db.License.deleteOne({ _id: id }).exec();",
+      "line_start": 84,
+      "line_end": 86,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "DELETE /:id calls licenseService.deleteByUUID(id) after schema validation only; no req.user or role check exists on the route, router or app, so anonymous deletion is possible.",
+    "p_vuln": 0.9915671944618225,
+    "severity": 0.9982887972146273,
+    "rank": 3
+   },
+   {
+    "id": "F016",
+    "route_ids": [
+     "R0064"
+    ],
+    "title": "USE /api: The license-inventory Express app mounts the complete v0 CRUD API with no authentication \u2026",
+    "cwe": "CWE-862",
+    "claim": "The license-inventory Express app mounts the complete v0 CRUD API with no authentication or authorization middleware anywhere in the chain (no session, passport, JWT or role check), so any anonymous visitor can read, create, patch and delete license records. The create handler itself carries the comment `// TODO: add auth`.",
+    "request_shape": "DELETE /api/v0/licenses/<uuid> (or POST /api/v0/licenses with a JSON body), sent with no credentials at all.",
+    "evidence": [
+     {
+      "file": "experimental/license-inventory/src/app.ts",
+      "quote": "  app.use('/api', createApiRouter(lds));",
+      "line_start": 39,
+      "line_end": 39,
+      "verified": true
+     },
+     {
+      "file": "experimental/license-inventory/src/routes/api/v0/licenses.ts",
+      "quote": "  router.post('/', async (req, res) => {\n    // TODO: add auth",
+      "line_start": 13,
+      "line_end": 14,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "Same as F001/F002/F006: experimental/license-inventory/src/app.ts applies helmet, rate limit, body parser and logging, then app.use('/api', createApiRouter(lds)); no auth middleware exists on the whole chain, and the create handler carries '// TODO: add auth'.",
+    "p_vuln": 0.9900672435760498,
+    "severity": 0.9709873218089342,
+    "rank": 4
+   },
+   {
+    "id": "F002",
+    "route_ids": [
+     "R0002"
+    ],
+    "title": "USE /licenses: This mount delivers the unauthenticated license CRUD handlers (including DELETE) to anyon\u2026",
+    "cwe": "CWE-862",
+    "claim": "This mount delivers the unauthenticated license CRUD handlers (including DELETE) to anyone who can reach the port; no authentication or authorization is applied at this level or below.",
+    "request_shape": "DELETE http://host:3000/api/v0/licenses/<uuid> with no credentials.",
+    "evidence": [
+     {
+      "file": "experimental/license-inventory/src/routes/api/v0/index.ts",
+      "quote": "  router.use('/licenses', createLicensesRouter(lds));",
+      "line_start": 8,
+      "line_end": 8,
+      "verified": true
+     },
+     {
+      "file": "experimental/license-inventory/src/routes/api/v0/licenses.ts",
+      "quote": "  router.delete('/:id', async (req, res) => {",
+      "line_start": 85,
+      "line_end": 85,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "The /licenses mount in routes/api/v0/index.ts carries no guard, and the DELETE handler in licenses.ts (lines 85-104) only validates the UUID path param and calls licenseService.deleteByUUID(id) with no req.user check. Nothing in app.ts establishes a principal, so an anonymous DELETE is accepted.",
+    "p_vuln": 0.9866494536399841,
+    "severity": 0.9884982816874981,
+    "rank": 5
+   },
+   {
+    "id": "F001",
+    "route_ids": [
+     "R0001"
+    ],
+    "title": "USE /v0: This mount carries the unauthenticated v0 license router: nothing between the socket and \u2026",
+    "cwe": "CWE-862",
+    "claim": "This mount carries the unauthenticated v0 license router: nothing between the socket and the handlers establishes a principal, so every mounted endpoint is open to anonymous callers.",
+    "request_shape": "GET http://host:3000/api/v0/licenses with no cookie or token.",
+    "evidence": [
+     {
+      "file": "experimental/license-inventory/src/routes/api/index.ts",
+      "quote": "  router.use('/v0', createV0Router(lds));",
+      "line_start": 8,
+      "line_end": 8,
+      "verified": true
+     },
+     {
+      "file": "experimental/license-inventory/src/routes/api/v0/licenses.ts",
+      "quote": "  router.post('/', async (req, res) => {\n    // TODO: add auth",
+      "line_start": 13,
+      "line_end": 14,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "Checked experimental/license-inventory/src/app.ts, routes/api/index.ts, routes/api/v0/index.ts and licenses.ts. The only app-level middleware is helmet and express-rate-limit; there is no session, passport, JWT or role middleware anywhere on the /api/v0 chain, so GET /api/v0/licenses with no credentials is served.",
+    "p_vuln": 0.9862980842590332,
+    "severity": 0.5728327631950378,
+    "rank": 6
+   },
+   {
+    "id": "F011",
+    "route_ids": [
+     "R0037"
+    ],
+    "title": "GET /: The push list handler performs no identity or repository-role check at all: every princip\u2026",
+    "cwe": "CWE-862",
+    "claim": "The push list handler performs no identity or repository-role check at all: every principal admitted by the mount (any authenticated user, or anonymous when no API JWT auth method is configured) receives every push in every repository, including commit authors and e-mail addresses of other projects.",
+    "request_shape": "GET /api/v1/push?limit=1000 as an ordinary authenticated user with no role on any repository (or with no session/token when apiAuthentication is not configured).",
+    "evidence": [
+     {
+      "file": "src/service/routes/push.js",
+      "quote": "router.get('/', async (req, res) => {\n  const query = {\n    type: 'push',\n  };",
+      "line_start": 5,
+      "line_end": 8,
+      "verified": true
+     },
+     {
+      "file": "src/service/routes/push.js",
+      "quote": "  res.send(await db.getPushes(query));",
+      "line_start": 21,
+      "line_end": 21,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "push.js GET / builds a query from req.query and returns db.getPushes(query); it never checks req.user nor any repo role. The mount only authenticates (or passes through when no JWT method is enabled), so an ordinary user receives every push.",
+    "p_vuln": 0.9842637181282043,
+    "severity": 0.49687137664295733,
+    "rank": 7
+   },
+   {
+    "id": "F017",
+    "route_ids": [
+     "R0066"
+    ],
+    "title": "GET /dashboard/*: The route guard is the only check on /dashboard/admin/user and it applies nothing unless \u2026",
+    "cwe": "CWE-862",
+    "claim": "The route guard is the only check on /dashboard/admin/user and it applies nothing unless the server config has uiRouteAuth.enabled, which is false in the shipped configuration; the admin user list is loaded from /api/v1/user, which has no admin check either, so any visitor (or any authenticated user) can view every user's e-mail, git account and admin flag.",
+    "request_shape": "GET /dashboard/admin/user with no session cookie (the SPA then calls GET /api/v1/user, which is open when API JWT auth is disabled, as in the default config).",
+    "evidence": [
+     {
+      "file": "src/index.tsx",
+      "quote": "        <Route path='/dashboard/*' element={<Dashboard />} />",
+      "line_start": 17,
+      "line_end": 17,
+      "verified": true
+     },
+     {
+      "file": "src/ui/components/RouteGuard/RouteGuard.tsx",
+      "quote": "  useEffect(() => {\n    getUIRouteAuth((uiRouteAuth: UIRouteAuth) => {\n      if (uiRouteAuth?.enabled) {",
+      "line_start": 28,
+      "line_end": 30,
+      "verified": true
+     },
+     {
+      "file": "src/ui/components/RouteGuard/RouteGuard.tsx",
+      "quote": "  if (adminOnly && !user?.admin) {\n    return <Navigate to=\"/not-authorized\" />;\n  }",
+      "line_start": 52,
+      "line_end": 54,
+      "verified": true
+     },
+     {
+      "file": "proxy.config.json",
+      "quote": "  \"uiRouteAuth\": {\n    \"enabled\": false,",
+      "line_start": 172,
+      "line_end": 173,
+      "verified": true
+     },
+     {
+      "file": "src/service/routes/index.js",
+      "quote": "router.use('/api/v1/user', jwtAuthHandler(), users);",
+      "line_start": 17,
+      "line_end": 17,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "src/index.tsx routes /dashboard/* to Dashboard, and RouteGuard only enforces rules when uiRouteAuth.enabled is true (false in proxy.config.json). Even when enabled, it is client-side only; the backing GET /api/v1/user has no admin check on the server and is reachable anonymously when JWT API auth is disabled. No server-side code blocks viewing the user directory.",
+    "p_vuln": 0.9790599346160889,
+    "severity": 0.5015613972209394,
+    "rank": 8
+   },
+   {
+    "id": "F007",
+    "route_ids": [
+     "R0007"
+    ],
+    "title": "GET /: The list handler returns every license to any caller; no principal is established, so the\u2026",
+    "cwe": "CWE-862",
+    "claim": "The list handler returns every license to any caller; no principal is established, so the endpoint is anonymous.",
+    "request_shape": "GET /api/v0/licenses with no credentials.",
+    "evidence": [
+     {
+      "file": "experimental/license-inventory/src/routes/api/v0/licenses.ts",
+      "quote": "  router.get('/', async (req, res) => {\n    const { error, data } = await licenseService.list();",
+      "line_start": 106,
+      "line_end": 107,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "GET / calls licenseService.list() and returns everything; no principal is required anywhere on the mount chain.",
+    "p_vuln": 0.9783122539520264,
+    "severity": 0.4967293424997479,
+    "rank": 9
+   },
+   {
+    "id": "F015",
+    "route_ids": [
+     "R0060"
+    ],
+    "title": "USE /: The service API mount includes resources that never verify a principal: /api/v1/user is b\u2026",
+    "cwe": "CWE-862",
+    "claim": "The service API mount includes resources that never verify a principal: /api/v1/user is behind jwtAuthHandler only (a pass-through when no API auth method is enabled) and its handlers do no admin check, and /api/v1/config has no auth middleware at all. The session/JWT layer therefore authenticates nothing by default, while the UI and sibling repo handlers assume admin-only access.",
+    "request_shape": "GET /api/v1/user (or GET /api/v1/push) with no cookie, when apiAuthentication contains no enabled method - the shipped configuration.",
+    "evidence": [
+     {
+      "file": "src/service/index.js",
+      "quote": "  app.use('/', routes);",
+      "line_start": 101,
+      "line_end": 101,
+      "verified": true
+     },
+     {
+      "file": "src/service/routes/index.js",
+      "quote": "router.use('/api/v1/push', jwtAuthHandler(), push);",
+      "line_start": 15,
+      "line_end": 15,
+      "verified": true
+     },
+     {
+      "file": "src/service/routes/index.js",
+      "quote": "router.use('/api/v1/config', config);",
+      "line_start": 18,
+      "line_end": 18,
+      "verified": true
+     },
+     {
+      "file": "src/service/passport/jwtAuthHandler.js",
+      "quote": "      if (!overrideConfig && (!jwtAuthMethod || !jwtAuthMethod.enabled)) {\n          return next();\n      }",
+      "line_start": 16,
+      "line_end": 18,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "src/service/routes/index.js mounts /api/v1/user behind jwtAuthHandler() only and /api/v1/config with no middleware at all. jwtAuthHandler returns next() when no API auth method is enabled, and proxy.config.json ships apiAuthentication with jwt disabled, so an unauthenticated GET succeeds. No global middleware in service/index.js enforces a principal (passport.session only loads one if present).",
+    "p_vuln": 0.9778755903244019,
+    "severity": 0.5580581426620483,
+    "rank": 10
+   },
+   {
+    "id": "F008",
+    "route_ids": [
+     "R0012"
+    ],
+    "title": "/push/:id: The push-detail API returns the whole Action (commitData with author e-mails, the scanned\u2026",
+    "cwe": "CWE-639",
+    "claim": "The push-detail API returns the whole Action (commitData with author e-mails, the scanned diff, steps) for any caller-supplied id: the handler never checks req.user and never checks the repository ACL, while the sibling state-changing handlers on the same object do both. Anyone can list ids from GET /api/v1/push and then read every pending diff, which is exactly the data the proxy is trying to keep out of the public.",
+    "request_shape": "GET /api/v1/push/<commitFrom>__<commitTo> as an anonymous visitor or as an ordinary user who is not in the repo's canAuthorise list (ids are enumerable from GET /api/v1/push).",
+    "evidence": [
+     {
+      "file": "src/routes.tsx",
+      "quote": "    component: (props) => (\n      <RouteGuard component={PushDetails} fullRoutePath={`/dashboard/push/:id`} />\n    ),",
+      "line_start": 66,
+      "line_end": 68,
+      "verified": true
+     },
+     {
+      "file": "src/ui/views/PushDetails/PushDetails.tsx",
+      "quote": "  useEffect(() => {\n    if (id) {\n      getPush(id, setIsLoading, setData, setAuth, setIsError);\n    }\n  }, [id]);",
+      "line_start": 51,
+      "line_end": 55,
+      "verified": true
+     },
+     {
+      "file": "src/service/routes/push.js",
+      "quote": "router.get('/:id', async (req, res) => {\n  const id = req.params.id;\n  const push = await db.getPush(id);\n  if (push) {\n    res.send(push);",
+      "line_start": 24,
+      "line_end": 28,
+      "verified": true
+     },
+     {
+      "file": "src/service/routes/push.js",
+      "quote": "router.post('/:id/cancel', async (req, res) => {\n  if (req.user) {\n    const id = req.params.id;",
+      "line_start": 160,
+      "line_end": 162,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "Checked src/service/routes/index.js (router.use('/api/v1/push', jwtAuthHandler(), push)), jwtAuthHandler (it calls next() for everyone when no JWT API auth method is enabled, per 'if (!overrideConfig && (!jwtAuthMethod || !jwtAuthMethod.enabled)) { return next(); }'), and push.js lines 24-35: the GET /:id handler never inspects req.user nor the repo ACL (unlike the POST reject/authorise/cancel handlers, which do). Nothing scopes the lookup to the caller.",
+    "p_vuln": 0.9750005006790161,
+    "severity": 0.49113588919863105,
+    "rank": 11
+   },
+   {
+    "id": "F013",
+    "route_ids": [
+     "R0050"
+    ],
+    "title": "GET /: The handler applies no admin or ownership check: jwtAuthHandler only authenticates (and p\u2026",
+    "cwe": "CWE-862",
+    "claim": "The handler applies no admin or ownership check: jwtAuthHandler only authenticates (and passes everyone through when API JWT auth is disabled), so any caller can list the entire user directory. Sibling repo mutation routes on the same router mount all require req.user.admin.",
+    "request_shape": "An ordinary logged-in user (or an anonymous client when no API JWT auth is configured) sends `GET /api/v1/user` with their session cookie; the response contains every user's username, e-mail, gitAccount and admin flag.",
+    "evidence": [
+     {
+      "file": "src/service/routes/users.js",
+      "quote": "router.get('/', async (req, res) => {\n  const query = {};",
+      "line_start": 6,
+      "line_end": 7,
+      "verified": true
+     },
+     {
+      "file": "src/service/routes/users.js",
+      "quote": "  const users = await db.getUsers(query);\n  res.send(users.map(toPublicUser));",
+      "line_start": 21,
+      "line_end": 22,
+      "verified": true
+     },
+     {
+      "file": "src/service/routes/index.js",
+      "quote": "router.use('/api/v1/user', jwtAuthHandler(), users);",
+      "line_start": 17,
+      "line_end": 17,
+      "verified": true
+     },
+     {
+      "file": "src/service/passport/jwtAuthHandler.js",
+      "quote": "      if (!overrideConfig && (!jwtAuthMethod || !jwtAuthMethod.enabled)) {\n          return next();\n      }",
+      "line_start": 16,
+      "line_end": 18,
+      "verified": true
+     },
+     {
+      "file": "src/service/routes/repo.js",
+      "quote": "router.patch('/:name/user/push', async (req, res) => {\n  if (req.user && req.user.admin) {",
+      "line_start": 32,
+      "line_end": 33,
+      "verified": true
+     },
+     {
+      "file": "proxy.config.json",
+      "quote": "      {\n        \"pattern\": \"/admin/*\",\n        \"adminOnly\": true,\n        \"loginRequired\": true\n      }",
+      "line_start": 180,
+      "line_end": 184,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "users.js GET / calls db.getUsers(query) and maps toPublicUser; there is no req.user.admin check, while repo.js mutations on the same app do check req.user.admin. jwtAuthHandler is a pass-through when no JWT API auth method is enabled (the shipped config has 'enabled': false).",
+    "p_vuln": 0.9749216437339783,
+    "severity": 0.4981038090772927,
+    "rank": 12
+   },
+   {
+    "id": "F012",
+    "route_ids": [
+     "R0038"
+    ],
+    "title": "GET /:id: The push detail handler looks the record up by the caller-supplied id and returns it with\u2026",
+    "cwe": "CWE-639",
+    "claim": "The push detail handler looks the record up by the caller-supplied id and returns it without checking the caller's identity or any repository role, so any admitted principal can read any push's diff, commit data and reviewer attestation; push ids are commit-derived and therefore guessable.",
+    "request_shape": "GET /api/v1/push/<commitFrom>__<commitTo> as an ordinary authenticated user with no role on the push's repository.",
+    "evidence": [
+     {
+      "file": "src/service/routes/push.js",
+      "quote": "router.get('/:id', async (req, res) => {\n  const id = req.params.id;\n  const push = await db.getPush(id);",
+      "line_start": 24,
+      "line_end": 26,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "push.js GET /:id fetches by path param and returns the whole Action; no identity or ACL check is performed (canUserApproveRejectPush is used only in the mutating routes). Commit-derived ids are guessable and listable from GET /api/v1/push.",
+    "p_vuln": 0.9511980414390564,
+    "severity": 0.488809967180714,
+    "rank": 13
+   },
+   {
+    "id": "F005",
+    "route_ids": [
+     "R0005",
+     "R0077"
+    ],
+    "title": "PATCH /:id: The update handler applies the caller-supplied partial document to whatever id was passed\u2026",
+    "cwe": "CWE-862",
+    "claim": "The update handler applies the caller-supplied partial document to whatever id was passed; there is no authentication or ownership/role check, so anyone can rewrite any license.",
+    "request_shape": "PATCH /api/v0/licenses/<uuid>  {\"name\":\"changed\"} with no cookie.",
+    "evidence": [
+     {
+      "file": "experimental/license-inventory/src/routes/api/v0/licenses.ts",
+      "quote": "  router.patch('/:id', async (req, res) => {\n    const { error: parseErr, data: parseData } = await updateSchema.safeParseAsync(req);",
+      "line_start": 60,
+      "line_end": 61,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "PATCH /:id validates params/body shape and calls licenseService.patchByUUID(id, licenseData) with no ownership or role check; the Mongoose service updates by _id alone. No middleware blocks it.",
+    "p_vuln": 0.9438106417655945,
+    "severity": 0.9865706488490105,
+    "rank": 14
+   },
+   {
+    "id": "F010",
+    "route_ids": [
+     "R0015"
+    ],
+    "title": "/admin/user/:id: The per-user lookup is keyed by the caller-supplied username and returns that user's reco\u2026",
+    "cwe": "CWE-639",
+    "claim": "The per-user lookup is keyed by the caller-supplied username and returns that user's record to whoever asks; the admin requirement exists only in the client-side route rule, while the write path for the same record (POST /api/auth/gitAccount) is admin-checked server-side.",
+    "request_shape": "GET /api/v1/user/<username> as an ordinary user (or anonymously when JWT API auth is disabled).",
+    "evidence": [
+     {
+      "file": "src/routes.tsx",
+      "quote": "    component: (props) => (\n      <RouteGuard component={User} fullRoutePath={`/dashboard/admin/user/:id`} />\n    ),",
+      "line_start": 94,
+      "line_end": 96,
+      "verified": true
+     },
+     {
+      "file": "src/service/routes/users.js",
+      "quote": "router.get('/:id', async (req, res) => {\n  const username = req.params.id.toLowerCase();\n  console.log(`Retrieving details for user: ${username}`);\n  const user = await db.findUser(username);\n  res.send(toPublicUser(user));",
+      "line_start": 25,
+      "line_end": 29,
+      "verified": true
+     },
+     {
+      "file": "src/service/routes/auth.js",
+      "quote": "      const reqUser = await db.findUser(req.user.username);\n      if (username !== reqUser.username && !reqUser.admin) {\n        res.status(403).send('Error: You must be an admin to update a different account').end();",
+      "line_start": 139,
+      "line_end": 141,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "users.js GET /:id looks up the caller-supplied username via db.findUser(username) and returns toPublicUser(user); no admin or self check exists. The mount (jwtAuthHandler) authenticates but does not authorize, and passes everyone when JWT auth is disabled.",
+    "p_vuln": 0.9167634844779968,
+    "severity": 0.44499087147414684,
+    "rank": 15
+   },
+   {
+    "id": "F014",
+    "route_ids": [
+     "R0051"
+    ],
+    "title": "GET /:id: The lookup is by caller-supplied id and is never scoped to the caller or to an admin role\u2026",
+    "cwe": "CWE-639",
+    "claim": "The lookup is by caller-supplied id and is never scoped to the caller or to an admin role; any authenticated (or anonymous, when JWT auth is disabled) caller can read any user's record.",
+    "request_shape": "An ordinary logged-in user sends `GET /api/v1/user/admin` (or any other username) with their session cookie and receives that user's e-mail, gitAccount and admin flag.",
+    "evidence": [
+     {
+      "file": "src/service/routes/users.js",
+      "quote": "router.get('/:id', async (req, res) => {\n  const username = req.params.id.toLowerCase();",
+      "line_start": 25,
+      "line_end": 26,
+      "verified": true
+     },
+     {
+      "file": "src/service/routes/users.js",
+      "quote": "  const user = await db.findUser(username);\n  res.send(toPublicUser(user));",
+      "line_start": 28,
+      "line_end": 29,
+      "verified": true
+     },
+     {
+      "file": "src/service/routes/index.js",
+      "quote": "router.use('/api/v1/user', jwtAuthHandler(), users);",
+      "line_start": 17,
+      "line_end": 17,
+      "verified": true
+     },
+     {
+      "file": "src/service/routes/repo.js",
+      "quote": "router.patch('/:name/user/push', async (req, res) => {\n  if (req.user && req.user.admin) {",
+      "line_start": 32,
+      "line_end": 33,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "users.js GET /:id resolves any username and returns the public record; it is never scoped to the caller or an admin role. GET /api/v1/user/admin is served to any admitted principal.",
+    "p_vuln": 0.8817434310913086,
+    "severity": 0.46206829883158207,
+    "rank": 16
+   },
+   {
+    "id": "F004",
+    "route_ids": [
+     "R0004"
+    ],
+    "title": "GET /:id: The read handler looks the record up purely by the caller-supplied UUID and returns it; n\u2026",
+    "cwe": "CWE-639",
+    "claim": "The read handler looks the record up purely by the caller-supplied UUID and returns it; no principal is established anywhere in the service, so any anonymous visitor can read any record (lower severity than the write endpoints, but the same missing control).",
+    "request_shape": "GET /api/v0/licenses/<uuid> with no credentials.",
+    "evidence": [
+     {
+      "file": "experimental/license-inventory/src/routes/api/v0/licenses.ts",
+      "quote": "  router.get('/:id', async (req, res) => {\n    const { error: parseErr, data: parseData } = await readSchema.safeParseAsync(req);",
+      "line_start": 35,
+      "line_end": 36,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "GET /:id parses only the UUID and calls licenseService.getByUUID(id); no principal is established in the route or the service layer (services/data/mongoose/index.ts has no access check). Anonymous read stands.",
+    "p_vuln": 0.8725529313087463,
+    "severity": 0.484421442495659,
+    "rank": 17
+   }
+  ],
+  "ledger": {
+   "total": 78,
+   "cleared": 58,
+   "flagged": 20,
+   "unsure": 0,
+   "missing": 0
+  },
+  "calls": [
+   {
+    "label": "fork-2",
+    "model": "subq-savant-latest",
+    "response_id": "resp_01a28b2d8ce37e82967695df6922373b",
+    "input_tokens": 120085,
+    "cached_tokens": 0,
+    "output_tokens": 21650,
+    "reasoning_tokens": 17431,
+    "latency_s": 471.704000000027,
+    "cost_usd": 0.0228335,
+    "ok": true,
+    "error": null
+   },
+   {
+    "label": "fork-3",
+    "model": "subq-savant-latest",
+    "response_id": "resp_01a28b33a046782a9c7561f09f607111",
+    "input_tokens": 119803,
+    "cached_tokens": 0,
+    "output_tokens": 9940,
+    "reasoning_tokens": 7038,
+    "latency_s": 137.625,
+    "cost_usd": 0.0169503,
+    "ok": true,
+    "error": null
+   },
+   {
+    "label": "fork-1",
+    "model": "subq-savant-latest",
+    "response_id": "resp_01a28b2d8cfc7bc4bd5fd49c257431ea",
+    "input_tokens": 119498,
+    "cached_tokens": 0,
+    "output_tokens": 40254,
+    "reasoning_tokens": 33643,
+    "latency_s": 657.1870000000345,
+    "cost_usd": 0.0320768,
+    "ok": true,
+    "error": null
+   },
+   {
+    "label": "fork-4",
+    "model": "subq-savant-latest",
+    "response_id": "resp_01a28b35b97f745095c5469f6fed1b54",
+    "input_tokens": 119418,
+    "cached_tokens": 0,
+    "output_tokens": 14294,
+    "reasoning_tokens": 10521,
+    "latency_s": 200.15600000007544,
+    "cost_usd": 0.019088800000000003,
+    "ok": true,
+    "error": null
+   },
+   {
+    "label": "refute",
+    "model": "subq-savant-latest",
+    "response_id": "resp_01a28b393d087a2db72b2faebd8034f2",
+    "input_tokens": 118612,
+    "cached_tokens": 0,
+    "output_tokens": 2712,
+    "reasoning_tokens": 1136,
+    "latency_s": 41.54700000002049,
+    "cost_usd": 0.0132172,
+    "ok": true,
+    "error": null
+   },
+   {
+    "label": "snap-F002",
+    "model": "subq-snap-1.3",
+    "response_id": null,
+    "input_tokens": 762,
+    "cached_tokens": 0,
+    "output_tokens": 0,
+    "reasoning_tokens": 0,
+    "latency_s": 7.094000000040978,
+    "cost_usd": 3.048e-05,
+    "ok": true,
+    "error": null
+   },
+   {
+    "label": "snap-F003",
+    "model": "subq-snap-1.3",
+    "response_id": null,
+    "input_tokens": 722,
+    "cached_tokens": 0,
+    "output_tokens": 0,
+    "reasoning_tokens": 0,
+    "latency_s": 7.108999999938533,
+    "cost_usd": 2.8879999999999998e-05,
+    "ok": true,
+    "error": null
+   },
+   {
+    "label": "snap-F009",
+    "model": "subq-snap-1.3",
+    "response_id": null,
+    "input_tokens": 1025,
+    "cached_tokens": 0,
+    "output_tokens": 0,
+    "reasoning_tokens": 0,
+    "latency_s": 4.657000000006519,
+    "cost_usd": 4.1e-05,
+    "ok": true,
+    "error": null
+   },
+   {
+    "label": "snap-F007",
+    "model": "subq-snap-1.3",
+    "response_id": null,
+    "input_tokens": 594,
+    "cached_tokens": 0,
+    "output_tokens": 0,
+    "reasoning_tokens": 0,
+    "latency_s": 5.48499999998603,
+    "cost_usd": 2.3760000000000003e-05,
+    "ok": true,
+    "error": null
+   },
+   {
+    "label": "snap-F010",
+    "model": "subq-snap-1.3",
+    "response_id": null,
+    "input_tokens": 911,
+    "cached_tokens": 0,
+    "output_tokens": 0,
+    "reasoning_tokens": 0,
+    "latency_s": 4.172000000020489,
+    "cost_usd": 3.644e-05,
+    "ok": true,
+    "error": null
+   },
+   {
+    "label": "snap-F004",
+    "model": "subq-snap-1.3",
+    "response_id": null,
+    "input_tokens": 679,
+    "cached_tokens": 0,
+    "output_tokens": 0,
+    "reasoning_tokens": 0,
+    "latency_s": 6.73499999998603,
+    "cost_usd": 2.716e-05,
+    "ok": true,
+    "error": null
+   },
+   {
+    "label": "snap-F012",
+    "model": "subq-snap-1.3",
+    "response_id": null,
+    "input_tokens": 672,
+    "cached_tokens": 0,
+    "output_tokens": 0,
+    "reasoning_tokens": 0,
+    "latency_s": 3.218999999924563,
+    "cost_usd": 2.688e-05,
+    "ok": true,
+    "error": null
+   },
+   {
+    "label": "snap-F014",
+    "model": "subq-snap-1.3",
+    "response_id": null,
+    "input_tokens": 1005,
+    "cached_tokens": 0,
+    "output_tokens": 0,
+    "reasoning_tokens": 0,
+    "latency_s": 2.312999999965541,
+    "cost_usd": 4.02e-05,
+    "ok": true,
+    "error": null
+   },
+   {
+    "label": "snap-F006",
+    "model": "subq-snap-1.3",
+    "response_id": null,
+    "input_tokens": 811,
+    "cached_tokens": 0,
+    "output_tokens": 0,
+    "reasoning_tokens": 0,
+    "latency_s": 5.907000000006519,
+    "cost_usd": 3.2439999999999994e-05,
+    "ok": true,
+    "error": null
+   },
+   {
+    "label": "snap-F011",
+    "model": "subq-snap-1.3",
+    "response_id": null,
+    "input_tokens": 748,
+    "cached_tokens": 0,
+    "output_tokens": 0,
+    "reasoning_tokens": 0,
+    "latency_s": 3.672000000020489,
+    "cost_usd": 2.992e-05,
+    "ok": true,
+    "error": null
+   },
+   {
+    "label": "snap-F008",
+    "model": "subq-snap-1.3",
+    "response_id": null,
+    "input_tokens": 1148,
+    "cached_tokens": 0,
+    "output_tokens": 0,
+    "reasoning_tokens": 0,
+    "latency_s": 5.077999999979511,
+    "cost_usd": 4.592e-05,
+    "ok": true,
+    "error": null
+   },
+   {
+    "label": "snap-F001",
+    "model": "subq-snap-1.3",
+    "response_id": null,
+    "input_tokens": 765,
+    "cached_tokens": 0,
+    "output_tokens": 0,
+    "reasoning_tokens": 0,
+    "latency_s": 7.937999999965541,
+    "cost_usd": 3.06e-05,
+    "ok": true,
+    "error": null
+   },
+   {
+    "label": "snap-F013",
+    "model": "subq-snap-1.3",
+    "response_id": null,
+    "input_tokens": 1246,
+    "cached_tokens": 0,
+    "output_tokens": 0,
+    "reasoning_tokens": 0,
+    "latency_s": 2.7820000000065193,
+    "cost_usd": 4.9840000000000004e-05,
+    "ok": true,
+    "error": null
+   },
+   {
+    "label": "snap-F016",
+    "model": "subq-snap-1.3",
+    "response_id": null,
+    "input_tokens": 786,
+    "cached_tokens": 0,
+    "output_tokens": 0,
+    "reasoning_tokens": 0,
+    "latency_s": 1.390999999945052,
+    "cost_usd": 3.1440000000000004e-05,
+    "ok": true,
+    "error": null
+   },
+   {
+    "label": "snap-F005",
+    "model": "subq-snap-1.3",
+    "response_id": null,
+    "input_tokens": 723,
+    "cached_tokens": 0,
+    "output_tokens": 0,
+    "reasoning_tokens": 0,
+    "latency_s": 6.312999999965541,
+    "cost_usd": 2.892e-05,
+    "ok": true,
+    "error": null
+   },
+   {
+    "label": "snap-F015",
+    "model": "subq-snap-1.3",
+    "response_id": null,
+    "input_tokens": 1081,
+    "cached_tokens": 0,
+    "output_tokens": 0,
+    "reasoning_tokens": 0,
+    "latency_s": 1.8599999999860302,
+    "cost_usd": 4.324e-05,
+    "ok": true,
+    "error": null
+   },
+   {
+    "label": "snap-F017",
+    "model": "subq-snap-1.3",
+    "response_id": null,
+    "input_tokens": 1209,
+    "cached_tokens": 0,
+    "output_tokens": 0,
+    "reasoning_tokens": 0,
+    "latency_s": 0.8429999999934807,
+    "cost_usd": 4.836e-05,
+    "ok": true,
+    "error": null
+   }
+  ],
+  "cost_usd": 0.104762,
+  "wall_s": 953.05,
+  "status": "ok",
+  "error": null
+ }
+}

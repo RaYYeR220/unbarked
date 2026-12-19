@@ -1,0 +1,102 @@
+{
+ "case": {
+  "id": "saltcorn-ghsa-9237-rg5p-rhfw",
+  "repo": "https://github.com/saltcorn/saltcorn",
+  "language": "javascript",
+  "framework": "express",
+  "vulnerable_commit": "825136d5f998663c1c59a7c4193ac61161ab4b71",
+  "fixed_commit": "5ce43b88c48e04d0d91a83dda47c56cfa46c6efd",
+  "advisory_url": "https://github.com/saltcorn/saltcorn/security/advisories/GHSA-9237-rg5p-rhfw",
+  "fix_url": "https://github.com/saltcorn/saltcorn/commit/5ce43b88c48e",
+  "affected_routes": [
+   "POST /tenant/create",
+   "GET /tenant/create"
+  ],
+  "root_files": [
+   "packages/server/routes/tenant.js"
+  ],
+  "expected_cwes": [
+   "CWE-863",
+   "CWE-269"
+  ]
+ },
+ "kind": "fixed",
+ "run": {
+  "run_id": "saltcorn-ghsa-9237-rg5p-rhfw-fixed",
+  "arm": "full-single",
+  "repo": "https://github.com/saltcorn/saltcorn",
+  "commit": "5ce43b88c48e04d0d91a83dda47c56cfa46c6efd",
+  "pack": {
+   "repo": "https://github.com/saltcorn/saltcorn",
+   "commit": "5ce43b88c48e04d0d91a83dda47c56cfa46c6efd",
+   "tier": 1,
+   "files": 433,
+   "total_tokens": 1164736,
+   "dropped": {
+    "ext": 464,
+    "test": 137,
+    "vendored": 724,
+    "migration": 77
+   },
+   "over_budget": false,
+   "unmatched_files": [],
+   "unmatched_done": false,
+   "reverified": true
+  },
+  "auth_model": null,
+  "routes": [],
+  "verdicts": [],
+  "findings": [
+   {
+    "id": "F001",
+    "route_ids": [
+     "POST /sync/offline_changes"
+    ],
+    "title": "POST /sync/offline_changes: ",
+    "cwe": "CWE-862",
+    "claim": "",
+    "request_shape": "",
+    "evidence": [
+     {
+      "file": "packages/server/routes/sync.js",
+      "quote": "",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 1
+   }
+  ],
+  "ledger": {
+   "total": 0,
+   "cleared": 0,
+   "flagged": 0,
+   "unsure": 0,
+   "missing": 0
+  },
+  "calls": [
+   {
+    "label": "single",
+    "model": "subq-savant-latest",
+    "response_id": "resp_01a28619c8067a489e6a1393b1867e67",
+    "input_tokens": 1224441,
+    "cached_tokens": 0,
+    "output_tokens": 39764,
+    "reasoning_tokens": 39712,
+    "latency_s": 507.23499999998603,
+    "cost_usd": 0.1423261,
+    "ok": true,
+    "error": null
+   }
+  ],
+  "cost_usd": 0.142326,
+  "wall_s": 624.12,
+  "status": "ok",
+  "error": null
+ }
+}

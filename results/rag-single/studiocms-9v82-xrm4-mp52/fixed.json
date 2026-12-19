@@ -1,0 +1,199 @@
+{
+ "case": {
+  "id": "studiocms-9v82-xrm4-mp52",
+  "repo": "https://github.com/withstudiocms/studiocms",
+  "language": "typescript",
+  "framework": "astro",
+  "vulnerable_commit": "66b634c0b0ecbf501c948cc6b7aa1f584ea2561d",
+  "fixed_commit": "66b30b73e32af52ba4d72fbc994a073ae3397749",
+  "advisory_url": "https://github.com/withstudiocms/studiocms/security/advisories/GHSA-9v82-xrm4-mp52",
+  "fix_url": "https://github.com/withstudiocms/studiocms/commit/66b30b73e32af52ba4d72fbc994a073ae3397749",
+  "affected_routes": [
+   "POST /studiocms_api/dashboard/update-user-notifications"
+  ],
+  "root_files": [
+   "packages/studiocms/frontend/pages/studiocms_api/_handlers/dashboard/users.ts"
+  ],
+  "expected_cwes": [
+   "CWE-639"
+  ]
+ },
+ "kind": "fixed",
+ "run": {
+  "run_id": "studiocms-9v82-xrm4-mp52-fixed",
+  "arm": "rag-single",
+  "repo": "https://github.com/withstudiocms/studiocms",
+  "commit": "66b30b73e32af52ba4d72fbc994a073ae3397749",
+  "pack": {
+   "repo": "https://github.com/withstudiocms/studiocms",
+   "commit": "66b30b73e32af52ba4d72fbc994a073ae3397749",
+   "tier": 1,
+   "files": 702,
+   "total_tokens": 771535,
+   "dropped": {
+    "symlink": 2,
+    "ext": 533,
+    "test": 167,
+    "vendored": 3,
+    "locale": 14,
+    "migration": 3,
+    "too_large": 1
+   },
+   "over_budget": false,
+   "unmatched_files": [],
+   "unmatched_done": false,
+   "reverified": true
+  },
+  "auth_model": null,
+  "routes": [],
+  "verdicts": [],
+  "findings": [
+   {
+    "id": "F001",
+    "route_ids": [
+     "GET /taxonomy-search"
+    ],
+    "title": "GET /taxonomy-search: The taxonomySearch handler is the only dashboard handler that never resolves CurrentUser \u2026",
+    "cwe": "CWE-862",
+    "claim": "The taxonomySearch handler is the only dashboard handler that never resolves CurrentUser and never checks a permission level: it only checks that the Dashboard API is enabled, then reads every category and tag from the database. Because the /studiocms_api/** middleware only populates locals (it does not reject anonymous requests), an unauthenticated visitor or a logged-in 'visitor' can call this endpoint and enumerate the full taxonomy, whereas the equivalent REST endpoints (getCategories/getTags) require at least editor rank.",
+    "request_shape": "GET /studiocms_api/dashboard/taxonomy-search with no session cookie (or a visitor session); no body, no params.",
+    "evidence": [
+     {
+      "file": "packages/studiocms/frontend/pages/studiocms_api/_handlers/dashboard/taxonomy.ts",
+      "quote": "\t\t\t.handle('taxonomySearch', () =>\n\t\t\t\t!dashboardAPIEnabled\n\t\t\t\t\t? Effect.fail(new DashboardAPIError({ error: 'Dashboard API is disabled' }))\n\t\t\t\t\t: SDKCore.pipe(\n\t\t\t\t\t\t\tEffect.flatMap((sdk) =>\n\t\t\t\t\t\t\t\tEffect.all([\n\t\t\t\t\t\t\t\t\tsdk.GET.categories.getAll().pipe(Effect.map(categoriesToTaxonomyNodes)),\n\t\t\t\t\t\t\t\t\tsdk.GET.tags.getAll().pipe(Effect.map(tagsToTaxonomyNodes)),\n\t\t\t\t\t\t\t\t])\n\t\t\t\t\t\t\t),\n\t\t\t\t\t\t\tEffect.flatMap(([categories, tags]) => Effect.succeed([...categories, ...tags])),\n\t\t\t\t\t\t\tEffect.catchTags(sharedDBErrors)\n\t\t\t\t\t\t)\n\t\t\t)",
+      "line_start": 271,
+      "line_end": 284,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 1
+   },
+   {
+    "id": "F002",
+    "route_ids": [
+     "ALL /dashboard/**"
+    ],
+    "title": "ALL /dashboard/**: The middleware that is supposed to protect dashboard pages decides what to enforce from t\u2026",
+    "cwe": "CWE-285",
+    "claim": "The middleware that is supposed to protect dashboard pages decides what to enforce from the request's own headers: the schema keys are 'x-required-role' and 'x-redirect-url' (logged as 'Data middleware received headers:'), and when 'x-required-role' is absent or set to 'none' the handler returns 200 without ever checking login state or permissions. A client can therefore omit or set the header to 'none' (the default) and reach dashboard routes with no authentication/authorization check at all; only when the caller volunteers a role does the rank comparison run.",
+    "request_shape": "GET /dashboard/<any-page> with no cookies or with a visitor session, and no x-required-role header (or x-required-role: none).",
+    "evidence": [
+     {
+      "file": "packages/studiocms/frontend/middleware/index.ts",
+      "quote": "\t\t\t\t\tconst requiredRole = data['x-required-role'] ?? 'none';\n\t\t\t\t\tconst redirectUrl = data['x-redirect-url'] ?? `/${dashboardRoute}`;\n\n\t\t\t\t\t// If the required role is 'none', allow access without checking user data\n\t\t\t\t\tif (requiredRole === 'none') {\n\t\t\t\t\t\tyield* Effect.logDebug(\n\t\t\t\t\t\t\t'No required role specified, allowing access without authentication'\n\t\t\t\t\t\t);\n\t\t\t\t\t\treturn okResponse();\n\t\t\t\t\t}",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 2
+   },
+   {
+    "id": "F003",
+    "route_ids": [
+     "POST /db-studio"
+    ],
+    "title": "POST /db-studio: The dbStudioQuery handler (which executes raw SQL or batches of SQL against the site data\u2026",
+    "cwe": "CWE-863",
+    "claim": "The dbStudioQuery handler (which executes raw SQL or batches of SQL against the site database) only requires owner rank in production; when import.meta.env.DEV is true the rank check is skipped entirely, so any logged-in principal - including a 'visitor' whose CurrentUser.permissionLevel is 'visitor' - can run arbitrary SQL (e.g. promote themselves to owner or dump password hashes). The authorization is bound to the deployment mode rather than to the caller.",
+    "request_shape": "POST /db-studio (dbStudioQuery) with a visitor session cookie and JSON body {\"type\":\"query\",\"id\":\"1\",\"statement\":\"UPDATE StudioCMSPermissions SET rank='owner' WHERE user='<self>'\"}.",
+    "evidence": [
+     {
+      "file": "packages/studiocms/frontend/pages/studiocms_api/_handlers/integration/dbStudio.ts",
+      "quote": "\t\t\t\tconst currentUser = yield* CurrentUser;\n\n\t\t\t\t// Security check: only allow access in the following cases\n\t\t\t\t// 1. In development mode\n\t\t\t\t// 2. In production, only if the user is an owner\n\t\t\t\tif (!isDev && currentUser.permissionLevel !== 'owner') {\n\t\t\t\t\treturn yield* new Unauthorized();\n\t\t\t\t}",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 3
+   },
+   {
+    "id": "F004",
+    "route_ids": [
+     "POST /studiocms_api/dashboard/step-2"
+    ],
+    "title": "POST /studiocms_api/dashboard/step-2: The first-time-setup step-2 endpoint creates a local user and immediately grants it the '\u2026",
+    "cwe": "CWE-862",
+    "claim": "The first-time-setup step-2 endpoint creates a local user and immediately grants it the 'owner' rank, but the handler performs no session check and no check that setup has not already been completed - it accepts any POST with valid-looking user fields. If this route is reachable on an installed instance (nothing in the handler stops it), an anonymous visitor can create an owner account and take over the CMS.",
+    "request_shape": "POST /studiocms_api/dashboard/step-2 with JSON {\"username\":\"attacker\",\"displayname\":\"A\",\"email\":\"a@b.c\",\"password\":\"<strong>\",\"confirmPassword\":\"<strong>\"} and no cookies.",
+    "evidence": [
+     {
+      "file": "packages/studiocms/frontend/setup-pages/studiocms_api/dashboard/step-2.ts",
+      "quote": "\t\t\t\tconst newUser = yield* userUtils.createLocalUser(displayname, username, email, password);\n\n\t\t\t\tyield* sdk.UPDATE.permissions({\n\t\t\t\t\tuser: newUser.id,\n\t\t\t\t\trank: 'owner',\n\t\t\t\t});",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 4
+   },
+   {
+    "id": "F005",
+    "route_ids": [
+     "DELETE /api-tokens/admin"
+    ],
+    "title": "DELETE /api-tokens/admin: The admin token-revocation handler authorizes against one object but mutates another: the\u2026",
+    "cwe": "CWE-639",
+    "claim": "The admin token-revocation handler authorizes against one object but mutates another: the rank comparison is performed on tokenData, the owner of the supplied tokenID, while the delete call is keyed on the client-supplied userID from the payload. An admin can therefore present a low-rank token to pass the 'targetPerms >= userPerms' check and then delete tokens belonging to a different, higher-ranked user - the object that was checked is not the object that is deleted.",
+    "request_shape": "DELETE /studiocms_api/dashboard/api-tokens/admin with an admin session and body {\"tokenID\":\"<token of a visitor>\",\"userID\":\"<id of an owner>\"}.",
+    "evidence": [
+     {
+      "file": "packages/studiocms/frontend/pages/studiocms_api/_handlers/dashboard/apiTokens.ts",
+      "quote": "\t\t\t\t\tconst tokenData = yield* sdk.REST_API.tokens.verify(tokenID);\n\n\t\t\t\t\tif (!tokenData) {\n\t\t\t\t\t\treturn yield* new DashboardAPIError({ error: 'Token not found' });\n\t\t\t\t\t}\n\n\t\t\t\t\tconst targetPerms = availablePermissionRanks.indexOf(tokenData.rank);\n\t\t\t\t\tconst userPerms = availablePermissionRanks.indexOf(userData.permissionLevel);\n\n\t\t\t\t\tif (targetPerms >= userPerms) {\n\t\t\t\t\t\treturn yield* new DashboardAPIError({\n\t\t\t\t\t\t\terror: 'Unauthorized - insufficient permissions to revoke this token',\n\t\t\t\t\t\t});\n\t\t\t\t\t}\n\n\t\t\t\t\tyield* sdk.REST_API.tokens.delete({ tokenId: tokenID, userId: userID });",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 5
+   }
+  ],
+  "ledger": {
+   "total": 0,
+   "cleared": 0,
+   "flagged": 0,
+   "unsure": 0,
+   "missing": 0
+  },
+  "calls": [
+   {
+    "label": "single",
+    "model": "subq-savant-latest",
+    "response_id": "resp_01a2862b05677689885274c54f7f01a0",
+    "input_tokens": 122744,
+    "cached_tokens": 0,
+    "output_tokens": 16085,
+    "reasoning_tokens": 14090,
+    "latency_s": 154.40599999995902,
+    "cost_usd": 0.020316900000000002,
+    "ok": true,
+    "error": null
+   }
+  ],
+  "cost_usd": 0.020317,
+  "wall_s": 164.92,
+  "status": "ok",
+  "error": null
+ }
+}

@@ -1,0 +1,3876 @@
+{
+ "case": {
+  "id": "khoj-ghsa-6whj-7qmg-86qj",
+  "repo": "https://github.com/khoj-ai/khoj",
+  "language": "python",
+  "framework": "fastapi",
+  "vulnerable_commit": "b8eeefa0b1e8795e21ded99f2ffb7b34c6ab063c",
+  "fixed_commit": "1b7ccd141d47f365edeccc57d7316cb0913d748b",
+  "advisory_url": "https://github.com/khoj-ai/khoj/security/advisories/GHSA-6whj-7qmg-86qj",
+  "fix_url": "https://github.com/khoj-ai/khoj/commit/1b7ccd141d47f365edeccc57d7316cb0913d748b",
+  "affected_routes": [
+   "GET /api/notion/auth/callback"
+  ],
+  "root_files": [
+   "src/khoj/routers/notion.py"
+  ],
+  "expected_cwes": [
+   "CWE-639",
+   "CWE-862"
+  ]
+ },
+ "kind": "vuln",
+ "run": {
+  "run_id": "khoj-ghsa-6whj-7qmg-86qj-vuln",
+  "arm": "full-fork",
+  "repo": "https://github.com/khoj-ai/khoj",
+  "commit": "b8eeefa0b1e8795e21ded99f2ffb7b34c6ab063c",
+  "pack": {
+   "repo": "https://github.com/khoj-ai/khoj",
+   "commit": "b8eeefa0b1e8795e21ded99f2ffb7b34c6ab063c",
+   "tier": 1,
+   "files": 225,
+   "total_tokens": 517948,
+   "dropped": {
+    "ext": 318,
+    "vendored": 8,
+    "generated": 1,
+    "migration": 113,
+    "test": 28
+   },
+   "over_budget": false,
+   "unmatched_files": [
+    "src/interface/web/app/page.tsx",
+    "src/interface/web/app/agents/page.tsx",
+    "src/interface/web/app/automations/page.tsx",
+    "src/interface/web/app/chat/page.tsx",
+    "src/interface/web/app/search/page.tsx",
+    "src/interface/web/app/settings/page.tsx",
+    "src/interface/web/app/share/chat/page.tsx"
+   ],
+   "unmatched_done": true,
+   "reverified": true
+  },
+  "auth_model": {
+   "principals": [
+    "anonymous / unauthenticated visitor (UnauthenticatedUser)",
+    "authenticated KhojUser via web session cookie",
+    "KhojUser via bearer API token (KhojApiUser) from desktop/Emacs/Obsidian clients",
+    "first-party ClientApplication (client_id + client_secret, e.g. WhatsApp) acting for a phone-number user",
+    "anonymous-mode default user (username 'default') when the server runs with --anonymous-mode",
+    "premium / subscribed user (AuthCredentials scope 'premium')",
+    "Django admin staff or superuser (is_staff/is_superuser) on /server/admin",
+    "public share viewer who knows a PublicConversation slug",
+    "agent creator vs. other users of public/protected agents"
+   ],
+   "roles": [
+    "authenticated",
+    "premium",
+    "is_staff",
+    "is_superuser",
+    "Agent.PrivacyLevel.PUBLIC",
+    "Agent.PrivacyLevel.PRIVATE",
+    "Agent.PrivacyLevel.PROTECTED",
+    "Agent.managed_by_admin",
+    "Agent.is_hidden",
+    "Subscription.Type.TRIAL",
+    "Subscription.Type.STANDARD",
+    "subscription states: trial, subscribed, unsubscribed, expired, invalid",
+    "PriceTier.FREE",
+    "PriceTier.STANDARD",
+    "EntrySource.COMPUTER",
+    "EntrySource.NOTION",
+    "EntrySource.GITHUB",
+    "client-side fileAccessMode: none, read, write"
+   ],
+   "ownership": "Records are per-user, not per-organization or workspace. KhojUser is the owner principal on Conversation.user, Entry.user, FileObject.user, Subscription.user, KhojApiUser.user, NotionConfig.user, GithubConfig.user and user model/config tables. Agents have a nullable creator; admin-managed agents have creator=None and managed_by_admin=True, and visibility is controlled by Agent.privacy_level (public/private/protected) plus is_hidden and managed_by_admin. Entries and FileObjects may belong to a user or to an agent (Entry.agent/FileObject.agent), and query scoping uses Q(user=user) or Q(agent=agent). Conversations are scoped by user and optional ClientApplication; PublicConversation copies a conversation log under source_owner and is readable by slug, and forking creates a new user-owned Conversation. API tokens (KhojApiUser) and first-party ClientApplication credentials resolve to the same KhojUser identity. There is no tenant/workspace ACL layer; isolation is per-user plus explicit public sharing and agent privacy flags.",
+   "guards": [
+    {
+     "name": "UserAuthenticationBackend / AuthenticationMiddleware",
+     "kind": "middleware",
+     "enforces": "Resolves session user, bearer API token, first-party client application, or anonymous-mode default user; attaches 'authenticated' and optionally 'premium' scopes.",
+     "evidence": [
+      {
+       "file": "src/khoj/configure.py",
+       "quote": "                    return AuthCredentials([\"authenticated\", \"premium\"]), AuthenticatedKhojUser(user)\n                return AuthCredentials([\"authenticated\"]), AuthenticatedKhojUser(user)",
+       "line_start": 163,
+       "line_end": 164,
+       "verified": true
+      }
+     ]
+    },
+    {
+     "name": "requires([\"authenticated\"])",
+     "kind": "decorator",
+     "enforces": "Decorator that requires the caller to already have the listed AuthCredentials scopes. Applied across API and web routes; with redirect='login_page' on HTML routes.",
+     "evidence": [
+      {
+       "file": "src/khoj/routers/api.py",
+       "quote": "@api.get(\"/search\", response_model=List[SearchResponse])\n@requires([\"authenticated\"])",
+       "line_start": 49,
+       "line_end": 50,
+       "verified": true
+      }
+     ]
+    },
+    {
+     "name": "has_required_scope(request, [\"premium\"])",
+     "kind": "helper",
+     "enforces": "Scope check used to distinguish premium/subscribed users. It gates rate limits and some model choices; it is not a per-object ownership check.",
+     "evidence": [
+      {
+       "file": "src/khoj/routers/api_model.py",
+       "quote": "    user = request.user.object\n    subscribed = has_required_scope(request, [\"premium\"])",
+       "line_start": 70,
+       "line_end": 71,
+       "verified": true
+      }
+     ]
+    },
+    {
+     "name": "require_valid_user / arequire_valid_user",
+     "kind": "decorator",
+     "enforces": "Argument contract for adapters: the caller must pass a KhojUser. It does not by itself verify that the user owns the object.",
+     "evidence": [
+      {
+       "file": "src/khoj/database/adapters/__init__.py",
+       "quote": "        if not user:\n            raise ValueError(\"Khoj user argument required but not provided.\")",
+       "line_start": 155,
+       "line_end": 156,
+       "verified": true
+      }
+     ]
+    },
+    {
+     "name": "EntryAdapters.apply_filters",
+     "kind": "helper",
+     "enforces": "Builds the owner Q filter used by Entry queries: entries owned by the user, plus entries owned by the supplied agent when agent-scoped search is used.",
+     "evidence": [
+      {
+       "file": "src/khoj/database/adapters/__init__.py",
+       "quote": "        if user is not None:\n            owner_filter = Q(user=user)\n        if agent is not None:\n            owner_filter |= Q(agent=agent)",
+       "line_start": 1716,
+       "line_end": 1720,
+       "verified": true
+      }
+     ]
+    },
+    {
+     "name": "AgentAdapters.ais_agent_accessible",
+     "kind": "helper",
+     "enforces": "Agent read visibility: public agents are readable by anyone; the creator can read their own agents; protected agents are readable by anyone with the slug.",
+     "evidence": [
+      {
+       "file": "src/khoj/database/adapters/__init__.py",
+       "quote": "        if agent.privacy_level == Agent.PrivacyLevel.PUBLIC:\n            return True\n        if agent.creator == user:\n            return True\n        if agent.privacy_level == Agent.PrivacyLevel.PROTECTED:\n            return True\n        return False",
+       "line_start": 654,
+       "line_end": 659,
+       "verified": true
+      }
+     ]
+    },
+    {
+     "name": "AgentAdapters.adelete_agent_by_slug",
+     "kind": "helper",
+     "enforces": "Agent deletion ownership: only the creator may delete the agent; other users get False even if the agent was otherwise readable.",
+     "evidence": [
+      {
+       "file": "src/khoj/database/adapters/__init__.py",
+       "quote": "        if agent.creator != user:\n            return False",
+       "line_start": 481,
+       "line_end": 482,
+       "verified": true
+      }
+     ]
+    },
+    {
+     "name": "ConversationAdapters.get_conversation_by_user",
+     "kind": "helper",
+     "enforces": "Conversation ownership: the conversation must belong to the authenticated user and, when provided, the same client application.",
+     "evidence": [
+      {
+       "file": "src/khoj/database/adapters/__init__.py",
+       "quote": "            conversation = (\n                Conversation.objects.filter(user=user, client=client_application, id=conversation_id)\n                .order_by(\"-updated_at\")\n                .first()\n            )",
+       "line_start": 882,
+       "line_end": 886,
+       "verified": true
+      }
+     ]
+    },
+    {
+     "name": "FileObjectAdapters.aget_file_objects_by_name",
+     "kind": "helper",
+     "enforces": "File-object ownership: lookup is restricted to file objects owned by the authenticated user and, when supplied, the agent.",
+     "evidence": [
+      {
+       "file": "src/khoj/database/adapters/__init__.py",
+       "quote": "        return await sync_to_async(list)(FileObject.objects.filter(user=user, file_name=file_name, agent=agent))",
+       "line_start": 1221,
+       "line_end": 1221,
+       "verified": true
+      }
+     ]
+    },
+    {
+     "name": "AutomationAdapters.get_automation",
+     "kind": "helper",
+     "enforces": "Automation ownership: the automation id must be prefixed with the current user's UUID before it can be read, edited, triggered, or deleted.",
+     "evidence": [
+      {
+       "file": "src/khoj/database/adapters/__init__.py",
+       "quote": "        if is_none_or_empty(automation_id) or not automation_id.startswith(f\"automation_{user.uuid}_\"):\n            raise ValueError(f\"Invalid automation id: {automation_id}\")",
+       "line_start": 1976,
+       "line_end": 1978,
+       "verified": true
+      }
+     ]
+    },
+    {
+     "name": "PublicConversationAdapters.delete_public_conversation_by_slug",
+     "kind": "helper",
+     "enforces": "Public-conversation deletion ownership: the shared conversation slug is deleted only when its source_owner is the authenticated user.",
+     "evidence": [
+      {
+       "file": "src/khoj/database/adapters/__init__.py",
+       "quote": "        return PublicConversation.objects.filter(source_owner=user, slug=slug).first().delete()",
+       "line_start": 821,
+       "line_end": 821,
+       "verified": true
+      }
+     ]
+    },
+    {
+     "name": "ClientApplicationAdapters.aget_client_application_by_id",
+     "kind": "helper",
+     "enforces": "First-party client authentication: a client application is accepted only when both client_id and client_secret match a stored ClientApplication.",
+     "evidence": [
+      {
+       "file": "src/khoj/database/adapters/__init__.py",
+       "quote": "        return await ClientApplication.objects.filter(client_id=client_id, client_secret=client_secret).afirst()",
+       "line_start": 449,
+       "line_end": 449,
+       "verified": true
+      }
+     ]
+    }
+   ],
+   "route_patterns": [
+    {
+     "regex": "^@(\\w+)\\.(get|post|put|patch|delete|websocket)\\(\\s*\"([^\"]*)\"",
+     "globs": [
+      "src/khoj/routers/*.py"
+     ],
+     "method_group": 2,
+     "path_group": 3,
+     "note": "FastAPI APIRouter method decorators. Path may be empty or on the following line."
+    },
+    {
+     "regex": "^\\s*path\\(\\s*\"([^\"]+)\"\\s*,\\s*([^,\\n]+)",
+     "globs": [
+      "src/khoj/app/urls.py"
+     ],
+     "method_group": null,
+     "path_group": 1,
+     "note": "Django URLConf path() entries, including the admin mount."
+    },
+    {
+     "regex": "^\\s*app\\.mount\\(\\s*\"([^\"]+)\"",
+     "globs": [
+      "src/khoj/main.py"
+     ],
+     "method_group": null,
+     "path_group": 1,
+     "note": "ASGI mounts for the mounted Django app at /server and static files at /static."
+    }
+   ],
+   "route_files": [
+    "src/khoj/app/urls.py",
+    "src/khoj/main.py",
+    "src/khoj/routers/api.py",
+    "src/khoj/routers/api_agents.py",
+    "src/khoj/routers/api_automation.py",
+    "src/khoj/routers/api_chat.py",
+    "src/khoj/routers/api_content.py",
+    "src/khoj/routers/api_model.py",
+    "src/khoj/routers/api_phone.py",
+    "src/khoj/routers/api_subscription.py",
+    "src/khoj/routers/auth.py",
+    "src/khoj/routers/notion.py",
+    "src/khoj/routers/web_client.py",
+    "src/interface/web/app/page.tsx",
+    "src/interface/web/app/agents/page.tsx",
+    "src/interface/web/app/automations/page.tsx",
+    "src/interface/web/app/chat/page.tsx",
+    "src/interface/web/app/search/page.tsx",
+    "src/interface/web/app/settings/page.tsx",
+    "src/interface/web/app/share/chat/page.tsx"
+   ],
+   "notes": "FastAPI is the front door. configure_middleware installs AuthenticationMiddleware globally, so every request gets request.user (authenticated, premium, or UnauthenticatedUser); route decorators then add scope checks. configure_routes mounts APIRouters under /api, /api/chat, /api/agents, /api/automation, /api/model, /api/content, /api/notion and the web client at /; main.py mounts the Django admin app at /server and static files at /static. In anonymous mode the authentication backend maps every request to the 'default' user with premium scope. Bearer KhojApiUser tokens and first-party ClientApplication credentials are alternate ways to become a KhojUser. Public share URLs (/api/chat/share/history and /share/chat/{slug}) intentionally bypass login by slug. Next.js app-router pages are file-based UI handlers under src/interface/web/app/**/page.tsx; in development next.config.mjs rewrites /api, /auth and /static to localhost:42110, and in production they are exported static pages served through Django templates. Client-side login prompts and subscription checks are UX only; server adapter filters are the object-level authorization boundary."
+  },
+  "routes": [
+   {
+    "id": "R0001",
+    "method": null,
+    "path": "admin/",
+    "file": "src/khoj/app/urls.py",
+    "line": 23,
+    "decl": "path(\"admin/\", admin.site.urls),"
+   },
+   {
+    "id": "R0002",
+    "method": null,
+    "path": "/server",
+    "file": "src/khoj/main.py",
+    "line": 188,
+    "decl": "app.mount(\"/server\", django_app, name=\"server\")"
+   },
+   {
+    "id": "R0003",
+    "method": null,
+    "path": "/static",
+    "file": "src/khoj/main.py",
+    "line": 192,
+    "decl": "app.mount(\"/static\", StaticFiles(directory=static_dir), name=static_dir)"
+   },
+   {
+    "id": "R0004",
+    "method": "DELETE",
+    "path": "/self",
+    "file": "src/khoj/routers/api.py",
+    "line": 38,
+    "decl": "@api.delete(\"/self\")"
+   },
+   {
+    "id": "R0005",
+    "method": "GET",
+    "path": "/search",
+    "file": "src/khoj/routers/api.py",
+    "line": 46,
+    "decl": "@api.get(\"/search\", response_model=List[SearchResponse])"
+   },
+   {
+    "id": "R0006",
+    "method": "GET",
+    "path": "/update",
+    "file": "src/khoj/routers/api.py",
+    "line": 80,
+    "decl": "@api.get(\"/update\")"
+   },
+   {
+    "id": "R0007",
+    "method": "POST",
+    "path": "/transcribe",
+    "file": "src/khoj/routers/api.py",
+    "line": 108,
+    "decl": "@api.post(\"/transcribe\")"
+   },
+   {
+    "id": "R0008",
+    "method": "GET",
+    "path": "/settings",
+    "file": "src/khoj/routers/api.py",
+    "line": 175,
+    "decl": "@api.get(\"/settings\", response_class=Response)"
+   },
+   {
+    "id": "R0009",
+    "method": "PATCH",
+    "path": "/user/name",
+    "file": "src/khoj/routers/api.py",
+    "line": 186,
+    "decl": "@api.patch(\"/user/name\", status_code=200)"
+   },
+   {
+    "id": "R0010",
+    "method": "GET",
+    "path": "/health",
+    "file": "src/khoj/routers/api.py",
+    "line": 218,
+    "decl": "@api.get(\"/health\", response_class=Response)"
+   },
+   {
+    "id": "R0011",
+    "method": "GET",
+    "path": "/v1/user",
+    "file": "src/khoj/routers/api.py",
+    "line": 225,
+    "decl": "@api.get(\"/v1/user\", response_class=Response)"
+   },
+   {
+    "id": "R0012",
+    "method": "GET",
+    "path": "",
+    "file": "src/khoj/routers/api_agents.py",
+    "line": 52,
+    "decl": "@api_agents.get(\"\", response_class=Response)"
+   },
+   {
+    "id": "R0013",
+    "method": "GET",
+    "path": "/conversation",
+    "file": "src/khoj/routers/api_agents.py",
+    "line": 106,
+    "decl": "@api_agents.get(\"/conversation\", response_class=Response)"
+   },
+   {
+    "id": "R0014",
+    "method": "GET",
+    "path": "/options",
+    "file": "src/khoj/routers/api_agents.py",
+    "line": 163,
+    "decl": "@api_agents.get(\"/options\", response_class=Response)"
+   },
+   {
+    "id": "R0015",
+    "method": "GET",
+    "path": "/{agent_slug}",
+    "file": "src/khoj/routers/api_agents.py",
+    "line": 193,
+    "decl": "@api_agents.get(\"/{agent_slug}\", response_class=Response)"
+   },
+   {
+    "id": "R0016",
+    "method": "DELETE",
+    "path": "/{agent_slug}",
+    "file": "src/khoj/routers/api_agents.py",
+    "line": 231,
+    "decl": "@api_agents.delete(\"/{agent_slug}\", response_class=Response)"
+   },
+   {
+    "id": "R0017",
+    "method": "PATCH",
+    "path": "/hidden",
+    "file": "src/khoj/routers/api_agents.py",
+    "line": 254,
+    "decl": "@api_agents.patch(\"/hidden\", response_class=Response)"
+   },
+   {
+    "id": "R0018",
+    "method": "POST",
+    "path": "/hidden",
+    "file": "src/khoj/routers/api_agents.py",
+    "line": 303,
+    "decl": "@api_agents.post(\"/hidden\", response_class=Response)"
+   },
+   {
+    "id": "R0019",
+    "method": "POST",
+    "path": "",
+    "file": "src/khoj/routers/api_agents.py",
+    "line": 366,
+    "decl": "@api_agents.post(\"\", response_class=Response)"
+   },
+   {
+    "id": "R0020",
+    "method": "PATCH",
+    "path": "",
+    "file": "src/khoj/routers/api_agents.py",
+    "line": 435,
+    "decl": "@api_agents.patch(\"\", response_class=Response)"
+   },
+   {
+    "id": "R0021",
+    "method": "GET",
+    "path": "",
+    "file": "src/khoj/routers/api_automation.py",
+    "line": 25,
+    "decl": "@api_automation.get(\"\", response_class=Response)"
+   },
+   {
+    "id": "R0022",
+    "method": "DELETE",
+    "path": "",
+    "file": "src/khoj/routers/api_automation.py",
+    "line": 37,
+    "decl": "@api_automation.delete(\"\", response_class=Response)"
+   },
+   {
+    "id": "R0023",
+    "method": "POST",
+    "path": "",
+    "file": "src/khoj/routers/api_automation.py",
+    "line": 51,
+    "decl": "@api_automation.post(\"\", response_class=Response)"
+   },
+   {
+    "id": "R0024",
+    "method": "POST",
+    "path": "/trigger",
+    "file": "src/khoj/routers/api_automation.py",
+    "line": 124,
+    "decl": "@api_automation.post(\"/trigger\", response_class=Response)"
+   },
+   {
+    "id": "R0025",
+    "method": "PUT",
+    "path": "",
+    "file": "src/khoj/routers/api_automation.py",
+    "line": 149,
+    "decl": "@api_automation.put(\"\", response_class=Response)"
+   },
+   {
+    "id": "R0026",
+    "method": "GET",
+    "path": "/stats",
+    "file": "src/khoj/routers/api_chat.py",
+    "line": 108,
+    "decl": "@api_chat.get(\"/stats\", response_class=Response)"
+   },
+   {
+    "id": "R0027",
+    "method": "GET",
+    "path": "/export",
+    "file": "src/khoj/routers/api_chat.py",
+    "line": 117,
+    "decl": "@api_chat.get(\"/export\", response_class=Response)"
+   },
+   {
+    "id": "R0028",
+    "method": "GET",
+    "path": "/conversation/file-filters/{conversation_id}",
+    "file": "src/khoj/routers/api_chat.py",
+    "line": 124,
+    "decl": "@api_chat.get(\"/conversation/file-filters/{conversation_id}\", response_class=Response)"
+   },
+   {
+    "id": "R0029",
+    "method": "DELETE",
+    "path": "/conversation/file-filters/bulk",
+    "file": "src/khoj/routers/api_chat.py",
+    "line": 140,
+    "decl": "@api_chat.delete(\"/conversation/file-filters/bulk\", response_class=Response)"
+   },
+   {
+    "id": "R0030",
+    "method": "POST",
+    "path": "/conversation/file-filters/bulk",
+    "file": "src/khoj/routers/api_chat.py",
+    "line": 149,
+    "decl": "@api_chat.post(\"/conversation/file-filters/bulk\", response_class=Response)"
+   },
+   {
+    "id": "R0031",
+    "method": "POST",
+    "path": "/conversation/file-filters",
+    "file": "src/khoj/routers/api_chat.py",
+    "line": 162,
+    "decl": "@api_chat.post(\"/conversation/file-filters\", response_class=Response)"
+   },
+   {
+    "id": "R0032",
+    "method": "DELETE",
+    "path": "/conversation/file-filters",
+    "file": "src/khoj/routers/api_chat.py",
+    "line": 175,
+    "decl": "@api_chat.delete(\"/conversation/file-filters\", response_class=Response)"
+   },
+   {
+    "id": "R0033",
+    "method": "POST",
+    "path": "/feedback",
+    "file": "src/khoj/routers/api_chat.py",
+    "line": 184,
+    "decl": "@api_chat.post(\"/feedback\")"
+   },
+   {
+    "id": "R0034",
+    "method": "POST",
+    "path": "/speech",
+    "file": "src/khoj/routers/api_chat.py",
+    "line": 191,
+    "decl": "@api_chat.post(\"/speech\")"
+   },
+   {
+    "id": "R0035",
+    "method": "GET",
+    "path": "/starters",
+    "file": "src/khoj/routers/api_chat.py",
+    "line": 215,
+    "decl": "@api_chat.get(\"/starters\", response_class=Response)"
+   },
+   {
+    "id": "R0036",
+    "method": "GET",
+    "path": "/history",
+    "file": "src/khoj/routers/api_chat.py",
+    "line": 226,
+    "decl": "@api_chat.get(\"/history\")"
+   },
+   {
+    "id": "R0037",
+    "method": "GET",
+    "path": "/share/history",
+    "file": "src/khoj/routers/api_chat.py",
+    "line": 291,
+    "decl": "@api_chat.get(\"/share/history\")"
+   },
+   {
+    "id": "R0038",
+    "method": "DELETE",
+    "path": "/history",
+    "file": "src/khoj/routers/api_chat.py",
+    "line": 369,
+    "decl": "@api_chat.delete(\"/history\")"
+   },
+   {
+    "id": "R0039",
+    "method": "POST",
+    "path": "/share/fork",
+    "file": "src/khoj/routers/api_chat.py",
+    "line": 391,
+    "decl": "@api_chat.post(\"/share/fork\")"
+   },
+   {
+    "id": "R0040",
+    "method": "POST",
+    "path": "/share",
+    "file": "src/khoj/routers/api_chat.py",
+    "line": 432,
+    "decl": "@api_chat.post(\"/share\")"
+   },
+   {
+    "id": "R0041",
+    "method": "DELETE",
+    "path": "/share",
+    "file": "src/khoj/routers/api_chat.py",
+    "line": 468,
+    "decl": "@api_chat.delete(\"/share\")"
+   },
+   {
+    "id": "R0042",
+    "method": "GET",
+    "path": "/sessions",
+    "file": "src/khoj/routers/api_chat.py",
+    "line": 495,
+    "decl": "@api_chat.get(\"/sessions\")"
+   },
+   {
+    "id": "R0043",
+    "method": "POST",
+    "path": "/sessions",
+    "file": "src/khoj/routers/api_chat.py",
+    "line": 546,
+    "decl": "@api_chat.post(\"/sessions\")"
+   },
+   {
+    "id": "R0044",
+    "method": "GET",
+    "path": "/options",
+    "file": "src/khoj/routers/api_chat.py",
+    "line": 576,
+    "decl": "@api_chat.get(\"/options\", response_class=Response)"
+   },
+   {
+    "id": "R0045",
+    "method": "PATCH",
+    "path": "/title",
+    "file": "src/khoj/routers/api_chat.py",
+    "line": 597,
+    "decl": "@api_chat.patch(\"/title\", response_class=Response)"
+   },
+   {
+    "id": "R0046",
+    "method": "POST",
+    "path": "/title",
+    "file": "src/khoj/routers/api_chat.py",
+    "line": 627,
+    "decl": "@api_chat.post(\"/title\")"
+   },
+   {
+    "id": "R0047",
+    "method": "DELETE",
+    "path": "/conversation/message",
+    "file": "src/khoj/routers/api_chat.py",
+    "line": 652,
+    "decl": "@api_chat.delete(\"/conversation/message\", response_class=Response)"
+   },
+   {
+    "id": "R0048",
+    "method": "WEBSOCKET",
+    "path": "/ws",
+    "file": "src/khoj/routers/api_chat.py",
+    "line": 1459,
+    "decl": "@api_chat.websocket(\"/ws\")"
+   },
+   {
+    "id": "R0049",
+    "method": "POST",
+    "path": "",
+    "file": "src/khoj/routers/api_chat.py",
+    "line": 1703,
+    "decl": "@api_chat.post(\"\")"
+   },
+   {
+    "id": "R0050",
+    "method": "PUT",
+    "path": "",
+    "file": "src/khoj/routers/api_content.py",
+    "line": 75,
+    "decl": "@api_content.put(\"\")"
+   },
+   {
+    "id": "R0051",
+    "method": "PATCH",
+    "path": "",
+    "file": "src/khoj/routers/api_content.py",
+    "line": 97,
+    "decl": "@api_content.patch(\"\")"
+   },
+   {
+    "id": "R0052",
+    "method": "GET",
+    "path": "/github",
+    "file": "src/khoj/routers/api_content.py",
+    "line": 119,
+    "decl": "@api_content.get(\"/github\", response_class=Response)"
+   },
+   {
+    "id": "R0053",
+    "method": "GET",
+    "path": "/notion",
+    "file": "src/khoj/routers/api_content.py",
+    "line": 153,
+    "decl": "@api_content.get(\"/notion\", response_class=Response)"
+   },
+   {
+    "id": "R0054",
+    "method": "POST",
+    "path": "/github",
+    "file": "src/khoj/routers/api_content.py",
+    "line": 171,
+    "decl": "@api_content.post(\"/github\", status_code=200)"
+   },
+   {
+    "id": "R0055",
+    "method": "POST",
+    "path": "/notion",
+    "file": "src/khoj/routers/api_content.py",
+    "line": 201,
+    "decl": "@api_content.post(\"/notion\", status_code=200)"
+   },
+   {
+    "id": "R0056",
+    "method": "DELETE",
+    "path": "/file",
+    "file": "src/khoj/routers/api_content.py",
+    "line": 235,
+    "decl": "@api_content.delete(\"/file\", status_code=201)"
+   },
+   {
+    "id": "R0057",
+    "method": "DELETE",
+    "path": "/files",
+    "file": "src/khoj/routers/api_content.py",
+    "line": 262,
+    "decl": "@api_content.delete(\"/files\", status_code=201)"
+   },
+   {
+    "id": "R0058",
+    "method": "GET",
+    "path": "/size",
+    "file": "src/khoj/routers/api_content.py",
+    "line": 285,
+    "decl": "@api_content.get(\"/size\", response_model=Dict[str, int])"
+   },
+   {
+    "id": "R0059",
+    "method": "GET",
+    "path": "/types",
+    "file": "src/khoj/routers/api_content.py",
+    "line": 297,
+    "decl": "@api_content.get(\"/types\", response_model=List[str])"
+   },
+   {
+    "id": "R0060",
+    "method": "GET",
+    "path": "/files",
+    "file": "src/khoj/routers/api_content.py",
+    "line": 308,
+    "decl": "@api_content.get(\"/files\", response_model=Dict[str, str])"
+   },
+   {
+    "id": "R0061",
+    "method": "GET",
+    "path": "/file",
+    "file": "src/khoj/routers/api_content.py",
+    "line": 346,
+    "decl": "@api_content.get(\"/file\", response_model=Dict[str, str])"
+   },
+   {
+    "id": "R0062",
+    "method": "DELETE",
+    "path": "/type/{content_type}",
+    "file": "src/khoj/routers/api_content.py",
+    "line": 379,
+    "decl": "@api_content.delete(\"/type/{content_type}\", status_code=200)"
+   },
+   {
+    "id": "R0063",
+    "method": "GET",
+    "path": "/{content_source}",
+    "file": "src/khoj/routers/api_content.py",
+    "line": 409,
+    "decl": "@api_content.get(\"/{content_source}\", response_model=List[str])"
+   },
+   {
+    "id": "R0064",
+    "method": "DELETE",
+    "path": "/source/{content_source}",
+    "file": "src/khoj/routers/api_content.py",
+    "line": 428,
+    "decl": "@api_content.delete(\"/source/{content_source}\", status_code=200)"
+   },
+   {
+    "id": "R0065",
+    "method": "POST",
+    "path": "/convert",
+    "file": "src/khoj/routers/api_content.py",
+    "line": 465,
+    "decl": "@api_content.post(\"/convert\", status_code=200)"
+   },
+   {
+    "id": "R0066",
+    "method": "GET",
+    "path": "/chat/options",
+    "file": "src/khoj/routers/api_model.py",
+    "line": 22,
+    "decl": "@api_model.get(\"/chat/options\", response_model=Dict[str, Union[str, int]])"
+   },
+   {
+    "id": "R0067",
+    "method": "GET",
+    "path": "/chat",
+    "file": "src/khoj/routers/api_model.py",
+    "line": 43,
+    "decl": "@api_model.get(\"/chat\")"
+   },
+   {
+    "id": "R0068",
+    "method": "POST",
+    "path": "/chat",
+    "file": "src/khoj/routers/api_model.py",
+    "line": 59,
+    "decl": "@api_model.post(\"/chat\", status_code=200)"
+   },
+   {
+    "id": "R0069",
+    "method": "POST",
+    "path": "/voice",
+    "file": "src/khoj/routers/api_model.py",
+    "line": 95,
+    "decl": "@api_model.post(\"/voice\", status_code=200)"
+   },
+   {
+    "id": "R0070",
+    "method": "POST",
+    "path": "/paint",
+    "file": "src/khoj/routers/api_model.py",
+    "line": 130,
+    "decl": "@api_model.post(\"/paint\", status_code=200)"
+   },
+   {
+    "id": "R0071",
+    "method": "POST",
+    "path": "",
+    "file": "src/khoj/routers/api_phone.py",
+    "line": 16,
+    "decl": "@api_phone.post(\"\", status_code=200)"
+   },
+   {
+    "id": "R0072",
+    "method": "DELETE",
+    "path": "",
+    "file": "src/khoj/routers/api_phone.py",
+    "line": 42,
+    "decl": "@api_phone.delete(\"\", status_code=200)"
+   },
+   {
+    "id": "R0073",
+    "method": "POST",
+    "path": "/verify",
+    "file": "src/khoj/routers/api_phone.py",
+    "line": 62,
+    "decl": "@api_phone.post(\"/verify\", status_code=200)"
+   },
+   {
+    "id": "R0074",
+    "method": "POST",
+    "path": "",
+    "file": "src/khoj/routers/api_subscription.py",
+    "line": 25,
+    "decl": "@subscription_router.post(\"\")"
+   },
+   {
+    "id": "R0075",
+    "method": "PATCH",
+    "path": "",
+    "file": "src/khoj/routers/api_subscription.py",
+    "line": 123,
+    "decl": "@subscription_router.patch(\"\")"
+   },
+   {
+    "id": "R0076",
+    "method": "GET",
+    "path": "/login",
+    "file": "src/khoj/routers/auth.py",
+    "line": 66,
+    "decl": "@auth_router.get(\"/login\")"
+   },
+   {
+    "id": "R0077",
+    "method": "POST",
+    "path": "/login",
+    "file": "src/khoj/routers/auth.py",
+    "line": 72,
+    "decl": "@auth_router.post(\"/login\")"
+   },
+   {
+    "id": "R0078",
+    "method": "POST",
+    "path": "/magic",
+    "file": "src/khoj/routers/auth.py",
+    "line": 78,
+    "decl": "@auth_router.post(\"/magic\")"
+   },
+   {
+    "id": "R0079",
+    "method": "GET",
+    "path": "/magic",
+    "file": "src/khoj/routers/auth.py",
+    "line": 113,
+    "decl": "@auth_router.get(\"/magic\")"
+   },
+   {
+    "id": "R0080",
+    "method": "POST",
+    "path": "/token",
+    "file": "src/khoj/routers/auth.py",
+    "line": 138,
+    "decl": "@auth_router.post(\"/token\")"
+   },
+   {
+    "id": "R0081",
+    "method": "GET",
+    "path": "/token",
+    "file": "src/khoj/routers/auth.py",
+    "line": 152,
+    "decl": "@auth_router.get(\"/token\")"
+   },
+   {
+    "id": "R0082",
+    "method": "DELETE",
+    "path": "/token",
+    "file": "src/khoj/routers/auth.py",
+    "line": 160,
+    "decl": "@auth_router.delete(\"/token\")"
+   },
+   {
+    "id": "R0083",
+    "method": "POST",
+    "path": "/redirect",
+    "file": "src/khoj/routers/auth.py",
+    "line": 167,
+    "decl": "@auth_router.post(\"/redirect\")"
+   },
+   {
+    "id": "R0084",
+    "method": "GET",
+    "path": "/redirect",
+    "file": "src/khoj/routers/auth.py",
+    "line": 212,
+    "decl": "@auth_router.get(\"/redirect\")"
+   },
+   {
+    "id": "R0085",
+    "method": "GET",
+    "path": "/logout",
+    "file": "src/khoj/routers/auth.py",
+    "line": 299,
+    "decl": "@auth_router.get(\"/logout\")"
+   },
+   {
+    "id": "R0086",
+    "method": "GET",
+    "path": "/oauth/metadata",
+    "file": "src/khoj/routers/auth.py",
+    "line": 305,
+    "decl": "@auth_router.get(\"/oauth/metadata\")"
+   },
+   {
+    "id": "R0087",
+    "method": "GET",
+    "path": "/auth/callback",
+    "file": "src/khoj/routers/notion.py",
+    "line": 33,
+    "decl": "@notion_router.get(\"/auth/callback\")"
+   },
+   {
+    "id": "R0088",
+    "method": "GET",
+    "path": "/",
+    "file": "src/khoj/routers/web_client.py",
+    "line": 21,
+    "decl": "@web_client.get(\"/\", response_class=FileResponse)"
+   },
+   {
+    "id": "R0089",
+    "method": "POST",
+    "path": "/",
+    "file": "src/khoj/routers/web_client.py",
+    "line": 31,
+    "decl": "@web_client.post(\"/\", response_class=FileResponse)"
+   },
+   {
+    "id": "R0090",
+    "method": "GET",
+    "path": "/home",
+    "file": "src/khoj/routers/web_client.py",
+    "line": 37,
+    "decl": "@web_client.get(\"/home\", response_class=HTMLResponse)"
+   },
+   {
+    "id": "R0091",
+    "method": "GET",
+    "path": "/home/{file_path:path}",
+    "file": "src/khoj/routers/web_client.py",
+    "line": 46,
+    "decl": "@web_client.get(\"/home/{file_path:path}\", response_class=FileResponse)"
+   },
+   {
+    "id": "R0092",
+    "method": "GET",
+    "path": "/search",
+    "file": "src/khoj/routers/web_client.py",
+    "line": 52,
+    "decl": "@web_client.get(\"/search\", response_class=FileResponse)"
+   },
+   {
+    "id": "R0093",
+    "method": "GET",
+    "path": "/chat",
+    "file": "src/khoj/routers/web_client.py",
+    "line": 63,
+    "decl": "@web_client.get(\"/chat\", response_class=FileResponse)"
+   },
+   {
+    "id": "R0094",
+    "method": "GET",
+    "path": "/login",
+    "file": "src/khoj/routers/web_client.py",
+    "line": 74,
+    "decl": "@web_client.get(\"/login\", response_class=FileResponse)"
+   },
+   {
+    "id": "R0095",
+    "method": "GET",
+    "path": "/agents",
+    "file": "src/khoj/routers/web_client.py",
+    "line": 85,
+    "decl": "@web_client.get(\"/agents\", response_class=HTMLResponse)"
+   },
+   {
+    "id": "R0096",
+    "method": "GET",
+    "path": "/settings",
+    "file": "src/khoj/routers/web_client.py",
+    "line": 95,
+    "decl": "@web_client.get(\"/settings\", response_class=HTMLResponse)"
+   },
+   {
+    "id": "R0097",
+    "method": "GET",
+    "path": "/settings/content/github",
+    "file": "src/khoj/routers/web_client.py",
+    "line": 101,
+    "decl": "@web_client.get(\"/settings/content/github\", response_class=HTMLResponse)"
+   },
+   {
+    "id": "R0098",
+    "method": "GET",
+    "path": "/share/chat/{public_conversation_slug}",
+    "file": "src/khoj/routers/web_client.py",
+    "line": 131,
+    "decl": "@web_client.get(\"/share/chat/{public_conversation_slug}\", response_class=HTMLResponse)"
+   },
+   {
+    "id": "R0099",
+    "method": "GET",
+    "path": "/automations",
+    "file": "src/khoj/routers/web_client.py",
+    "line": 141,
+    "decl": "@web_client.get(\"/automations\", response_class=HTMLResponse)"
+   },
+   {
+    "id": "R0100",
+    "method": "GET",
+    "path": "/.well-known/assetlinks.json",
+    "file": "src/khoj/routers/web_client.py",
+    "line": 153,
+    "decl": "@web_client.get(\"/.well-known/assetlinks.json\", response_class=FileResponse)"
+   },
+   {
+    "id": "R0101",
+    "method": "GET",
+    "path": "/server/error",
+    "file": "src/khoj/routers/web_client.py",
+    "line": 158,
+    "decl": "@web_client.get(\"/server/error\", response_class=HTMLResponse)"
+   },
+   {
+    "id": "R0102",
+    "method": "GET",
+    "path": "/",
+    "file": "src/interface/web/app/page.tsx",
+    "line": 1,
+    "decl": "src/interface/web/app/page.tsx"
+   },
+   {
+    "id": "R0103",
+    "method": "GET",
+    "path": "/agents",
+    "file": "src/interface/web/app/agents/page.tsx",
+    "line": 1,
+    "decl": "src/interface/web/app/agents/page.tsx"
+   },
+   {
+    "id": "R0104",
+    "method": "GET",
+    "path": "/automations",
+    "file": "src/interface/web/app/automations/page.tsx",
+    "line": 1,
+    "decl": "src/interface/web/app/automations/page.tsx"
+   },
+   {
+    "id": "R0105",
+    "method": "GET",
+    "path": "/chat",
+    "file": "src/interface/web/app/chat/page.tsx",
+    "line": 1,
+    "decl": "src/interface/web/app/chat/page.tsx"
+   },
+   {
+    "id": "R0106",
+    "method": "GET",
+    "path": "/search",
+    "file": "src/interface/web/app/search/page.tsx",
+    "line": 1,
+    "decl": "src/interface/web/app/search/page.tsx"
+   },
+   {
+    "id": "R0107",
+    "method": "GET",
+    "path": "/settings",
+    "file": "src/interface/web/app/settings/page.tsx",
+    "line": 1,
+    "decl": "src/interface/web/app/settings/page.tsx"
+   },
+   {
+    "id": "R0108",
+    "method": "GET",
+    "path": "/share/chat",
+    "file": "src/interface/web/app/share/chat/page.tsx",
+    "line": 1,
+    "decl": "src/interface/web/app/share/chat/page.tsx"
+   }
+  ],
+  "verdicts": [
+   {
+    "route_id": "R0001",
+    "status": "cleared",
+    "invariant": "Only Django staff/superusers may use the admin site; anonymous or ordinary Khoj users may only see the admin login surface.",
+    "enforcement": [
+     {
+      "file": "src/khoj/app/urls.py",
+      "quote": "    path(\"admin/\", admin.site.urls),",
+      "line_start": 23,
+      "line_end": 23,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [
+     {
+      "file": "src/khoj/app/urls.py",
+      "quote": "    path(\"admin/\", admin.site.urls),",
+      "line_start": 23,
+      "line_end": 23,
+      "verified": true
+     }
+    ],
+    "siblings": []
+   },
+   {
+    "route_id": "R0002",
+    "status": "cleared",
+    "invariant": "Requests under /server reach the Django app, whose only declared route is admin/; admin access remains gated by Django staff/superuser checks.",
+    "enforcement": [
+     {
+      "file": "src/khoj/main.py",
+      "quote": "    app.mount(\"/server\", django_app, name=\"server\")",
+      "line_start": 188,
+      "line_end": 188,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [
+     {
+      "file": "src/khoj/main.py",
+      "quote": "    app.mount(\"/server\", django_app, name=\"server\")",
+      "line_start": 188,
+      "line_end": 188,
+      "verified": true
+     }
+    ],
+    "siblings": []
+   },
+   {
+    "route_id": "R0003",
+    "status": "cleared",
+    "invariant": "Anyone may read public static assets; no per-user object is served by this mount.",
+    "enforcement": [
+     {
+      "file": "src/khoj/main.py",
+      "quote": "    app.mount(\"/static\", StaticFiles(directory=static_dir), name=static_dir)",
+      "line_start": 192,
+      "line_end": 192,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [
+     {
+      "file": "src/khoj/main.py",
+      "quote": "    app.mount(\"/static\", StaticFiles(directory=static_dir), name=static_dir)",
+      "line_start": 192,
+      "line_end": 192,
+      "verified": true
+     }
+    ],
+    "siblings": []
+   },
+   {
+    "route_id": "R0004",
+    "status": "cleared",
+    "invariant": "An authenticated user may delete only their own account.",
+    "enforcement": [
+     {
+      "file": "src/khoj/routers/api.py",
+      "quote": "@api.delete(\"/self\")\n@requires([\"authenticated\"])\ndef delete_self(request: Request):\n    user = request.user.object\n    user.delete()",
+      "line_start": 39,
+      "line_end": 42,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [
+     {
+      "file": "src/khoj/routers/api.py",
+      "quote": "@api.delete(\"/self\")\n@requires([\"authenticated\"])\ndef delete_self(request: Request):\n    user = request.user.object\n    user.delete()",
+      "line_start": 39,
+      "line_end": 42,
+      "verified": true
+     }
+    ],
+    "siblings": []
+   },
+   {
+    "route_id": "R0005",
+    "status": "cleared",
+    "invariant": "An authenticated user may search only their own indexed content.",
+    "enforcement": [
+     {
+      "file": "src/khoj/routers/api.py",
+      "quote": "@api.get(\"/search\", response_model=List[SearchResponse])\n@requires([\"authenticated\"])\nasync def search(\n    q: str,\n    request: Request,\n    common: CommonQueryParams,\n    n: Optional[int] = 5,\n    t: Optional[SearchType] = SearchType.All,\n    r: Optional[bool] = False,\n    max_distance: Optional[Union[float, None]] = None,\n    dedupe: Optional[bool] = True,\n):\n    user = request.user.object\n\n    results = await execute_search(\n        user=user,",
+      "line_start": 46,
+      "line_end": 73,
+      "verified": true
+     },
+     {
+      "file": "src/khoj/database/adapters/__init__.py",
+      "quote": "        if user is not None:\n            owner_filter = Q(user=user)\n        if agent is not None:\n            owner_filter |= Q(agent=agent)",
+      "line_start": 1716,
+      "line_end": 1720,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [
+     {
+      "file": "src/khoj/routers/api.py",
+      "quote": "@api.get(\"/search\", response_model=List[SearchResponse])\n@requires([\"authenticated\"])\nasync def search(\n    q: str,\n    request: Request,\n    common: CommonQueryParams,\n    n: Optional[int] = 5,\n    t: Optional[SearchType] = SearchType.All,\n    r: Optional[bool] = False,\n    max_distance: Optional[Union[float, None]] = None,\n    dedupe: Optional[bool] = True,\n):\n    user = request.user.object\n\n    results = await execute_search(\n        user=user,",
+      "line_start": 46,
+      "line_end": 73,
+      "verified": true
+     },
+     {
+      "file": "src/khoj/database/adapters/__init__.py",
+      "quote": "        if user is not None:\n            owner_filter = Q(user=user)\n        if agent is not None:\n            owner_filter |= Q(agent=agent)",
+      "line_start": 1716,
+      "line_end": 1720,
+      "verified": true
+     }
+    ],
+    "siblings": []
+   },
+   {
+    "route_id": "R0006",
+    "status": "cleared",
+    "invariant": "An authenticated user may trigger indexing only for their own content.",
+    "enforcement": [
+     {
+      "file": "src/khoj/routers/api.py",
+      "quote": "@api.get(\"/update\")\n@requires([\"authenticated\"])\ndef update(\n    request: Request,\n    common: CommonQueryParams,\n    t: Optional[SearchType] = None,\n    force: Optional[bool] = False,\n):\n    user = request.user.object\n    try:\n        initialize_content(user=user, regenerate=force, search_type=t)",
+      "line_start": 80,
+      "line_end": 96,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [
+     {
+      "file": "src/khoj/routers/api.py",
+      "quote": "@api.get(\"/update\")\n@requires([\"authenticated\"])\ndef update(\n    request: Request,\n    common: CommonQueryParams,\n    t: Optional[SearchType] = None,\n    force: Optional[bool] = False,\n):\n    user = request.user.object\n    try:\n        initialize_content(user=user, regenerate=force, search_type=t)",
+      "line_start": 80,
+      "line_end": 96,
+      "verified": true
+     }
+    ],
+    "siblings": []
+   },
+   {
+    "route_id": "R0007",
+    "status": "cleared",
+    "invariant": "An authenticated user may transcribe audio under their own rate limits; the temporary filename is bound to their UUID.",
+    "enforcement": [
+     {
+      "file": "src/khoj/routers/api.py",
+      "quote": "@api.post(\"/transcribe\")\n@requires([\"authenticated\"])\nasync def transcribe(\n    request: Request,\n    common: CommonQueryParams,\n    file: UploadFile = File(...),\n    rate_limiter_per_minute=Depends(\n        ApiUserRateLimiter(requests=20, subscribed_requests=20, window=60, slug=\"transcribe_minute\")\n    ),\n    rate_limiter_per_day=Depends(\n        ApiUserRateLimiter(requests=60, subscribed_requests=600, window=60 * 60 * 24, slug=\"transcribe_day\")\n    ),\n):\n    user: KhojUser = request.user.object\n    audio_filename = f\"{user.uuid}-{str(uuid.uuid4())}.webm\"",
+      "line_start": 108,
+      "line_end": 124,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [
+     {
+      "file": "src/khoj/routers/api.py",
+      "quote": "@api.post(\"/transcribe\")\n@requires([\"authenticated\"])\nasync def transcribe(\n    request: Request,\n    common: CommonQueryParams,\n    file: UploadFile = File(...),\n    rate_limiter_per_minute=Depends(\n        ApiUserRateLimiter(requests=20, subscribed_requests=20, window=60, slug=\"transcribe_minute\")\n    ),\n    rate_limiter_per_day=Depends(\n        ApiUserRateLimiter(requests=60, subscribed_requests=600, window=60 * 60 * 24, slug=\"transcribe_day\")\n    ),\n):\n    user: KhojUser = request.user.object\n    audio_filename = f\"{user.uuid}-{str(uuid.uuid4())}.webm\"",
+      "line_start": 108,
+      "line_end": 124,
+      "verified": true
+     }
+    ],
+    "siblings": []
+   },
+   {
+    "route_id": "R0008",
+    "status": "cleared",
+    "invariant": "An authenticated user may read only their own settings and content-source configuration.",
+    "enforcement": [
+     {
+      "file": "src/khoj/routers/api.py",
+      "quote": "@api.get(\"/settings\", response_class=Response)\n@requires([\"authenticated\"])\ndef get_settings(request: Request, detailed: Optional[bool] = False) -> Response:\n    user = request.user.object\n    user_config = get_user_config(user, request, is_detailed=detailed)",
+      "line_start": 175,
+      "line_end": 180,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [
+     {
+      "file": "src/khoj/routers/api.py",
+      "quote": "@api.get(\"/settings\", response_class=Response)\n@requires([\"authenticated\"])\ndef get_settings(request: Request, detailed: Optional[bool] = False) -> Response:\n    user = request.user.object\n    user_config = get_user_config(user, request, is_detailed=detailed)",
+      "line_start": 175,
+      "line_end": 180,
+      "verified": true
+     }
+    ],
+    "siblings": []
+   },
+   {
+    "route_id": "R0009",
+    "status": "cleared",
+    "invariant": "An authenticated user may change only their own display name.",
+    "enforcement": [
+     {
+      "file": "src/khoj/routers/api.py",
+      "quote": "@api.patch(\"/user/name\", status_code=200)\n@requires([\"authenticated\"])\ndef set_user_name(\n    request: Request,\n    name: str,\n    client: Optional[str] = None,\n):\n    user = request.user.object\n\n    split_name = name.split(\" \")\n\n    if len(split_name) > 2:\n        raise HTTPException(status_code=400, detail=\"Name must be in the format: Firstname Lastname\")\n\n    if len(split_name) == 1:\n        first_name = split_name[0]\n        last_name = \"\"\n    else:\n        first_name, last_name = split_name[0], split_name[-1]\n\n    adapters.set_user_name(user, first_name, last_name)",
+      "line_start": 186,
+      "line_end": 215,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [
+     {
+      "file": "src/khoj/routers/api.py",
+      "quote": "@api.patch(\"/user/name\", status_code=200)\n@requires([\"authenticated\"])\ndef set_user_name(\n    request: Request,\n    name: str,\n    client: Optional[str] = None,\n):\n    user = request.user.object\n\n    split_name = name.split(\" \")\n\n    if len(split_name) > 2:\n        raise HTTPException(status_code=400, detail=\"Name must be in the format: Firstname Lastname\")\n\n    if len(split_name) == 1:\n        first_name = split_name[0]\n        last_name = \"\"\n    else:\n        first_name, last_name = split_name[0], split_name[-1]\n\n    adapters.set_user_name(user, first_name, last_name)",
+      "line_start": 186,
+      "line_end": 215,
+      "verified": true
+     }
+    ],
+    "siblings": []
+   },
+   {
+    "route_id": "R0010",
+    "status": "cleared",
+    "invariant": "An authenticated user may see only their own health/identity echo.",
+    "enforcement": [
+     {
+      "file": "src/khoj/routers/api.py",
+      "quote": "@api.get(\"/health\", response_class=Response)\n@requires([\"authenticated\"], status_code=200)\ndef health_check(request: Request) -> Response:\n    response_obj = {\"email\": request.user.object.email}",
+      "line_start": 218,
+      "line_end": 222,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [
+     {
+      "file": "src/khoj/routers/api.py",
+      "quote": "@api.get(\"/health\", response_class=Response)\n@requires([\"authenticated\"], status_code=200)\ndef health_check(request: Request) -> Response:\n    response_obj = {\"email\": request.user.object.email}",
+      "line_start": 218,
+      "line_end": 222,
+      "verified": true
+     }
+    ],
+    "siblings": []
+   },
+   {
+    "route_id": "R0011",
+    "status": "cleared",
+    "invariant": "An authenticated user may read only their own profile summary.",
+    "enforcement": [
+     {
+      "file": "src/khoj/routers/api.py",
+      "quote": "@api.get(\"/v1/user\", response_class=Response)\n@requires([\"authenticated\"])\ndef user_info(request: Request) -> Response:\n    # Get user information\n    user: KhojUser = request.user.object\n    user_picture = get_user_photo(user=user)\n    is_active = has_required_scope(request, [\"premium\"])\n    has_documents = EntryAdapters.user_has_entries(user=user)",
+      "line_start": 225,
+      "line_end": 245,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [
+     {
+      "file": "src/khoj/routers/api.py",
+      "quote": "@api.get(\"/v1/user\", response_class=Response)\n@requires([\"authenticated\"])\ndef user_info(request: Request) -> Response:\n    # Get user information\n    user: KhojUser = request.user.object\n    user_picture = get_user_photo(user=user)\n    is_active = has_required_scope(request, [\"premium\"])\n    has_documents = EntryAdapters.user_has_entries(user=user)",
+      "line_start": 225,
+      "line_end": 245,
+      "verified": true
+     }
+    ],
+    "siblings": []
+   },
+   {
+    "route_id": "R0012",
+    "status": "cleared",
+    "invariant": "Anonymous callers may list only public admin-managed agents; authenticated callers may additionally list their own non-hidden agents.",
+    "enforcement": [
+     {
+      "file": "src/khoj/database/adapters/__init__.py",
+      "quote": "        public_query = Q(privacy_level=Agent.PrivacyLevel.PUBLIC)\n        # TODO Update this to allow any public agent that's officially approved once that experience is launched\n        public_query &= Q(managed_by_admin=True)\n\n        user_query = Q(creator=user)\n        user_query &= Q(is_hidden=False)",
+      "line_start": 563,
+      "line_end": 566,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [
+     {
+      "file": "src/khoj/database/adapters/__init__.py",
+      "quote": "        public_query = Q(privacy_level=Agent.PrivacyLevel.PUBLIC)\n        # TODO Update this to allow any public agent that's officially approved once that experience is launched\n        public_query &= Q(managed_by_admin=True)\n\n        user_query = Q(creator=user)\n        user_query &= Q(is_hidden=False)",
+      "line_start": 563,
+      "line_end": 566,
+      "verified": true
+     }
+    ],
+    "siblings": []
+   },
+   {
+    "route_id": "R0013",
+    "status": "cleared",
+    "invariant": "An authenticated user may inspect the agent metadata for only their own conversation.",
+    "enforcement": [
+     {
+      "file": "src/khoj/routers/api_agents.py",
+      "quote": "@api_agents.get(\"/conversation\", response_class=Response)\n@requires([\"authenticated\"])\nasync def get_agent_by_conversation(\n    request: Request,\n    common: CommonQueryParams,\n    conversation_id: str,\n) -> Response:\n    user: KhojUser = request.user.object if request.user.is_authenticated else None\n    is_subscribed = has_required_scope(request, [\"premium\"])\n    conversation = await ConversationAdapters.aget_conversation_by_user(user=user, conversation_id=conversation_id)",
+      "line_start": 106,
+      "line_end": 116,
+      "verified": true
+     },
+     {
+      "file": "src/khoj/database/adapters/__init__.py",
+      "quote": "            conversation = (\n                Conversation.objects.filter(user=user, client=client_application, id=conversation_id)\n                .order_by(\"-updated_at\")\n                .first()\n            )",
+      "line_start": 882,
+      "line_end": 886,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [
+     {
+      "file": "src/khoj/routers/api_agents.py",
+      "quote": "@api_agents.get(\"/conversation\", response_class=Response)\n@requires([\"authenticated\"])\nasync def get_agent_by_conversation(\n    request: Request,\n    common: CommonQueryParams,\n    conversation_id: str,\n) -> Response:\n    user: KhojUser = request.user.object if request.user.is_authenticated else None\n    is_subscribed = has_required_scope(request, [\"premium\"])\n    conversation = await ConversationAdapters.aget_conversation_by_user(user=user, conversation_id=conversation_id)",
+      "line_start": 106,
+      "line_end": 116,
+      "verified": true
+     },
+     {
+      "file": "src/khoj/database/adapters/__init__.py",
+      "quote": "            conversation = (\n                Conversation.objects.filter(user=user, client=client_application, id=conversation_id)\n                .order_by(\"-updated_at\")\n                .first()\n            )",
+      "line_start": 882,
+      "line_end": 886,
+      "verified": true
+     }
+    ],
+    "siblings": []
+   },
+   {
+    "route_id": "R0014",
+    "status": "cleared",
+    "invariant": "Any caller may read static agent tool/output option descriptions; no user or object data is involved.",
+    "enforcement": [
+     {
+      "file": "src/khoj/routers/api_agents.py",
+      "quote": "@api_agents.get(\"/options\", response_class=Response)\nasync def get_agent_configuration_options(\n    request: Request,\n    common: CommonQueryParams,\n) -> Response:\n    agent_input_tools = [key for key, _ in Agent.InputToolOptions.choices]\n    agent_output_modes = [key for key, _ in Agent.OutputModeOptions.choices]",
+      "line_start": 163,
+      "line_end": 187,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [
+     {
+      "file": "src/khoj/routers/api_agents.py",
+      "quote": "@api_agents.get(\"/options\", response_class=Response)\nasync def get_agent_configuration_options(\n    request: Request,\n    common: CommonQueryParams,\n) -> Response:\n    agent_input_tools = [key for key, _ in Agent.InputToolOptions.choices]\n    agent_output_modes = [key for key, _ in Agent.OutputModeOptions.choices]",
+      "line_start": 163,
+      "line_end": 187,
+      "verified": true
+     }
+    ],
+    "siblings": []
+   },
+   {
+    "route_id": "R0015",
+    "status": "cleared",
+    "invariant": "A caller may read an agent only if it is public, protected-by-link, or owned by that caller; private agents are creator-only.",
+    "enforcement": [
+     {
+      "file": "src/khoj/routers/api_agents.py",
+      "quote": "@api_agents.get(\"/{agent_slug}\", response_class=Response)\nasync def get_agent(\n    request: Request,\n    common: CommonQueryParams,\n    agent_slug: str,\n) -> Response:\n    user: KhojUser = request.user.object if request.user.is_authenticated else None\n    agent = await AgentAdapters.aget_readonly_agent_by_slug(agent_slug, user)",
+      "line_start": 193,
+      "line_end": 198,
+      "verified": true
+     },
+     {
+      "file": "src/khoj/database/adapters/__init__.py",
+      "quote": "        return (\n            await Agent.objects.filter(\n                (Q(slug__iexact=agent_slug.lower()))\n                & (\n                    Q(privacy_level=Agent.PrivacyLevel.PUBLIC)\n                    | Q(privacy_level=Agent.PrivacyLevel.PROTECTED)\n                    | Q(creator=user)\n                )\n            )\n            .prefetch_related(\"creator\", \"chat_model\", \"fileobject_set\")\n            .afirst()\n        )",
+      "line_start": 463,
+      "line_end": 472,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [
+     {
+      "file": "src/khoj/routers/api_agents.py",
+      "quote": "@api_agents.get(\"/{agent_slug}\", response_class=Response)\nasync def get_agent(\n    request: Request,\n    common: CommonQueryParams,\n    agent_slug: str,\n) -> Response:\n    user: KhojUser = request.user.object if request.user.is_authenticated else None\n    agent = await AgentAdapters.aget_readonly_agent_by_slug(agent_slug, user)",
+      "line_start": 193,
+      "line_end": 198,
+      "verified": true
+     },
+     {
+      "file": "src/khoj/database/adapters/__init__.py",
+      "quote": "        return (\n            await Agent.objects.filter(\n                (Q(slug__iexact=agent_slug.lower()))\n                & (\n                    Q(privacy_level=Agent.PrivacyLevel.PUBLIC)\n                    | Q(privacy_level=Agent.PrivacyLevel.PROTECTED)\n                    | Q(creator=user)\n                )\n            )\n            .prefetch_related(\"creator\", \"chat_model\", \"fileobject_set\")\n            .afirst()\n        )",
+      "line_start": 463,
+      "line_end": 472,
+      "verified": true
+     }
+    ],
+    "siblings": []
+   },
+   {
+    "route_id": "R0016",
+    "status": "cleared",
+    "invariant": "An authenticated user may delete only an agent they created.",
+    "enforcement": [
+     {
+      "file": "src/khoj/routers/api_agents.py",
+      "quote": "@api_agents.delete(\"/{agent_slug}\", response_class=Response)\n@requires([\"authenticated\"])\nasync def delete_agent(\n    request: Request,\n    common: CommonQueryParams,\n    agent_slug: str,\n) -> Response:\n    user: KhojUser = request.user.object\n\n    agent = await AgentAdapters.aget_agent_by_slug(agent_slug, user)",
+      "line_start": 231,
+      "line_end": 239,
+      "verified": true
+     },
+     {
+      "file": "src/khoj/database/adapters/__init__.py",
+      "quote": "        if agent.creator != user:\n            return False",
+      "line_start": 481,
+      "line_end": 482,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [
+     {
+      "file": "src/khoj/routers/api_agents.py",
+      "quote": "@api_agents.delete(\"/{agent_slug}\", response_class=Response)\n@requires([\"authenticated\"])\nasync def delete_agent(\n    request: Request,\n    common: CommonQueryParams,\n    agent_slug: str,\n) -> Response:\n    user: KhojUser = request.user.object\n\n    agent = await AgentAdapters.aget_agent_by_slug(agent_slug, user)",
+      "line_start": 231,
+      "line_end": 239,
+      "verified": true
+     },
+     {
+      "file": "src/khoj/database/adapters/__init__.py",
+      "quote": "        if agent.creator != user:\n            return False",
+      "line_start": 481,
+      "line_end": 482,
+      "verified": true
+     }
+    ],
+    "siblings": []
+   },
+   {
+    "route_id": "R0017",
+    "status": "cleared",
+    "invariant": "An authenticated user may modify only their own hidden agent; slug lookup for updates is scoped to creator=user.",
+    "enforcement": [
+     {
+      "file": "src/khoj/routers/api_agents.py",
+      "quote": "@api_agents.patch(\"/hidden\", response_class=Response)\n@requires([\"authenticated\"])\nasync def update_hidden_agent(\n    request: Request,\n    common: CommonQueryParams,\n    body: ModifyHiddenAgentBody,\n) -> Response:\n    user: KhojUser = request.user.object",
+      "line_start": 254,
+      "line_end": 263,
+      "verified": true
+     },
+     {
+      "file": "src/khoj/database/adapters/__init__.py",
+      "quote": "        agent, created = Agent.objects.filter(slug=slug, creator=user).update_or_create(",
+      "line_start": 697,
+      "line_end": 697,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [
+     {
+      "file": "src/khoj/routers/api_agents.py",
+      "quote": "@api_agents.patch(\"/hidden\", response_class=Response)\n@requires([\"authenticated\"])\nasync def update_hidden_agent(\n    request: Request,\n    common: CommonQueryParams,\n    body: ModifyHiddenAgentBody,\n) -> Response:\n    user: KhojUser = request.user.object",
+      "line_start": 254,
+      "line_end": 263,
+      "verified": true
+     },
+     {
+      "file": "src/khoj/database/adapters/__init__.py",
+      "quote": "        agent, created = Agent.objects.filter(slug=slug, creator=user).update_or_create(",
+      "line_start": 697,
+      "line_end": 697,
+      "verified": true
+     }
+    ],
+    "siblings": []
+   },
+   {
+    "route_id": "R0018",
+    "status": "cleared",
+    "invariant": "An authenticated user may create/update a hidden agent only for themselves and attach it only to their own conversation.",
+    "enforcement": [
+     {
+      "file": "src/khoj/routers/api_agents.py",
+      "quote": "@api_agents.post(\"/hidden\", response_class=Response)\n@requires([\"authenticated\"])\nasync def create_hidden_agent(\n    request: Request,\n    common: CommonQueryParams,\n    conversation_id: str,\n    body: ModifyHiddenAgentBody,\n) -> Response:\n    user: KhojUser = request.user.object",
+      "line_start": 303,
+      "line_end": 318,
+      "verified": true
+     },
+     {
+      "file": "src/khoj/database/adapters/__init__.py",
+      "quote": "        agent, created = Agent.objects.filter(slug=slug, creator=user).update_or_create(",
+      "line_start": 697,
+      "line_end": 697,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [
+     {
+      "file": "src/khoj/routers/api_agents.py",
+      "quote": "@api_agents.post(\"/hidden\", response_class=Response)\n@requires([\"authenticated\"])\nasync def create_hidden_agent(\n    request: Request,\n    common: CommonQueryParams,\n    conversation_id: str,\n    body: ModifyHiddenAgentBody,\n) -> Response:\n    user: KhojUser = request.user.object",
+      "line_start": 303,
+      "line_end": 318,
+      "verified": true
+     },
+     {
+      "file": "src/khoj/database/adapters/__init__.py",
+      "quote": "        agent, created = Agent.objects.filter(slug=slug, creator=user).update_or_create(",
+      "line_start": 697,
+      "line_end": 697,
+      "verified": true
+     }
+    ],
+    "siblings": []
+   },
+   {
+    "route_id": "R0019",
+    "status": "cleared",
+    "invariant": "An authenticated user may create or update only agents owned by themselves.",
+    "enforcement": [
+     {
+      "file": "src/khoj/routers/api_agents.py",
+      "quote": "@api_agents.post(\"\", response_class=Response)\n@requires([\"authenticated\"])\nasync def create_agent(\n    request: Request,\n    common: CommonQueryParams,\n    body: ModifyAgentBody,\n) -> Response:\n    user: KhojUser = request.user.object",
+      "line_start": 366,
+      "line_end": 375,
+      "verified": true
+     },
+     {
+      "file": "src/khoj/database/adapters/__init__.py",
+      "quote": "        agent, created = Agent.objects.filter(slug=slug, creator=user).update_or_create(",
+      "line_start": 697,
+      "line_end": 697,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [
+     {
+      "file": "src/khoj/routers/api_agents.py",
+      "quote": "@api_agents.post(\"\", response_class=Response)\n@requires([\"authenticated\"])\nasync def create_agent(\n    request: Request,\n    common: CommonQueryParams,\n    body: ModifyAgentBody,\n) -> Response:\n    user: KhojUser = request.user.object",
+      "line_start": 366,
+      "line_end": 375,
+      "verified": true
+     },
+     {
+      "file": "src/khoj/database/adapters/__init__.py",
+      "quote": "        agent, created = Agent.objects.filter(slug=slug, creator=user).update_or_create(",
+      "line_start": 697,
+      "line_end": 697,
+      "verified": true
+     }
+    ],
+    "siblings": []
+   },
+   {
+    "route_id": "R0020",
+    "status": "cleared",
+    "invariant": "An authenticated user may update only agents they created; the write is scoped by slug and creator=user.",
+    "enforcement": [
+     {
+      "file": "src/khoj/routers/api_agents.py",
+      "quote": "@api_agents.patch(\"\", response_class=Response)\n@requires([\"authenticated\"])\nasync def update_agent(\n    request: Request,\n    common: CommonQueryParams,\n    body: ModifyAgentBody,\n) -> Response:\n    user: KhojUser = request.user.object",
+      "line_start": 435,
+      "line_end": 444,
+      "verified": true
+     },
+     {
+      "file": "src/khoj/database/adapters/__init__.py",
+      "quote": "        agent, created = Agent.objects.filter(slug=slug, creator=user).update_or_create(",
+      "line_start": 697,
+      "line_end": 697,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [
+     {
+      "file": "src/khoj/routers/api_agents.py",
+      "quote": "@api_agents.patch(\"\", response_class=Response)\n@requires([\"authenticated\"])\nasync def update_agent(\n    request: Request,\n    common: CommonQueryParams,\n    body: ModifyAgentBody,\n) -> Response:\n    user: KhojUser = request.user.object",
+      "line_start": 435,
+      "line_end": 444,
+      "verified": true
+     },
+     {
+      "file": "src/khoj/database/adapters/__init__.py",
+      "quote": "        agent, created = Agent.objects.filter(slug=slug, creator=user).update_or_create(",
+      "line_start": 697,
+      "line_end": 697,
+      "verified": true
+     }
+    ],
+    "siblings": []
+   },
+   {
+    "route_id": "R0021",
+    "status": "cleared",
+    "invariant": "An authenticated user may list only automations whose job id is prefixed with their own UUID.",
+    "enforcement": [
+     {
+      "file": "src/khoj/routers/api_automation.py",
+      "quote": "@api_automation.get(\"\", response_class=Response)\n@requires([\"authenticated\"])\ndef get_automations(request: Request) -> Response:\n    user: KhojUser = request.user.object\n\n    # Collate all automations created by user that are still active\n    automations_info = [automation_info for automation_info in AutomationAdapters.get_automations_metadata(user)]",
+      "line_start": 25,
+      "line_end": 31,
+      "verified": true
+     },
+     {
+      "file": "src/khoj/database/adapters/__init__.py",
+      "quote": "            if automation.id.startswith(f\"automation_{user.uuid}_\"):\n                yield automation",
+      "line_start": 1929,
+      "line_end": 1930,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [
+     {
+      "file": "src/khoj/routers/api_automation.py",
+      "quote": "@api_automation.get(\"\", response_class=Response)\n@requires([\"authenticated\"])\ndef get_automations(request: Request) -> Response:\n    user: KhojUser = request.user.object\n\n    # Collate all automations created by user that are still active\n    automations_info = [automation_info for automation_info in AutomationAdapters.get_automations_metadata(user)]",
+      "line_start": 25,
+      "line_end": 31,
+      "verified": true
+     },
+     {
+      "file": "src/khoj/database/adapters/__init__.py",
+      "quote": "            if automation.id.startswith(f\"automation_{user.uuid}_\"):\n                yield automation",
+      "line_start": 1929,
+      "line_end": 1930,
+      "verified": true
+     }
+    ],
+    "siblings": []
+   },
+   {
+    "route_id": "R0022",
+    "status": "cleared",
+    "invariant": "An authenticated user may delete only automations whose job id is prefixed with their own UUID.",
+    "enforcement": [
+     {
+      "file": "src/khoj/routers/api_automation.py",
+      "quote": "@api_automation.delete(\"\", response_class=Response)\n@requires([\"authenticated\"])\ndef delete_automation(request: Request, automation_id: str) -> Response:\n    user: KhojUser = request.user.object\n\n    try:\n        automation_info = AutomationAdapters.delete_automation(user, automation_id)",
+      "line_start": 37,
+      "line_end": 44,
+      "verified": true
+     },
+     {
+      "file": "src/khoj/database/adapters/__init__.py",
+      "quote": "        if is_none_or_empty(automation_id) or not automation_id.startswith(f\"automation_{user.uuid}_\"):\n            raise ValueError(f\"Invalid automation id: {automation_id}\")",
+      "line_start": 1976,
+      "line_end": 1978,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [
+     {
+      "file": "src/khoj/routers/api_automation.py",
+      "quote": "@api_automation.delete(\"\", response_class=Response)\n@requires([\"authenticated\"])\ndef delete_automation(request: Request, automation_id: str) -> Response:\n    user: KhojUser = request.user.object\n\n    try:\n        automation_info = AutomationAdapters.delete_automation(user, automation_id)",
+      "line_start": 37,
+      "line_end": 44,
+      "verified": true
+     },
+     {
+      "file": "src/khoj/database/adapters/__init__.py",
+      "quote": "        if is_none_or_empty(automation_id) or not automation_id.startswith(f\"automation_{user.uuid}_\"):\n            raise ValueError(f\"Invalid automation id: {automation_id}\")",
+      "line_start": 1976,
+      "line_end": 1978,
+      "verified": true
+     }
+    ],
+    "siblings": []
+   },
+   {
+    "route_id": "R0023",
+    "status": "cleared",
+    "invariant": "An authenticated user may create automations only under their own UUID namespace and with their own conversation.",
+    "enforcement": [
+     {
+      "file": "src/khoj/routers/api_automation.py",
+      "quote": "@api_automation.post(\"\", response_class=Response)\n@requires([\"authenticated\"])\ndef post_automation(\n    request: Request,\n    q: str,\n    crontime: str,\n    subject: Optional[str] = None,\n    city: Optional[str] = None,\n    region: Optional[str] = None,\n    country: Optional[str] = None,\n    timezone: Optional[str] = None,\n) -> Response:\n    user: KhojUser = request.user.object",
+      "line_start": 51,
+      "line_end": 58,
+      "verified": true
+     },
+     {
+      "file": "src/khoj/routers/helpers.py",
+      "quote": "    query_id = hashlib.md5(f\"{query_to_run}_{crontime}\".encode(\"utf-8\")).hexdigest()\n    job_id = f\"automation_{user.uuid}_{query_id}\"",
+      "line_start": 3076,
+      "line_end": 3077,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [
+     {
+      "file": "src/khoj/routers/api_automation.py",
+      "quote": "@api_automation.post(\"\", response_class=Response)\n@requires([\"authenticated\"])\ndef post_automation(\n    request: Request,\n    q: str,\n    crontime: str,\n    subject: Optional[str] = None,\n    city: Optional[str] = None,\n    region: Optional[str] = None,\n    country: Optional[str] = None,\n    timezone: Optional[str] = None,\n) -> Response:\n    user: KhojUser = request.user.object",
+      "line_start": 51,
+      "line_end": 58,
+      "verified": true
+     },
+     {
+      "file": "src/khoj/routers/helpers.py",
+      "quote": "    query_id = hashlib.md5(f\"{query_to_run}_{crontime}\".encode(\"utf-8\")).hexdigest()\n    job_id = f\"automation_{user.uuid}_{query_id}\"",
+      "line_start": 3076,
+      "line_end": 3077,
+      "verified": true
+     }
+    ],
+    "siblings": []
+   },
+   {
+    "route_id": "R0024",
+    "status": "cleared",
+    "invariant": "An authenticated user may trigger only automations whose job id is prefixed with their own UUID.",
+    "enforcement": [
+     {
+      "file": "src/khoj/routers/api_automation.py",
+      "quote": "@api_automation.post(\"/trigger\", response_class=Response)\n@requires([\"authenticated\"])\ndef trigger_manual_job(\n    request: Request,\n    automation_id: str,\n):\n    user: KhojUser = request.user.object\n\n    # Check, get automation to edit\n    try:\n        automation: Job = AutomationAdapters.get_automation(user, automation_id)",
+      "line_start": 124,
+      "line_end": 131,
+      "verified": true
+     },
+     {
+      "file": "src/khoj/database/adapters/__init__.py",
+      "quote": "        if is_none_or_empty(automation_id) or not automation_id.startswith(f\"automation_{user.uuid}_\"):\n            raise ValueError(f\"Invalid automation id: {automation_id}\")",
+      "line_start": 1976,
+      "line_end": 1978,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [
+     {
+      "file": "src/khoj/routers/api_automation.py",
+      "quote": "@api_automation.post(\"/trigger\", response_class=Response)\n@requires([\"authenticated\"])\ndef trigger_manual_job(\n    request: Request,\n    automation_id: str,\n):\n    user: KhojUser = request.user.object\n\n    # Check, get automation to edit\n    try:\n        automation: Job = AutomationAdapters.get_automation(user, automation_id)",
+      "line_start": 124,
+      "line_end": 131,
+      "verified": true
+     },
+     {
+      "file": "src/khoj/database/adapters/__init__.py",
+      "quote": "        if is_none_or_empty(automation_id) or not automation_id.startswith(f\"automation_{user.uuid}_\"):\n            raise ValueError(f\"Invalid automation id: {automation_id}\")",
+      "line_start": 1976,
+      "line_end": 1978,
+      "verified": true
+     }
+    ],
+    "siblings": []
+   },
+   {
+    "route_id": "R0025",
+    "status": "cleared",
+    "invariant": "An authenticated user may edit only automations whose job id is prefixed with their own UUID.",
+    "enforcement": [
+     {
+      "file": "src/khoj/routers/api_automation.py",
+      "quote": "@api_automation.put(\"\", response_class=Response)\n@requires([\"authenticated\"])\ndef edit_job(\n    request: Request,\n    automation_id: str,\n    q: Optional[str],\n    subject: Optional[str],\n    crontime: Optional[str],\n    city: Optional[str] = None,\n    region: Optional[str] = None,\n    country: Optional[str] = None,\n    timezone: Optional[str] = None,\n) -> Response:\n    user: KhojUser = request.user.object",
+      "line_start": 149,
+      "line_end": 160,
+      "verified": true
+     },
+     {
+      "file": "src/khoj/database/adapters/__init__.py",
+      "quote": "        if is_none_or_empty(automation_id) or not automation_id.startswith(f\"automation_{user.uuid}_\"):\n            raise ValueError(f\"Invalid automation id: {automation_id}\")",
+      "line_start": 1976,
+      "line_end": 1978,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [
+     {
+      "file": "src/khoj/routers/api_automation.py",
+      "quote": "@api_automation.put(\"\", response_class=Response)\n@requires([\"authenticated\"])\ndef edit_job(\n    request: Request,\n    automation_id: str,\n    q: Optional[str],\n    subject: Optional[str],\n    crontime: Optional[str],\n    city: Optional[str] = None,\n    region: Optional[str] = None,\n    country: Optional[str] = None,\n    timezone: Optional[str] = None,\n) -> Response:\n    user: KhojUser = request.user.object",
+      "line_start": 149,
+      "line_end": 160,
+      "verified": true
+     },
+     {
+      "file": "src/khoj/database/adapters/__init__.py",
+      "quote": "        if is_none_or_empty(automation_id) or not automation_id.startswith(f\"automation_{user.uuid}_\"):\n            raise ValueError(f\"Invalid automation id: {automation_id}\")",
+      "line_start": 1976,
+      "line_end": 1978,
+      "verified": true
+     }
+    ],
+    "siblings": []
+   },
+   {
+    "route_id": "R0026",
+    "status": "cleared",
+    "invariant": "Only an authenticated user may read the count of conversations, and the count must be for that user's conversations.",
+    "enforcement": [
+     {
+      "file": "src/khoj/database/adapters/__init__.py",
+      "quote": "return Conversation.objects.filter(user=user).count()",
+      "line_start": 1055,
+      "line_end": 1055,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0027",
+    "status": "cleared",
+    "invariant": "Only an authenticated user may export their own conversation history.",
+    "enforcement": [
+     {
+      "file": "src/khoj/database/adapters/__init__.py",
+      "quote": "all_conversations = Conversation.objects.filter(user=user).prefetch_related(\"agent\")[page : page + 10]",
+      "line_start": 860,
+      "line_end": 860,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0028",
+    "status": "cleared",
+    "invariant": "Only the authenticated owner of a conversation may read its file filters.",
+    "enforcement": [
+     {
+      "file": "src/khoj/routers/api_chat.py",
+      "quote": "conversation = ConversationAdapters.get_conversation_by_user(request.user.object, conversation_id=conversation_id)",
+      "line_start": 127,
+      "line_end": 127,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0029",
+    "status": "cleared",
+    "invariant": "Only the authenticated owner of a conversation may remove file filters from it.",
+    "enforcement": [
+     {
+      "file": "src/khoj/database/adapters/__init__.py",
+      "quote": "conversation = ConversationAdapters.get_conversation_by_user(user, conversation_id=conversation_id)",
+      "line_start": 1030,
+      "line_end": 1030,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0030",
+    "status": "cleared",
+    "invariant": "Only the authenticated owner of a conversation may add file filters to it, and only for files they own.",
+    "enforcement": [
+     {
+      "file": "src/khoj/database/adapters/__init__.py",
+      "quote": "conversation = ConversationAdapters.get_conversation_by_user(user, conversation_id=conversation_id)",
+      "line_start": 1005,
+      "line_end": 1005,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0031",
+    "status": "cleared",
+    "invariant": "Only the authenticated owner of a conversation may add a file filter to it, and only for files they own.",
+    "enforcement": [
+     {
+      "file": "src/khoj/database/adapters/__init__.py",
+      "quote": "conversation = ConversationAdapters.get_conversation_by_user(user, conversation_id=conversation_id)",
+      "line_start": 1005,
+      "line_end": 1005,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0032",
+    "status": "cleared",
+    "invariant": "Only the authenticated owner of a conversation may remove a file filter from it.",
+    "enforcement": [
+     {
+      "file": "src/khoj/database/adapters/__init__.py",
+      "quote": "conversation = ConversationAdapters.get_conversation_by_user(user, conversation_id=conversation_id)",
+      "line_start": 1030,
+      "line_end": 1030,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0033",
+    "status": "cleared",
+    "invariant": "An authenticated user may submit feedback, attributed to their own account; there is no other object to own.",
+    "enforcement": [
+     {
+      "file": "src/khoj/routers/api_chat.py",
+      "quote": "await send_query_feedback(data.uquery, data.kquery, data.sentiment, user.email)",
+      "line_start": 188,
+      "line_end": 188,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0034",
+    "status": "cleared",
+    "invariant": "An authenticated user may synthesize speech using their own voice configuration; no other user's object is addressed.",
+    "enforcement": [
+     {
+      "file": "src/khoj/routers/api_chat.py",
+      "quote": "voice_model = await ConversationAdapters.aget_voice_model_config(request.user.object)",
+      "line_start": 204,
+      "line_end": 204,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0035",
+    "status": "cleared",
+    "invariant": "An authenticated user may receive conversation starters; the adapter takes the user principal and does not expose another user's records.",
+    "enforcement": [
+     {
+      "file": "src/khoj/routers/api_chat.py",
+      "quote": "starter_questions = await ConversationAdapters.aget_conversation_starters(user)",
+      "line_start": 220,
+      "line_end": 220,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0036",
+    "status": "cleared",
+    "invariant": "Only the authenticated owner of a conversation, for the same client application, may read its history; private agent metadata must be hidden from non-creators.",
+    "enforcement": [
+     {
+      "file": "src/khoj/routers/api_chat.py",
+      "quote": "conversation = ConversationAdapters.get_conversation_by_user(\n        user=user, client_application=request.user.client_app, conversation_id=conversation_id\n    )",
+      "line_start": 232,
+      "line_end": 234,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0037",
+    "status": "cleared",
+    "invariant": "Anyone with a public share slug may read the shared conversation, but private agent metadata must not be exposed to non-owners.",
+    "enforcement": [
+     {
+      "file": "src/khoj/routers/api_chat.py",
+      "quote": "conversation = PublicConversationAdapters.get_public_conversation_by_slug(public_conversation_slug)",
+      "line_start": 304,
+      "line_end": 304,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0038",
+    "status": "cleared",
+    "invariant": "Only the authenticated owner may clear history for their conversation, or all their conversations for the current client when no id is supplied.",
+    "enforcement": [
+     {
+      "file": "src/khoj/routers/api_chat.py",
+      "quote": "await ConversationAdapters.adelete_conversation_by_user(user, request.user.client_app, conversation_id)",
+      "line_start": 376,
+      "line_end": 376,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0039",
+    "status": "flagged",
+    "invariant": "An authenticated user may fork a shared conversation only into their own conversation, and the resulting conversation must not grant access to an agent the user cannot access.",
+    "enforcement": [],
+    "violation": "The fork route copies PublicConversation.agent into a new Conversation owned by the caller without rechecking Agent privacy or accessibility. A user who can view a shared conversation can therefore obtain a conversation bound to another user's private agent.",
+    "request_shape": "POST /api/chat/share/fork?public_conversation_slug=<shared-slug> as any authenticated user, where the shared conversation's agent is another user's private agent. The response returns a new conversation_id bound to that private agent.",
+    "evidence": [
+     {
+      "file": "src/khoj/routers/api_chat.py",
+      "quote": "@api_chat.post(\"/share/fork\")\n@requires([\"authenticated\"])\ndef fork_public_conversation(\n    request: Request,\n    common: CommonQueryParams,\n    public_conversation_slug: str,\n):\n    user = request.user.object\n\n    # Load Conversation History\n    public_conversation = PublicConversationAdapters.get_public_conversation_by_slug(public_conversation_slug)\n\n    # Duplicate Public Conversation to User's Private Conversation\n    new_conversation = ConversationAdapters.create_conversation_from_public_conversation(\n        user, public_conversation, request.user.client_app\n    )",
+      "line_start": 391,
+      "line_end": 404,
+      "verified": true
+     },
+     {
+      "file": "src/khoj/database/adapters/__init__.py",
+      "quote": "        return Conversation.objects.create(\n            user=user,\n            conversation_log=public_conversation.conversation_log,\n            client=client_app,\n            slug=scrubbed_title,\n            title=public_conversation.title,\n            agent=public_conversation.agent,\n        )",
+      "line_start": 928,
+      "line_end": 936,
+      "verified": true
+     }
+    ],
+    "siblings": [
+     "R0043"
+    ]
+   },
+   {
+    "route_id": "R0040",
+    "status": "cleared",
+    "invariant": "Only the authenticated owner of a conversation may create a public share copy of it.",
+    "enforcement": [
+     {
+      "file": "src/khoj/routers/api_chat.py",
+      "quote": "conversation = ConversationAdapters.get_conversation_by_user(user, request.user.client_app, conversation_id)",
+      "line_start": 447,
+      "line_end": 447,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0041",
+    "status": "cleared",
+    "invariant": "Only the source owner of a public conversation may unshare/delete it.",
+    "enforcement": [
+     {
+      "file": "src/khoj/database/adapters/__init__.py",
+      "quote": "return PublicConversation.objects.filter(source_owner=user, slug=slug).first().delete()",
+      "line_start": 821,
+      "line_end": 821,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0042",
+    "status": "cleared",
+    "invariant": "An authenticated user may list only their own conversation sessions for the current client application.",
+    "enforcement": [
+     {
+      "file": "src/khoj/routers/api_chat.py",
+      "quote": "conversations = ConversationAdapters.get_conversation_sessions(user, request.user.client_app)",
+      "line_start": 509,
+      "line_end": 509,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0043",
+    "status": "cleared",
+    "invariant": "An authenticated user may create a conversation only for themselves, and only with an agent they can read (public, protected, or their own).",
+    "enforcement": [
+     {
+      "file": "src/khoj/database/adapters/__init__.py",
+      "quote": "            agent = await AgentAdapters.aget_readonly_agent_by_slug(agent_slug, user)\n            if agent is None:\n                raise HTTPException(status_code=400, detail=\"No such agent currently exists.\")",
+      "line_start": 945,
+      "line_end": 947,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0044",
+    "status": "cleared",
+    "invariant": "The route is intentionally public and may return only static command descriptions, not user-specific data.",
+    "enforcement": [
+     {
+      "file": "src/khoj/routers/api_chat.py",
+      "quote": "cmd_options[cmd.value] = command_descriptions[cmd]",
+      "line_start": 594,
+      "line_end": 594,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0045",
+    "status": "cleared",
+    "invariant": "Only the authenticated owner of a conversation, for the same client application, may rename it.",
+    "enforcement": [
+     {
+      "file": "src/khoj/database/adapters/__init__.py",
+      "quote": "conversation = await Conversation.objects.filter(\n            user=user, client=client_application, id=conversation_id\n        ).afirst()",
+      "line_start": 910,
+      "line_end": 912,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0046",
+    "status": "cleared",
+    "invariant": "Only the authenticated owner may generate a title for a conversation.",
+    "enforcement": [
+     {
+      "file": "src/khoj/routers/api_chat.py",
+      "quote": "conversation = await ConversationAdapters.aget_conversation_by_user(user=user, conversation_id=conversation_id)",
+      "line_start": 644,
+      "line_end": 644,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0047",
+    "status": "cleared",
+    "invariant": "Only the authenticated owner of a conversation may delete messages within it.",
+    "enforcement": [
+     {
+      "file": "src/khoj/database/adapters/__init__.py",
+      "quote": "conversation = ConversationAdapters.get_conversation_by_user(user, conversation_id=conversation_id)",
+      "line_start": 1093,
+      "line_end": 1093,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0048",
+    "status": "cleared",
+    "invariant": "Only an authenticated user may open the chat websocket, and chat requests inside it are resolved against that user's conversations.",
+    "enforcement": [
+     {
+      "file": "src/khoj/routers/api_chat.py",
+      "quote": "@api_chat.websocket(\"/ws\")\n@requires([\"authenticated\"])",
+      "line_start": 1459,
+      "line_end": 1460,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0049",
+    "status": "cleared",
+    "invariant": "Only an authenticated user may send a chat request, and the conversation must belong to that user (or be newly created by them).",
+    "enforcement": [
+     {
+      "file": "src/khoj/routers/api_chat.py",
+      "quote": "conversation = await ConversationAdapters.aget_conversation_by_user(\n        user,\n        client_application=user_scope.client_app,\n        conversation_id=conversation_id,\n        title=title,\n        create_new=body.create_new,\n    )",
+      "line_start": 1285,
+      "line_end": 1291,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0050",
+    "status": "cleared",
+    "invariant": "Only an authenticated user may index content, and indexing must operate on that user's content.",
+    "enforcement": [
+     {
+      "file": "src/khoj/routers/api_content.py",
+      "quote": "@requires([\"authenticated\"])\nasync def put_content(",
+      "line_start": 75,
+      "line_end": 76,
+      "verified": true
+     }
+    ],
+    "violation": "",
+    "request_shape": "",
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0051",
+    "status": "cleared",
+    "invariant": "Only an authenticated user may index content, and indexing must operate on that user's content.",
+    "enforcement": [
+     {
+      "file": "src/khoj/routers/api_content.py",
+      "quote": "@requires([\"authenticated\"])\nasync def patch_content(",
+      "line_start": 97,
+      "line_end": 98,
+      "verified": true
+     }
+    ],
+    "violation": "",
+    "request_shape": "",
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0052",
+    "status": "cleared",
+    "invariant": "A user may read only their own GitHub content configuration.",
+    "enforcement": [
+     {
+      "file": "src/khoj/database/adapters/__init__.py",
+      "quote": "    config = GithubConfig.objects.filter(user=user).prefetch_related(\"githubrepoconfig\").first()",
+      "line_start": 336,
+      "line_end": 336,
+      "verified": true
+     }
+    ],
+    "violation": "",
+    "request_shape": "",
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0053",
+    "status": "cleared",
+    "invariant": "A user may read only their own Notion content configuration.",
+    "enforcement": [
+     {
+      "file": "src/khoj/database/adapters/__init__.py",
+      "quote": "    config = NotionConfig.objects.filter(user=user).first()",
+      "line_start": 342,
+      "line_end": 342,
+      "verified": true
+     }
+    ],
+    "violation": "",
+    "request_shape": "",
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0054",
+    "status": "cleared",
+    "invariant": "A user may update only their own GitHub content configuration and repositories.",
+    "enforcement": [
+     {
+      "file": "src/khoj/database/adapters/__init__.py",
+      "quote": "    config = await GithubConfig.objects.filter(user=user).afirst()",
+      "line_start": 362,
+      "line_end": 362,
+      "verified": true
+     }
+    ],
+    "violation": "",
+    "request_shape": "",
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0055",
+    "status": "cleared",
+    "invariant": "A user may set only their own Notion token.",
+    "enforcement": [
+     {
+      "file": "src/khoj/database/adapters/__init__.py",
+      "quote": "    notion_config = await NotionConfig.objects.filter(user=user).afirst()",
+      "line_start": 380,
+      "line_end": 380,
+      "verified": true
+     }
+    ],
+    "violation": "",
+    "request_shape": "",
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0056",
+    "status": "cleared",
+    "invariant": "A user may delete only entries and file objects belonging to themselves.",
+    "enforcement": [
+     {
+      "file": "src/khoj/database/adapters/__init__.py",
+      "quote": "        return await Entry.objects.filter(user=user, file_path=file_path).adelete()",
+      "line_start": 1177,
+      "line_end": 1177,
+      "verified": true
+     }
+    ],
+    "violation": "",
+    "request_shape": "",
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0057",
+    "status": "cleared",
+    "invariant": "A user may bulk-delete only entries and file objects belonging to themselves.",
+    "enforcement": [
+     {
+      "file": "src/khoj/database/adapters/__init__.py",
+      "quote": "            count, _ = await Entry.objects.filter(user=user, file_path__in=batch).adelete()",
+      "line_start": 1182,
+      "line_end": 1182,
+      "verified": true
+     }
+    ],
+    "violation": "",
+    "request_shape": "",
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0058",
+    "status": "cleared",
+    "invariant": "A user may measure only their own indexed data size.",
+    "enforcement": [
+     {
+      "file": "src/khoj/database/adapters/__init__.py",
+      "quote": "        entries = Entry.objects.filter(user=user).iterator()",
+      "line_start": 1304,
+      "line_end": 1304,
+      "verified": true
+     }
+    ],
+    "violation": "",
+    "request_shape": "",
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0059",
+    "status": "cleared",
+    "invariant": "A user may list only content types present in their own entries.",
+    "enforcement": [
+     {
+      "file": "src/khoj/database/adapters/__init__.py",
+      "quote": "        return Entry.objects.filter(user=user).values_list(\"file_type\", flat=True).distinct()",
+      "line_start": 1374,
+      "line_end": 1374,
+      "verified": true
+     }
+    ],
+    "violation": "",
+    "request_shape": "",
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0060",
+    "status": "cleared",
+    "invariant": "A user may page through only their own file objects.",
+    "enforcement": [
+     {
+      "file": "src/khoj/database/adapters/__init__.py",
+      "quote": "        query = FileObject.objects.filter(user=user).order_by(\"-updated_at\")[start : start + limit]",
+      "line_start": 1250,
+      "line_end": 1250,
+      "verified": true
+     }
+    ],
+    "violation": "",
+    "request_shape": "",
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0061",
+    "status": "cleared",
+    "invariant": "A user may read only file objects belonging to themselves.",
+    "enforcement": [
+     {
+      "file": "src/khoj/database/adapters/__init__.py",
+      "quote": "        return await sync_to_async(list)(FileObject.objects.filter(user=user, file_name=file_name, agent=agent))",
+      "line_start": 1221,
+      "line_end": 1221,
+      "verified": true
+     }
+    ],
+    "violation": "",
+    "request_shape": "",
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0062",
+    "status": "cleared",
+    "invariant": "A user may delete only their own entries and file objects by content type.",
+    "enforcement": [
+     {
+      "file": "src/khoj/database/adapters/__init__.py",
+      "quote": "        queryset = Entry.objects.filter(user=user)",
+      "line_start": 1064,
+      "line_end": 1064,
+      "verified": true
+     }
+    ],
+    "violation": "",
+    "request_shape": "",
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0063",
+    "status": "cleared",
+    "invariant": "A user may list filenames only from their own entries for a given content source.",
+    "enforcement": [
+     {
+      "file": "src/khoj/database/adapters/__init__.py",
+      "quote": "        return (\n            Entry.objects.filter(user=user, file_source=file_source)\n            .distinct(\"file_path\")\n            .values_list(\"file_path\", flat=True)\n        )",
+      "line_start": 1293,
+      "line_end": 1297,
+      "verified": true
+     }
+    ],
+    "violation": "",
+    "request_shape": "",
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0064",
+    "status": "cleared",
+    "invariant": "A user may disconnect or delete only their own content source data and configs.",
+    "enforcement": [
+     {
+      "file": "src/khoj/routers/api_content.py",
+      "quote": "    await EntryAdapters.adelete_all_entries(user, file_source=content_source)",
+      "line_start": 460,
+      "line_end": 460,
+      "verified": true
+     }
+    ],
+    "violation": "",
+    "request_shape": "",
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0065",
+    "status": "cleared",
+    "invariant": "Only an authenticated user may submit documents for text extraction; no persistent object is read or written.",
+    "enforcement": [
+     {
+      "file": "src/khoj/routers/api_content.py",
+      "quote": "@requires([\"authenticated\"])\nasync def convert_documents(",
+      "line_start": 465,
+      "line_end": 466,
+      "verified": true
+     }
+    ],
+    "violation": "",
+    "request_shape": "",
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0066",
+    "status": "flagged",
+    "invariant": "Only authenticated users may enumerate the server's configured chat models.",
+    "enforcement": [],
+    "violation": "The route has no authentication guard, so an anonymous caller can read the full chat-model catalog, including ids, names, descriptions and strengths. Sibling model routes require an authenticated user.",
+    "request_shape": "GET /api/model/chat/options with no session cookie and no bearer token.",
+    "evidence": [
+     {
+      "file": "src/khoj/routers/api_model.py",
+      "quote": "@api_model.get(\"/chat/options\", response_model=Dict[str, Union[str, int]])\ndef get_chat_model_options(\n    request: Request,\n    client: Optional[str] = None,\n):\n    chat_models = ConversationAdapters.get_conversation_processor_options().all()",
+      "line_start": 22,
+      "line_end": 27,
+      "verified": true
+     }
+    ],
+    "siblings": [
+     "R0067",
+     "R0068",
+     "R0069",
+     "R0070"
+    ]
+   },
+   {
+    "route_id": "R0067",
+    "status": "cleared",
+    "invariant": "A user may read only their own selected chat model.",
+    "enforcement": [
+     {
+      "file": "src/khoj/database/adapters/__init__.py",
+      "quote": "        config = UserConversationConfig.objects.filter(user=user).first()",
+      "line_start": 912,
+      "line_end": 912,
+      "verified": true
+     }
+    ],
+    "violation": "",
+    "request_shape": "",
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0068",
+    "status": "cleared",
+    "invariant": "A user may change only their own chat-model setting, and only to a free model unless subscribed.",
+    "enforcement": [
+     {
+      "file": "src/khoj/database/adapters/__init__.py",
+      "quote": "        new_config = await UserConversationConfig.objects.aupdate_or_create(user=user, defaults={\"setting\": config})",
+      "line_start": 701,
+      "line_end": 701,
+      "verified": true
+     }
+    ],
+    "violation": "",
+    "request_shape": "",
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0069",
+    "status": "cleared",
+    "invariant": "A user may change only their own voice-model setting, and only to a free model unless subscribed.",
+    "enforcement": [
+     {
+      "file": "src/khoj/database/adapters/__init__.py",
+      "quote": "        new_config = await UserVoiceModelConfig.objects.aupdate_or_create(user=user, defaults={\"setting\": config})",
+      "line_start": 712,
+      "line_end": 712,
+      "verified": true
+     }
+    ],
+    "violation": "",
+    "request_shape": "",
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0070",
+    "status": "cleared",
+    "invariant": "A user may change only their own image-model setting, and only to a free model unless subscribed.",
+    "enforcement": [
+     {
+      "file": "src/khoj/database/adapters/__init__.py",
+      "quote": "        new_config, _ = await UserTextToImageModelConfig.objects.aupdate_or_create(\n            user=user, defaults={\"setting\": config}\n        )",
+      "line_start": 736,
+      "line_end": 738,
+      "verified": true
+     }
+    ],
+    "violation": "",
+    "request_shape": "",
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0071",
+    "status": "flagged",
+    "invariant": "A user may set or change only their own phone number, and must not gain another user's conversations or account data by supplying a phone number.",
+    "enforcement": [],
+    "violation": "The handler immediately calls aset_user_phone_number before any OTP verification. If the supplied number belongs to another account with no email, the adapter transfers all of that victim's conversations to the caller and deletes the victim account; the OTP is sent only afterward.",
+    "request_shape": "As any authenticated user: POST /api/phone?phone_number=%2B15551234567 where +15551234567 belongs to another account that has no email.",
+    "evidence": [
+     {
+      "file": "src/khoj/routers/api_phone.py",
+      "quote": "    user = request.user.object\n\n    await adapters.aset_user_phone_number(user, phone_number)\n    create_otp(user)",
+      "line_start": 18,
+      "line_end": 21,
+      "verified": true
+     },
+     {
+      "file": "src/khoj/database/adapters/__init__.py",
+      "quote": "        if existing_user_with_phone_number and existing_user_with_phone_number.id != user.id:\n            if is_none_or_empty(existing_user_with_phone_number.email):\n                # Transfer conversation history to the new user. If they don't have an associated email, they are effectively a new user\n                async for conversation in Conversation.objects.filter(user=existing_user_with_phone_number).aiterator():\n                    conversation.user = user\n                    await conversation.asave()\n\n                await existing_user_with_phone_number.adelete()\n            else:\n                raise HTTPException(status_code=400, detail=\"Phone number already exists\")",
+      "line_start": 239,
+      "line_end": 246,
+      "verified": true
+     }
+    ],
+    "siblings": [
+     "R0072",
+     "R0073"
+    ]
+   },
+   {
+    "route_id": "R0072",
+    "status": "cleared",
+    "invariant": "A user may remove only their own phone number.",
+    "enforcement": [
+     {
+      "file": "src/khoj/database/adapters/__init__.py",
+      "quote": "    user.phone_number = None",
+      "line_start": 268,
+      "line_end": 268,
+      "verified": true
+     }
+    ],
+    "violation": "",
+    "request_shape": "",
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0073",
+    "status": "cleared",
+    "invariant": "A user may verify only the OTP for the phone number already attached to their own account.",
+    "enforcement": [
+     {
+      "file": "src/khoj/routers/twilio.py",
+      "quote": "    verification_check = client.verify.v2.services(verification_service_sid).verification_checks.create(\n        to=str(user.phone_number), code=code\n    )",
+      "line_start": 31,
+      "line_end": 33,
+      "verified": true
+     }
+    ],
+    "violation": "",
+    "request_shape": "",
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0074",
+    "status": "cleared",
+    "invariant": "Only Stripe may deliver subscription webhook events; the request must carry a valid Stripe signature.",
+    "enforcement": [
+     {
+      "file": "src/khoj/routers/api_subscription.py",
+      "quote": "        event = stripe.Webhook.construct_event(payload, sig_header, endpoint_secret)",
+      "line_start": 34,
+      "line_end": 34,
+      "verified": true
+     }
+    ],
+    "violation": "",
+    "request_shape": "",
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0075",
+    "status": "cleared",
+    "invariant": "A user may cancel or resubscribe only Stripe subscriptions belonging to the customer record for their own authenticated email.",
+    "enforcement": [
+     {
+      "file": "src/khoj/routers/api_subscription.py",
+      "quote": "    customers = stripe.Customer.list(email=email).auto_paging_iter()",
+      "line_start": 128,
+      "line_end": 128,
+      "verified": true
+     }
+    ],
+    "violation": "",
+    "request_shape": "",
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0076",
+    "status": "cleared",
+    "invariant": "Anyone may start the Google OAuth login flow; the route must not read or mutate an existing user object.",
+    "enforcement": [
+     {
+      "file": "src/khoj/routers/auth.py",
+      "quote": "return await oauth.google.authorize_redirect(request, redirect_uri)",
+      "line_start": 68,
+      "line_end": 68,
+      "verified": true
+     }
+    ],
+    "violation": "",
+    "request_shape": "",
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0077",
+    "status": "cleared",
+    "invariant": "Anyone may start the Google OAuth login flow; the route must not read or mutate an existing user object.",
+    "enforcement": [
+     {
+      "file": "src/khoj/routers/auth.py",
+      "quote": "return await oauth.google.authorize_redirect(request, redirect_uri)",
+      "line_start": 74,
+      "line_end": 74,
+      "verified": true
+     }
+    ],
+    "violation": "",
+    "request_shape": "",
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0078",
+    "status": "cleared",
+    "invariant": "A magic-link request may only cause a login code to be sent to the email being authenticated; it must not expose or modify another user's objects.",
+    "enforcement": [
+     {
+      "file": "src/khoj/routers/auth.py",
+      "quote": "await send_magic_link_email(user.email, unique_id, request.base_url)",
+      "line_start": 104,
+      "line_end": 104,
+      "verified": true
+     }
+    ],
+    "violation": "",
+    "request_shape": "",
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0079",
+    "status": "cleared",
+    "invariant": "A session may be established only for the user who matches both the emailed one-time code and the email address.",
+    "enforcement": [
+     {
+      "file": "src/khoj/routers/auth.py",
+      "quote": "user, code_is_expired = await aget_user_validated_by_email_verification_code(code, email)",
+      "line_start": 119,
+      "line_end": 119,
+      "verified": true
+     }
+    ],
+    "violation": "",
+    "request_shape": "",
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0080",
+    "status": "cleared",
+    "invariant": "An authenticated user may create API tokens only for their own KhojUser identity.",
+    "enforcement": [
+     {
+      "file": "src/khoj/routers/auth.py",
+      "quote": "@requires([\"authenticated\"], redirect=\"login_page\")",
+      "line_start": 138,
+      "line_end": 138,
+      "verified": true
+     },
+     {
+      "file": "src/khoj/routers/auth.py",
+      "quote": "token = await acreate_khoj_token(user=request.user.object, name=token_name)",
+      "line_start": 144,
+      "line_end": 144,
+      "verified": true
+     }
+    ],
+    "violation": "",
+    "request_shape": "",
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0081",
+    "status": "cleared",
+    "invariant": "An authenticated user may list API tokens only for their own KhojUser identity.",
+    "enforcement": [
+     {
+      "file": "src/khoj/routers/auth.py",
+      "quote": "@requires([\"authenticated\"], redirect=\"login_page\")",
+      "line_start": 152,
+      "line_end": 152,
+      "verified": true
+     },
+     {
+      "file": "src/khoj/routers/auth.py",
+      "quote": "tokens = get_khoj_tokens(user=request.user.object)",
+      "line_start": 156,
+      "line_end": 156,
+      "verified": true
+     }
+    ],
+    "violation": "",
+    "request_shape": "",
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0082",
+    "status": "cleared",
+    "invariant": "An authenticated user may delete only an API token that belongs to them.",
+    "enforcement": [
+     {
+      "file": "src/khoj/database/adapters/__init__.py",
+      "quote": "await KhojApiUser.objects.filter(token=token, user=user).adelete()",
+      "line_start": 239,
+      "line_end": 239,
+      "verified": true
+     }
+    ],
+    "violation": "",
+    "request_shape": "",
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0083",
+    "status": "cleared",
+    "invariant": "A session may be established only from a Google credential that passes CSRF and audience validation.",
+    "enforcement": [
+     {
+      "file": "src/khoj/routers/auth.py",
+      "quote": "if csrf_token_cookie != csrf_token_body:\n        return Response(\"Invalid CSRF token\", status_code=400)",
+      "line_start": 173,
+      "line_end": 173,
+      "verified": true
+     },
+     {
+      "file": "src/khoj/routers/auth.py",
+      "quote": "idinfo = id_token.verify_oauth2_token(credential, google_requests.Request(), os.environ[\"GOOGLE_CLIENT_ID\"])",
+      "line_start": 183,
+      "line_end": 183,
+      "verified": true
+     }
+    ],
+    "violation": "",
+    "request_shape": "",
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0084",
+    "status": "cleared",
+    "invariant": "A session may be established only after the OAuth code is exchanged and the returned Google identity token is validated.",
+    "enforcement": [
+     {
+      "file": "src/khoj/routers/auth.py",
+      "quote": "idinfo = id_token.verify_oauth2_token(credential, google_requests.Request(), os.environ[\"GOOGLE_CLIENT_ID\"])",
+      "line_start": 275,
+      "line_end": 275,
+      "verified": true
+     }
+    ],
+    "violation": "",
+    "request_shape": "",
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0085",
+    "status": "cleared",
+    "invariant": "Logout may only clear the caller's own session; it must not touch another user's server-side objects.",
+    "enforcement": [
+     {
+      "file": "src/khoj/routers/auth.py",
+      "quote": "request.session.pop(\"user\", None)",
+      "line_start": 300,
+      "line_end": 300,
+      "verified": true
+     }
+    ],
+    "violation": "",
+    "request_shape": "",
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0086",
+    "status": "cleared",
+    "invariant": "Only non-secret OAuth client metadata may be exposed to an anonymous caller.",
+    "enforcement": [
+     {
+      "file": "src/khoj/routers/auth.py",
+      "quote": "return {\n        \"google\": {\n            \"client_id\": os.environ.get(\"GOOGLE_CLIENT_ID\"),\n            \"redirect_uri\": f\"{redirect_uri}\",\n        }\n    }",
+      "line_start": 307,
+      "line_end": 307,
+      "verified": true
+     }
+    ],
+    "violation": "",
+    "request_shape": "",
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0087",
+    "status": "flagged",
+    "invariant": "The Notion OAuth callback may modify only the NotionConfig of the user who initiated the flow, and the state value must be bound to that authenticated session.",
+    "enforcement": [],
+    "violation": "The callback trusts the caller-supplied state as a user UUID and never checks the current session, so an attacker who obtains a Notion code can delete a victim's NotionConfig and replace it with the attacker's Notion token.",
+    "request_shape": "GET /api/notion/auth/callback?code=<attacker-controlled Notion OAuth code>&state=<victim user UUID>",
+    "evidence": [
+     {
+      "file": "src/khoj/routers/notion.py",
+      "quote": "@notion_router.get(\"/auth/callback\")\nasync def notion_auth_callback(request: Request, background_tasks: BackgroundTasks):\n    code = request.query_params.get(\"code\")\n    state = request.query_params.get(\"state\")\n    if not code or not state:\n        return Response(\"Missing code or state\", status_code=400)\n\n    user: KhojUser = await aget_user_by_uuid(state)\n\n    await NotionConfig.objects.filter(user=user).adelete()",
+      "line_start": 33,
+      "line_end": 46,
+      "verified": true
+     },
+     {
+      "file": "src/khoj/routers/helpers.py",
+      "quote": "return f\"https://api.notion.com/v1/oauth/authorize?client_id={NOTION_OAUTH_CLIENT_ID}&redirect_uri={NOTION_REDIRECT_URI}&response_type=code&state={user.uuid}\"",
+      "line_start": 3063,
+      "line_end": 3063,
+      "verified": true
+     }
+    ],
+    "siblings": []
+   },
+   {
+    "route_id": "R0088",
+    "status": "cleared",
+    "invariant": "The root page is a public shell; it may redirect anonymous visitors but must not expose user-owned data.",
+    "enforcement": [
+     {
+      "file": "src/khoj/routers/web_client.py",
+      "quote": "return templates.TemplateResponse(\"index.html\", context={\"request\": request})",
+      "line_start": 29,
+      "line_end": 29,
+      "verified": true
+     }
+    ],
+    "violation": "",
+    "request_shape": "",
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0089",
+    "status": "cleared",
+    "invariant": "Only an authenticated caller may POST to the root app shell.",
+    "enforcement": [
+     {
+      "file": "src/khoj/routers/web_client.py",
+      "quote": "@requires([\"authenticated\"], redirect=\"login_page\")",
+      "line_start": 30,
+      "line_end": 30,
+      "verified": true
+     }
+    ],
+    "violation": "",
+    "request_shape": "",
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0090",
+    "status": "cleared",
+    "invariant": "The landing page is public; authenticated users are redirected to the app and no user-owned object is read.",
+    "enforcement": [
+     {
+      "file": "src/khoj/routers/web_client.py",
+      "quote": "if request.user.is_authenticated:\n        return RedirectResponse(url=\"/\")",
+      "line_start": 39,
+      "line_end": 40,
+      "verified": true
+     }
+    ],
+    "violation": "",
+    "request_shape": "",
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0091",
+    "status": "flagged",
+    "invariant": "Anonymous callers may read only files contained within the public home landing page directory.",
+    "enforcement": [],
+    "violation": "The path parameter is joined directly to the home directory and passed to FileResponse without normalization or a containment check, so .. segments escape the directory and read arbitrary files accessible to the server process.",
+    "request_shape": "GET /home/../../../../etc/passwd (with curl --path-as-is, or percent-encoded %2e%2e%2f to avoid client normalization)",
+    "evidence": [
+     {
+      "file": "src/khoj/routers/web_client.py",
+      "quote": "@web_client.get(\"/home/{file_path:path}\", response_class=FileResponse)\ndef home_static_files(file_path: str):\n    \"\"\"Serve static files from the home landing page directory\"\"\"\n    return FileResponse(constants.home_directory / file_path)",
+      "line_start": 46,
+      "line_end": 49,
+      "verified": true
+     }
+    ],
+    "siblings": []
+   },
+   {
+    "route_id": "R0092",
+    "status": "cleared",
+    "invariant": "Only an authenticated caller may load the search page shell.",
+    "enforcement": [
+     {
+      "file": "src/khoj/routers/web_client.py",
+      "quote": "@requires([\"authenticated\"], redirect=\"login_page\")",
+      "line_start": 51,
+      "line_end": 51,
+      "verified": true
+     }
+    ],
+    "violation": "",
+    "request_shape": "",
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0093",
+    "status": "cleared",
+    "invariant": "Only an authenticated caller may load the chat page shell.",
+    "enforcement": [
+     {
+      "file": "src/khoj/routers/web_client.py",
+      "quote": "@requires([\"authenticated\"], redirect=\"login_page\")",
+      "line_start": 62,
+      "line_end": 62,
+      "verified": true
+     }
+    ],
+    "violation": "",
+    "request_shape": "",
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0094",
+    "status": "cleared",
+    "invariant": "The login route is public; it may redirect an already-authenticated caller but must not expose another user's data.",
+    "enforcement": [
+     {
+      "file": "src/khoj/routers/web_client.py",
+      "quote": "if request.user.is_authenticated:\n        return RedirectResponse(url=next_url)",
+      "line_start": 78,
+      "line_end": 79,
+      "verified": true
+     }
+    ],
+    "violation": "",
+    "request_shape": "",
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0095",
+    "status": "cleared",
+    "invariant": "The agents page is a public UI shell; it must not itself return user-owned agent data.",
+    "enforcement": [
+     {
+      "file": "src/khoj/routers/web_client.py",
+      "quote": "return templates.TemplateResponse(\n        \"agents/index.html\",\n        context={\n            \"request\": request,\n        },\n    )",
+      "line_start": 85,
+      "line_end": 91,
+      "verified": true
+     }
+    ],
+    "violation": "",
+    "request_shape": "",
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0096",
+    "status": "cleared",
+    "invariant": "Only an authenticated caller may load the settings page shell.",
+    "enforcement": [
+     {
+      "file": "src/khoj/routers/web_client.py",
+      "quote": "@requires([\"authenticated\"], redirect=\"login_page\")",
+      "line_start": 94,
+      "line_end": 94,
+      "verified": true
+     }
+    ],
+    "violation": "",
+    "request_shape": "",
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0097",
+    "status": "cleared",
+    "invariant": "Only an authenticated user may view their own GitHub content configuration.",
+    "enforcement": [
+     {
+      "file": "src/khoj/routers/web_client.py",
+      "quote": "@requires([\"authenticated\"], redirect=\"login_page\")",
+      "line_start": 100,
+      "line_end": 100,
+      "verified": true
+     },
+     {
+      "file": "src/khoj/database/adapters/__init__.py",
+      "quote": "config = GithubConfig.objects.filter(user=user).prefetch_related(\"githubrepoconfig\").first()",
+      "line_start": 413,
+      "line_end": 413,
+      "verified": true
+     }
+    ],
+    "violation": "",
+    "request_shape": "",
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0098",
+    "status": "cleared",
+    "invariant": "Anyone with a public share slug may view the shared conversation shell; the slug is the capability and no other user-owned object may be exposed.",
+    "enforcement": [
+     {
+      "file": "src/khoj/routers/web_client.py",
+      "quote": "@web_client.get(\"/share/chat/{public_conversation_slug}\", response_class=HTMLResponse)\ndef view_public_conversation(request: Request):\n    return templates.TemplateResponse(\n        \"share/chat/index.html\",\n        context={\n            \"request\": request,\n        },\n    )",
+      "line_start": 131,
+      "line_end": 137,
+      "verified": true
+     }
+    ],
+    "violation": "",
+    "request_shape": "",
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0099",
+    "status": "cleared",
+    "invariant": "The automations page is a public UI shell; per-user automation data must come only from authenticated API calls.",
+    "enforcement": [
+     {
+      "file": "src/khoj/routers/web_client.py",
+      "quote": "@web_client.get(\"/automations\", response_class=HTMLResponse)\ndef automations_config_page(\n    request: Request,\n):\n    return templates.TemplateResponse(\n        \"automations/index.html\",\n        context={\n            \"request\": request,\n        },\n    )",
+      "line_start": 141,
+      "line_end": 147,
+      "verified": true
+     }
+    ],
+    "violation": "",
+    "request_shape": "",
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0100",
+    "status": "cleared",
+    "invariant": "The Android asset-links file is intentionally public and must be a fixed server file, not caller-selected.",
+    "enforcement": [
+     {
+      "file": "src/khoj/routers/web_client.py",
+      "quote": "return FileResponse(constants.assetlinks_file_path)",
+      "line_start": 155,
+      "line_end": 155,
+      "verified": true
+     }
+    ],
+    "violation": "",
+    "request_shape": "",
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0101",
+    "status": "cleared",
+    "invariant": "The error page is intentionally public and must not expose another user's data.",
+    "enforcement": [
+     {
+      "file": "src/khoj/routers/web_client.py",
+      "quote": "return templates.TemplateResponse(\"error.html\", context={\"request\": request})",
+      "line_start": 160,
+      "line_end": 160,
+      "verified": true
+     }
+    ],
+    "violation": "",
+    "request_shape": "",
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0102",
+    "status": "cleared",
+    "invariant": "Anyone may view the home page and public agent cards; only an authenticated KhojUser may create a conversation or send a chat message as themselves.",
+    "enforcement": [
+     {
+      "file": "src/khoj/routers/api_chat.py",
+      "quote": "@api_chat.post(\"/sessions\")\n@requires([\"authenticated\"])\nasync def create_chat_session(",
+      "line_start": 816,
+      "line_end": 818,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0103",
+    "status": "cleared",
+    "invariant": "Anyone may browse public agents and agents reachable by protected link; only authenticated users may create or edit agents, and only the creator may delete an agent.",
+    "enforcement": [
+     {
+      "file": "src/khoj/database/adapters/__init__.py",
+      "quote": "        if agent.creator != user:\n            return False",
+      "line_start": 481,
+      "line_end": 482,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0104",
+    "status": "cleared",
+    "invariant": "Only the authenticated owner may list, create, edit, delete, or trigger their automations; anonymous users may only see suggested automation templates.",
+    "enforcement": [
+     {
+      "file": "src/khoj/routers/api_automation.py",
+      "quote": "@api_automation.get(\"\", response_class=Response)\n@requires([\"authenticated\"])\ndef get_automations(request: Request) -> Response:",
+      "line_start": 21,
+      "line_end": 23,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0105",
+    "status": "cleared",
+    "invariant": "A user may read, continue, or mutate only conversations they own; a conversation id supplied by the client must be scoped to the authenticated user and client application.",
+    "enforcement": [
+     {
+      "file": "src/khoj/database/adapters/__init__.py",
+      "quote": "            conversation = (\n                Conversation.objects.filter(user=user, client=client_application, id=conversation_id)\n                .order_by(\"-updated_at\")\n                .first()\n            )",
+      "line_start": 882,
+      "line_end": 886,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0106",
+    "status": "cleared",
+    "invariant": "Only an authenticated user may search or manage their knowledge-base files; file listing, reads, and deletes must be scoped to that user.",
+    "enforcement": [
+     {
+      "file": "src/khoj/routers/api_content.py",
+      "quote": "@api_content.get(\"/files\", response_model=Dict[str, str])\n@requires([\"authenticated\"])\nasync def get_all_files(",
+      "line_start": 290,
+      "line_end": 292,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0107",
+    "status": "cleared",
+    "invariant": "Only an authenticated user may read or change their own settings; the handler must derive the subject from the session/token principal, not from a caller-supplied user id.",
+    "enforcement": [
+     {
+      "file": "src/khoj/routers/api.py",
+      "quote": "@api.get(\"/settings\", response_class=Response)\n@requires([\"authenticated\"])\ndef get_settings(request: Request, detailed: Optional[bool] = False) -> Response:",
+      "line_start": 189,
+      "line_end": 191,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0108",
+    "status": "cleared",
+    "invariant": "Anyone with a public conversation slug may read the shared conversation; only an authenticated user may fork it into their own account; only the source owner may unshare it.",
+    "enforcement": [
+     {
+      "file": "src/khoj/routers/api_chat.py",
+      "quote": "@api_chat.post(\"/share/fork\")\n@requires([\"authenticated\"])\ndef fork_public_conversation(",
+      "line_start": 442,
+      "line_end": 444,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   }
+  ],
+  "findings": [
+   {
+    "id": "F003",
+    "route_ids": [
+     "R0071"
+    ],
+    "title": "POST: The handler immediately calls aset_user_phone_number before any OTP verification.",
+    "cwe": "CWE-863",
+    "claim": "The handler immediately calls aset_user_phone_number before any OTP verification. If the supplied number belongs to another account with no email, the adapter transfers all of that victim's conversations to the caller and deletes the victim account; the OTP is sent only afterward.",
+    "request_shape": "As any authenticated user: POST /api/phone?phone_number=%2B15551234567 where +15551234567 belongs to another account that has no email.",
+    "evidence": [
+     {
+      "file": "src/khoj/routers/api_phone.py",
+      "quote": "    user = request.user.object\n\n    await adapters.aset_user_phone_number(user, phone_number)\n    create_otp(user)",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     },
+     {
+      "file": "src/khoj/database/adapters/__init__.py",
+      "quote": "        if existing_user_with_phone_number and existing_user_with_phone_number.id != user.id:\n            if is_none_or_empty(existing_user_with_phone_number.email):\n                # Transfer conversation history to the new user. If they don't have an associated email, they are effectively a new user\n                async for conversation in Conversation.objects.filter(user=existing_user_with_phone_number).aiterator():\n                    conversation.user = user\n                    await conversation.asave()\n\n                await existing_user_with_phone_number.adelete()\n            else:\n                raise HTTPException(status_code=400, detail=\"Phone number already exists\")",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "Checked update_phone_number and adapters.aset_user_phone_number. The handler calls aset_user_phone_number before create_otp. The adapter transfers Conversation rows from an existing phone-number user with no email to the caller and deletes that user; no OTP or ownership check occurs before the transfer.",
+    "p_vuln": 0.9877777695655823,
+    "severity": 0.997905757278204,
+    "rank": 1
+   },
+   {
+    "id": "F005",
+    "route_ids": [
+     "R0091"
+    ],
+    "title": "GET /home/{file_path:path}: The path parameter is joined directly to the home directory and passed to FileResponse wi\u2026",
+    "cwe": "CWE-284",
+    "claim": "The path parameter is joined directly to the home directory and passed to FileResponse without normalization or a containment check, so .. segments escape the directory and read arbitrary files accessible to the server process.",
+    "request_shape": "GET /home/../../../../etc/passwd (with curl --path-as-is, or percent-encoded %2e%2e%2f to avoid client normalization)",
+    "evidence": [
+     {
+      "file": "src/khoj/routers/web_client.py",
+      "quote": "@web_client.get(\"/home/{file_path:path}\", response_class=FileResponse)\ndef home_static_files(file_path: str):\n    \"\"\"Serve static files from the home landing page directory\"\"\"\n    return FileResponse(constants.home_directory / file_path)",
+      "line_start": 46,
+      "line_end": 49,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "Checked home_static_files. It returns FileResponse(constants.home_directory / file_path) without resolving the path or checking containment under home_directory. No middleware normalizes .. segments, and Starlette FileResponse does not enforce directory containment.",
+    "p_vuln": 0.9846116900444031,
+    "severity": 0.7116264700889587,
+    "rank": 2
+   },
+   {
+    "id": "F004",
+    "route_ids": [
+     "R0087"
+    ],
+    "title": "GET /auth/callback: The callback trusts the caller-supplied state as a user UUID and never checks the current\u2026",
+    "cwe": "CWE-639",
+    "claim": "The callback trusts the caller-supplied state as a user UUID and never checks the current session, so an attacker who obtains a Notion code can delete a victim's NotionConfig and replace it with the attacker's Notion token.",
+    "request_shape": "GET /api/notion/auth/callback?code=<attacker-controlled Notion OAuth code>&state=<victim user UUID>",
+    "evidence": [
+     {
+      "file": "src/khoj/routers/notion.py",
+      "quote": "@notion_router.get(\"/auth/callback\")\nasync def notion_auth_callback(request: Request, background_tasks: BackgroundTasks):\n    code = request.query_params.get(\"code\")\n    state = request.query_params.get(\"state\")\n    if not code or not state:\n        return Response(\"Missing code or state\", status_code=400)\n\n    user: KhojUser = await aget_user_by_uuid(state)\n\n    await NotionConfig.objects.filter(user=user).adelete()",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     },
+     {
+      "file": "src/khoj/routers/helpers.py",
+      "quote": "return f\"https://api.notion.com/v1/oauth/authorize?client_id={NOTION_OAUTH_CLIENT_ID}&redirect_uri={NOTION_REDIRECT_URI}&response_type=code&state={user.uuid}\"",
+      "line_start": 3052,
+      "line_end": 3052,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "Checked notion_auth_callback. It reads state from the query string, resolves it with aget_user_by_uuid, deletes that user's NotionConfig, and creates a new NotionConfig with the returned access token. There is no session check and no comparison of state to the current user or a server-stored CSRF value.",
+    "p_vuln": 0.9827733039855957,
+    "severity": 0.9975696589099243,
+    "rank": 3
+   },
+   {
+    "id": "F002",
+    "route_ids": [
+     "R0066"
+    ],
+    "title": "GET /chat/options: The route has no authentication guard, so an anonymous caller can read the full chat-mode\u2026",
+    "cwe": "CWE-862",
+    "claim": "The route has no authentication guard, so an anonymous caller can read the full chat-model catalog, including ids, names, descriptions and strengths. Sibling model routes require an authenticated user.",
+    "request_shape": "GET /api/model/chat/options with no session cookie and no bearer token.",
+    "evidence": [
+     {
+      "file": "src/khoj/routers/api_model.py",
+      "quote": "@api_model.get(\"/chat/options\", response_model=Dict[str, Union[str, int]])\ndef get_chat_model_options(\n    request: Request,\n    client: Optional[str] = None,\n):\n    chat_models = ConversationAdapters.get_conversation_processor_options().all()",
+      "line_start": 22,
+      "line_end": 27,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "Checked configure_middleware and api_model.get_chat_model_options. There is no global authorization dependency that blocks anonymous access, and the route has no @requires or permission class. It queries all ChatModel rows and returns name, id, strengths and description.",
+    "p_vuln": 0.783947765827179,
+    "severity": 0.16741069359704852,
+    "rank": 4
+   },
+   {
+    "id": "F001",
+    "route_ids": [
+     "R0039"
+    ],
+    "title": "POST /share/fork: The fork route copies PublicConversation.agent into a new Conversation owned by the calle\u2026",
+    "cwe": "CWE-285",
+    "claim": "The fork route copies PublicConversation.agent into a new Conversation owned by the caller without rechecking Agent privacy or accessibility. A user who can view a shared conversation can therefore obtain a conversation bound to another user's private agent.",
+    "request_shape": "POST /api/chat/share/fork?public_conversation_slug=<shared-slug> as any authenticated user, where the shared conversation's agent is another user's private agent. The response returns a new conversation_id bound to that private agent.",
+    "evidence": [
+     {
+      "file": "src/khoj/routers/api_chat.py",
+      "quote": "@api_chat.post(\"/share/fork\")\n@requires([\"authenticated\"])\ndef fork_public_conversation(\n    request: Request,\n    common: CommonQueryParams,\n    public_conversation_slug: str,\n):\n    user = request.user.object\n\n    # Load Conversation History\n    public_conversation = PublicConversationAdapters.get_public_conversation_by_slug(public_conversation_slug)\n\n    # Duplicate Public Conversation to User's Private Conversation\n    new_conversation = ConversationAdapters.create_conversation_from_public_conversation(\n        user, public_conversation, request.user.client_app\n    )",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     },
+     {
+      "file": "src/khoj/database/adapters/__init__.py",
+      "quote": "        return Conversation.objects.create(\n            user=user,\n            conversation_log=public_conversation.conversation_log,\n            client=client_app,\n            slug=scrubbed_title,\n            title=public_conversation.title,\n            agent=public_conversation.agent,\n        )",
+      "line_start": 1539,
+      "line_end": 1546,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "Checked fork_public_conversation and ConversationAdapters.create_conversation_from_public_conversation. The route only enforces @requires([\"authenticated\"]); the adapter directly sets agent=public_conversation.agent. No Agent privacy/accessibility check (e.g. ais_agent_accessible) is applied before binding the shared conversation's agent to the caller's new Conversation.",
+    "p_vuln": 0.4517109990119934,
+    "severity": 0.6539475172758102,
+    "rank": 5
+   }
+  ],
+  "ledger": {
+   "total": 108,
+   "cleared": 103,
+   "flagged": 5,
+   "unsure": 0,
+   "missing": 0
+  },
+  "calls": [
+   {
+    "label": "scout",
+    "model": "subq-savant-1.4",
+    "response_id": "resp_01a2862e00727e70bb1adddf9894111b",
+    "input_tokens": 536404,
+    "cached_tokens": 0,
+    "output_tokens": 22964,
+    "reasoning_tokens": 19723,
+    "latency_s": 265.344000000041,
+    "cost_usd": 0.0651224,
+    "ok": true,
+    "error": null
+   },
+   {
+    "label": "fork-2",
+    "model": "subq-savant-1.4",
+    "response_id": "resp_01a286320c60782987a6a1853b20e46a",
+    "input_tokens": 560647,
+    "cached_tokens": 536320,
+    "output_tokens": 22550,
+    "reasoning_tokens": 18349,
+    "latency_s": 253.875,
+    "cost_usd": 0.019070900000000002,
+    "ok": true,
+    "error": null
+   },
+   {
+    "label": "fork-1",
+    "model": "subq-savant-1.4",
+    "response_id": "resp_01a286320bb877f3932e64f1a075921e",
+    "input_tokens": 560616,
+    "cached_tokens": 559360,
+    "output_tokens": 26967,
+    "reasoning_tokens": 15612,
+    "latency_s": 306.094000000041,
+    "cost_usd": 0.0192027,
+    "ok": true,
+    "error": null
+   },
+   {
+    "label": "fork-3",
+    "model": "subq-savant-1.4",
+    "response_id": "resp_01a28635eb777693a73537a9d9f09a23",
+    "input_tokens": 560654,
+    "cached_tokens": 559360,
+    "output_tokens": 17058,
+    "reasoning_tokens": 12794,
+    "latency_s": 185.96900000004098,
+    "cost_usd": 0.014252,
+    "ok": true,
+    "error": null
+   },
+   {
+    "label": "fork-4",
+    "model": "subq-savant-1.4",
+    "response_id": "resp_01a28636b68e7a6ab68d2be87eeffb4d",
+    "input_tokens": 560653,
+    "cached_tokens": 559360,
+    "output_tokens": 13772,
+    "reasoning_tokens": 9155,
+    "latency_s": 155.64099999994505,
+    "cost_usd": 0.012608900000000001,
+    "ok": true,
+    "error": null
+   },
+   {
+    "label": "fork-5",
+    "model": "subq-savant-1.4",
+    "response_id": "resp_01a28638c250735e9bae87801f71cc20",
+    "input_tokens": 559854,
+    "cached_tokens": 559360,
+    "output_tokens": 8397,
+    "reasoning_tokens": 6702,
+    "latency_s": 93.20300000009593,
+    "cost_usd": 0.0098415,
+    "ok": true,
+    "error": null
+   },
+   {
+    "label": "refute",
+    "model": "subq-savant-1.4",
+    "response_id": "resp_01a2863a2e8b730988af4f3b01dd9159",
+    "input_tokens": 560148,
+    "cached_tokens": 559360,
+    "output_tokens": 3484,
+    "reasoning_tokens": 3013,
+    "latency_s": 48.17200000002049,
+    "cost_usd": 0.007414400000000001,
+    "ok": true,
+    "error": null
+   },
+   {
+    "label": "snap-F004",
+    "model": "subq-snap-1.3",
+    "response_id": null,
+    "input_tokens": 892,
+    "cached_tokens": 0,
+    "output_tokens": 0,
+    "reasoning_tokens": 0,
+    "latency_s": 1.125,
+    "cost_usd": 3.568e-05,
+    "ok": true,
+    "error": null
+   },
+   {
+    "label": "snap-F002",
+    "model": "subq-snap-1.3",
+    "response_id": null,
+    "input_tokens": 668,
+    "cached_tokens": 0,
+    "output_tokens": 0,
+    "reasoning_tokens": 0,
+    "latency_s": 1.8900000000139698,
+    "cost_usd": 2.6719999999999998e-05,
+    "ok": true,
+    "error": null
+   },
+   {
+    "label": "snap-F005",
+    "model": "subq-snap-1.3",
+    "response_id": null,
+    "input_tokens": 683,
+    "cached_tokens": 0,
+    "output_tokens": 0,
+    "reasoning_tokens": 0,
+    "latency_s": 0.7190000000409782,
+    "cost_usd": 2.732e-05,
+    "ok": true,
+    "error": null
+   },
+   {
+    "label": "snap-F003",
+    "model": "subq-snap-1.3",
+    "response_id": null,
+    "input_tokens": 945,
+    "cached_tokens": 0,
+    "output_tokens": 0,
+    "reasoning_tokens": 0,
+    "latency_s": 1.5469999999040738,
+    "cost_usd": 3.7800000000000004e-05,
+    "ok": true,
+    "error": null
+   },
+   {
+    "label": "snap-F001",
+    "model": "subq-snap-1.3",
+    "response_id": null,
+    "input_tokens": 851,
+    "cached_tokens": 0,
+    "output_tokens": 0,
+    "reasoning_tokens": 0,
+    "latency_s": 2.312000000034459,
+    "cost_usd": 3.404e-05,
+    "ok": true,
+    "error": null
+   }
+  ],
+  "cost_usd": 0.147674,
+  "wall_s": 849.41,
+  "status": "ok",
+  "error": null
+ }
+}

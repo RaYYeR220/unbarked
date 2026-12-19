@@ -1,0 +1,112 @@
+{
+ "case": {
+  "id": "weblate-ghsa-mpf5-3vph-q75r",
+  "repo": "https://github.com/WeblateOrg/weblate",
+  "language": "python",
+  "framework": "django-rest-framework",
+  "vulnerable_commit": "4e06b12cd05d087db68384e09d5f70fe883f2b70",
+  "fixed_commit": "0dd54525b0bcbd83515bc4fc3190f0ed4be96abe",
+  "advisory_url": "https://github.com/WeblateOrg/weblate/security/advisories/GHSA-mpf5-3vph-q75r",
+  "fix_url": "https://github.com/WeblateOrg/weblate/commit/0dd54525b0bcbd83515bc4fc3190f0ed4be96abe",
+  "affected_routes": [
+   "GET /api/memory/",
+   "POST /api/memory/",
+   "PATCH /api/memory/{id}/",
+   "PUT /api/memory/{id}/"
+  ],
+  "root_files": [
+   "weblate/api/views.py"
+  ],
+  "expected_cwes": [
+   "CWE-862"
+  ]
+ },
+ "kind": "fixed",
+ "run": {
+  "run_id": "weblate-ghsa-mpf5-3vph-q75r-fixed",
+  "arm": "rag-single",
+  "repo": "https://github.com/WeblateOrg/weblate",
+  "commit": "0dd54525b0bcbd83515bc4fc3190f0ed4be96abe",
+  "pack": {
+   "repo": "https://github.com/WeblateOrg/weblate",
+   "commit": "0dd54525b0bcbd83515bc4fc3190f0ed4be96abe",
+   "tier": 1,
+   "files": 518,
+   "total_tokens": 891094,
+   "dropped": {
+    "symlink": 3,
+    "ext": 1469,
+    "vendored": 25,
+    "docs": 7,
+    "migration": 167,
+    "test": 155
+   },
+   "over_budget": false,
+   "unmatched_files": [],
+   "unmatched_done": false,
+   "reverified": true
+  },
+  "auth_model": null,
+  "routes": [],
+  "verdicts": [],
+  "findings": [
+   {
+    "id": "F001",
+    "route_ids": [
+     "POST /memory/delete/"
+    ],
+    "title": "POST /memory/delete/: check_perm() grants the memory delete permission for any request whose scope contains a '\u2026",
+    "cwe": "CWE-639",
+    "claim": "check_perm() grants the memory delete permission for any request whose scope contains a 'user' key, without ever comparing that user to the requester. DeleteView.form_valid() then deletes every Memory row matching that scope (Memory.objects.filter_type(**self.objects)). A normal authenticated user who supplies another user's id in the memory filter scope can therefore delete that user's private translation-memory entries (optionally narrowed with origin), even though the entries belong to a different principal. There is no ownership check between the scope and request.user before the deletion.",
+    "request_shape": "POST /memory/delete/ with the memory filter fields used by MemoryFormView, e.g. user=<victim user id> (and optional origin=<component slug>); the resulting scope is authorized as 'own memory' and passed to Memory.objects.filter_type().",
+    "evidence": [
+     {
+      "file": "weblate/memory/views.py",
+      "quote": "class DeleteView(MemoryFormView):\n    form_class = DeleteForm\n    request: AuthenticatedHttpRequest\n\n    def form_valid(self, form):\n        if not check_perm(self.request.user, \"memory.delete\", self.objects):\n            raise PermissionDenied\n        entries = Memory.objects.filter_type(**self.objects)\n        if \"origin\" in self.request.POST:\n            entries = entries.filter(origin=self.request.POST[\"origin\"])\n        entries.using(\"default\").delete()\n        messages.success(self.request, gettext(\"Entries were deleted.\"))\n        return super().form_valid(form)",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     },
+     {
+      "file": "weblate/memory/views.py",
+      "quote": "def check_perm(user: User, permission: str, objects: ObjectsDict):\n    if \"project\" in objects:\n        return user.has_perm(permission, objects[\"project\"])\n    if \"user\" in objects:\n        # User can edit own translation memory\n        return True\n    if \"from_file\" in objects:\n        return user.has_perm(permission)\n    return False",
+      "line_start": 49,
+      "line_end": 57,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 1
+   }
+  ],
+  "ledger": {
+   "total": 0,
+   "cleared": 0,
+   "flagged": 0,
+   "unsure": 0,
+   "missing": 0
+  },
+  "calls": [
+   {
+    "label": "single",
+    "model": "subq-savant-latest",
+    "response_id": "resp_01a28620341879c78a48f14ae3144352",
+    "input_tokens": 128512,
+    "cached_tokens": 0,
+    "output_tokens": 29562,
+    "reasoning_tokens": 28990,
+    "latency_s": 415.655999999959,
+    "cost_usd": 0.0276322,
+    "ok": true,
+    "error": null
+   }
+  ],
+  "cost_usd": 0.027632,
+  "wall_s": 424.78,
+  "status": "ok",
+  "error": null
+ }
+}

@@ -1,0 +1,491 @@
+{
+ "case": {
+  "id": "flowise-ghsa-3prp-9gf7-4rxx",
+  "repo": "https://github.com/FlowiseAI/Flowise",
+  "language": "typescript",
+  "framework": "express",
+  "vulnerable_commit": "9d6a41677759699e886750683ce7753f026b8418",
+  "fixed_commit": "840d2ae14d25230579a58aa4305f8506672a0a45",
+  "advisory_url": "https://github.com/advisories/GHSA-3prp-9gf7-4rxx",
+  "fix_url": "https://github.com/FlowiseAI/Flowise/commit/840d2ae14d25230579a58aa4305f8506672a0a45",
+  "affected_routes": [
+   "POST /api/v1/document-store/store",
+   "POST /api/v1/document-store/upsert/:id",
+   "PUT /api/v1/document-store/store/:id"
+  ],
+  "root_files": [
+   "packages/server/src/Interface.DocumentStore.ts",
+   "packages/server/src/controllers/documentstore/index.ts",
+   "packages/server/src/services/documentstore/index.ts"
+  ],
+  "expected_cwes": [
+   "CWE-284",
+   "CWE-639",
+   "CWE-915"
+  ]
+ },
+ "kind": "vuln",
+ "run": {
+  "run_id": "flowise-ghsa-3prp-9gf7-4rxx-vuln",
+  "arm": "full-single",
+  "repo": "https://github.com/FlowiseAI/Flowise",
+  "commit": "9d6a41677759699e886750683ce7753f026b8418",
+  "pack": {
+   "repo": "https://github.com/FlowiseAI/Flowise",
+   "commit": "9d6a41677759699e886750683ce7753f026b8418",
+   "tier": 1,
+   "files": 1265,
+   "total_tokens": 1790314,
+   "dropped": {
+    "ext": 568,
+    "vendored": 2,
+    "docs": 16,
+    "test": 50,
+    "migration": 224
+   },
+   "over_budget": false,
+   "unmatched_files": [],
+   "unmatched_done": false,
+   "reverified": true
+  },
+  "auth_model": null,
+  "routes": [],
+  "verdicts": [],
+  "findings": [
+   {
+    "id": "F001",
+    "route_ids": [
+     "POST /api/v1/oauth2-credential/refresh/:credentialId"
+    ],
+    "title": "POST /api/v1/oauth2-credential/refresh/:credentialId: ",
+    "cwe": "CWE-639",
+    "claim": "",
+    "request_shape": "POST /api/v1/oauth2-credential/refresh/<credentialId> with no cookies or Authorization header; the JSON response contains tokenInfo.access_token for the credential's OAuth account.",
+    "evidence": [
+     {
+      "file": "packages/server/src/routes/oauth2/index.ts",
+      "quote": "",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 1
+   },
+   {
+    "id": "F002",
+    "route_ids": [
+     "POST /api/v1/organization/update-subscription-plan"
+    ],
+    "title": "POST /api/v1/organization/update-subscription-plan: ",
+    "cwe": "CWE-862",
+    "claim": "",
+    "request_shape": "POST /api/v1/organization/update-subscription-plan {\"subscriptionId\":\"sub_...\",\"newPlanId\":\"price_...\",\"prorationDate\":1690000000} with any logged-in member session; GET /api/v1/organization/customer-default-source?customerId=cus_... returns that Stripe customer's default payment method.",
+    "evidence": [
+     {
+      "file": "packages/server/src/enterprise/routes/organization.route.ts",
+      "quote": "",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 2
+   },
+   {
+    "id": "F003",
+    "route_ids": [
+     "POST /api/v1/text-to-speech/generate"
+    ],
+    "title": "POST /api/v1/text-to-speech/generate: ",
+    "cwe": "CWE-862",
+    "claim": "",
+    "request_shape": "POST /api/v1/text-to-speech/generate {\"text\":\"hello\",\"provider\":\"openai\",\"credentialId\":\"<uuid>\"} with no auth (the route is whitelisted).",
+    "evidence": [
+     {
+      "file": "packages/server/src/controllers/text-to-speech/index.ts",
+      "quote": "",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 3
+   },
+   {
+    "id": "F004",
+    "route_ids": [
+     "POST /api/v1/node-custom-function"
+    ],
+    "title": "POST /api/v1/node-custom-function: ",
+    "cwe": "CWE-862",
+    "claim": "",
+    "request_shape": "POST /api/v1/node-custom-function {\"javascriptFunction\":\"const r = await fetch('http://internal/service'); return await r.text();\"} as any ordinary workspace member.",
+    "evidence": [
+     {
+      "file": "packages/server/src/routes/node-custom-functions/index.ts",
+      "quote": "",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 4
+   },
+   {
+    "id": "F005",
+    "route_ids": [
+     "PUT /api/v1/executions/:id"
+    ],
+    "title": "PUT /api/v1/executions/:id: ",
+    "cwe": "CWE-862",
+    "claim": "",
+    "request_shape": "PUT /api/v1/executions/<executionId> {\"isPublic\":true} (or {\"workspaceId\":\"<otherWorkspace>\"}) as a member who has no executions permission.",
+    "evidence": [
+     {
+      "file": "packages/server/src/routes/executions/index.ts",
+      "quote": "",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 5
+   },
+   {
+    "id": "F006",
+    "route_ids": [
+     "GET /api/v1/user"
+    ],
+    "title": "GET /api/v1/user: ",
+    "cwe": "CWE-862",
+    "claim": "",
+    "request_shape": "GET /api/v1/user?email=victim@example.com , GET /api/v1/user?id=<uuid> , POST /api/v1/user {\"name\":\"x\",\"email\":\"x@y.z\"} as any logged-in user.",
+    "evidence": [
+     {
+      "file": "packages/server/src/enterprise/routes/user.route.ts",
+      "quote": "",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 6
+   },
+   {
+    "id": "F007",
+    "route_ids": [
+     "GET /api/v1/get-upload-file"
+    ],
+    "title": "GET /api/v1/get-upload-file: ",
+    "cwe": "CWE-862",
+    "claim": "",
+    "request_shape": "GET /api/v1/get-upload-file?chatflowId=<uuid>&chatId=<chatId>&fileName=<stored file name> with no auth.",
+    "evidence": [
+     {
+      "file": "packages/server/src/controllers/get-upload-file/index.ts",
+      "quote": "",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 7
+   },
+   {
+    "id": "F008",
+    "route_ids": [
+     "POST /api/v1/openai-assistants-file/download"
+    ],
+    "title": "POST /api/v1/openai-assistants-file/download: ",
+    "cwe": "CWE-862",
+    "claim": "",
+    "request_shape": "POST /api/v1/openai-assistants-file/download {\"chatflowId\":\"<uuid>\",\"chatId\":\"<chatId>\",\"fileName\":\"<stored file name>\"} with no auth.",
+    "evidence": [
+     {
+      "file": "packages/server/src/controllers/openai-assistants/index.ts",
+      "quote": "",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 8
+   },
+   {
+    "id": "F009",
+    "route_ids": [
+     "GET /api/v1/leads/:id"
+    ],
+    "title": "GET /api/v1/leads/:id: ",
+    "cwe": "CWE-862",
+    "claim": "",
+    "request_shape": "GET /api/v1/leads/<chatflowId> with no auth; returns every captured lead (name, email, phone) for that chatflow.",
+    "evidence": [
+     {
+      "file": "packages/server/src/services/leads/index.ts",
+      "quote": "",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 9
+   },
+   {
+    "id": "F010",
+    "route_ids": [
+     "GET /api/v1/upsert-history/:id"
+    ],
+    "title": "GET /api/v1/upsert-history/:id: ",
+    "cwe": "CWE-639",
+    "claim": "",
+    "request_shape": "GET /api/v1/upsert-history/<chatflowId> , or PATCH /api/v1/upsert-history {\"ids\":[\"<historyId>\"]} , as any authenticated user.",
+    "evidence": [
+     {
+      "file": "packages/server/src/services/upsert-history/index.ts",
+      "quote": "",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 10
+   },
+   {
+    "id": "F011",
+    "route_ids": [
+     "PUT /api/v1/datasets/rows/:id"
+    ],
+    "title": "PUT /api/v1/datasets/rows/:id: ",
+    "cwe": "CWE-639",
+    "claim": "",
+    "request_shape": "PUT /api/v1/datasets/rows/<victimRowId> {\"datasetId\":\"<myDatasetId>\",\"input\":\"x\",\"output\":\"y\"} as a user of another workspace.",
+    "evidence": [
+     {
+      "file": "packages/server/src/services/dataset/index.ts",
+      "quote": "",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 11
+   },
+   {
+    "id": "F012",
+    "route_ids": [
+     "PATCH /api/v1/datasets/rows"
+    ],
+    "title": "PATCH /api/v1/datasets/rows: ",
+    "cwe": "CWE-639",
+    "claim": "",
+    "request_shape": "PATCH /api/v1/datasets/rows {\"ids\":[\"<victimRowId>\"]} as a user of another workspace.",
+    "evidence": [
+     {
+      "file": "packages/server/src/services/dataset/index.ts",
+      "quote": "",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 12
+   },
+   {
+    "id": "F013",
+    "route_ids": [
+     "DELETE /api/v1/evaluations/:id"
+    ],
+    "title": "DELETE /api/v1/evaluations/:id: ",
+    "cwe": "CWE-639",
+    "claim": "",
+    "request_shape": "DELETE /api/v1/evaluations/<victimEvaluationId> as a user with evaluations:delete in a different workspace.",
+    "evidence": [
+     {
+      "file": "packages/server/src/services/evaluations/index.ts",
+      "quote": "",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 13
+   },
+   {
+    "id": "F014",
+    "route_ids": [
+     "GET /api/v1/openai-assistants?credential=<id>"
+    ],
+    "title": "GET /api/v1/openai-assistants?credential=<id>: ",
+    "cwe": "CWE-639",
+    "claim": "",
+    "request_shape": "GET /api/v1/openai-assistants?credential=<victimCredentialId> as any authenticated user; the same credential-id pattern is used by /openai-assistants-file and /openai-assistants-vector-store.",
+    "evidence": [
+     {
+      "file": "packages/server/src/services/openai-assistants/index.ts",
+      "quote": "",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 14
+   },
+   {
+    "id": "F015",
+    "route_ids": [
+     "GET /api/v1/organizationuser"
+    ],
+    "title": "GET /api/v1/organizationuser: ",
+    "cwe": "CWE-639",
+    "claim": "",
+    "request_shape": "GET /api/v1/organizationuser?organizationId=<victimOrgId> as any logged-in user (no users:manage permission needed for the GET).",
+    "evidence": [
+     {
+      "file": "packages/server/src/enterprise/routes/organization-user.route.ts",
+      "quote": "",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 15
+   },
+   {
+    "id": "F016",
+    "route_ids": [
+     "GET /api/v1/workspaceuser"
+    ],
+    "title": "GET /api/v1/workspaceuser: ",
+    "cwe": "CWE-639",
+    "claim": "",
+    "request_shape": "GET /api/v1/workspaceuser?workspaceId=<victimWorkspaceId> , or ?userId=<victimUserId> , as any logged-in user.",
+    "evidence": [
+     {
+      "file": "packages/server/src/enterprise/routes/workspace-user.route.ts",
+      "quote": "",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 16
+   },
+   {
+    "id": "F017",
+    "route_ids": [
+     "POST /api/v1/document-store/upsert/:id"
+    ],
+    "title": "POST /api/v1/document-store/upsert/:id: ",
+    "cwe": "CWE-862",
+    "claim": "",
+    "request_shape": "POST /api/v1/document-store/upsert/<storeId> (multipart files) or POST /api/v1/document-store/refresh/<storeId> as a workspace member without the documentStores:upsert-config permission.",
+    "evidence": [
+     {
+      "file": "packages/server/src/routes/documentstore/index.ts",
+      "quote": "",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 17
+   }
+  ],
+  "ledger": {
+   "total": 0,
+   "cleared": 0,
+   "flagged": 0,
+   "unsure": 0,
+   "missing": 0
+  },
+  "calls": [
+   {
+    "label": "single",
+    "model": "subq-savant-latest",
+    "response_id": "resp_01a2862e951a7bedbeb0d5c01b076d05",
+    "input_tokens": 1875229,
+    "cached_tokens": 0,
+    "output_tokens": 26383,
+    "reasoning_tokens": 24774,
+    "latency_s": 373.125,
+    "cost_usd": 0.20071440000000002,
+    "ok": true,
+    "error": null
+   }
+  ],
+  "cost_usd": 0.200714,
+  "wall_s": 373.14,
+  "status": "ok",
+  "error": null
+ }
+}

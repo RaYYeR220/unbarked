@@ -1,0 +1,67 @@
+{
+ "case": {
+  "id": "mlflow-ghsa-46r5-x6jq-v8g6",
+  "repo": "https://github.com/mlflow/mlflow",
+  "language": "python",
+  "framework": "flask",
+  "vulnerable_commit": "990c8a780aa111f69842b0f42ce74af467fe9f57",
+  "fixed_commit": "005b959cacda05d1423356cfcbd9ebeda8ff96a7",
+  "advisory_url": "https://github.com/advisories/GHSA-46r5-x6jq-v8g6",
+  "fix_url": "https://github.com/mlflow/mlflow/commit/005b959cacda05d1423356cfcbd9ebeda8ff96a7",
+  "affected_routes": [
+   "GET /ajax-api/2.0/mlflow/logged-models/{model_id}/artifacts/files",
+   "GET /api/2.0/mlflow/logged-models/{model_id}/artifacts/directories"
+  ],
+  "root_files": [
+   "mlflow/server/auth/__init__.py"
+  ],
+  "expected_cwes": [
+   "CWE-862",
+   "CWE-639"
+  ]
+ },
+ "kind": "vuln",
+ "run": {
+  "run_id": "df7af9acf550",
+  "arm": "rag-fork",
+  "repo": "https://github.com/mlflow/mlflow",
+  "commit": "990c8a780aa111f69842b0f42ce74af467fe9f57",
+  "pack": {
+   "repo": "https://github.com/mlflow/mlflow",
+   "commit": "990c8a780aa111f69842b0f42ce74af467fe9f57",
+   "tier": 2,
+   "files": 2677,
+   "total_tokens": 5781203,
+   "dropped": {
+    "symlink": 6,
+    "ext": 1844,
+    "vendored": 13,
+    "test": 1546,
+    "docs": 264,
+    "too_large": 2,
+    "migration": 7,
+    "generated": 3,
+    "fixture": 1,
+    "locale": 3,
+    "frontend": 71
+   },
+   "over_budget": true
+  },
+  "auth_model": null,
+  "routes": [],
+  "verdicts": [],
+  "findings": [],
+  "ledger": {
+   "total": 0,
+   "cleared": 0,
+   "flagged": 0,
+   "unsure": 0,
+   "missing": 0
+  },
+  "calls": [],
+  "cost_usd": 0.0,
+  "wall_s": 0.0,
+  "status": "error",
+  "error": "out_of_window"
+ }
+}

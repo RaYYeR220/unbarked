@@ -1,0 +1,104 @@
+{
+ "case": {
+  "id": "langflow-ghsa-7grx-3xcx-2xv5",
+  "repo": "https://github.com/langflow-ai/langflow",
+  "language": "python",
+  "framework": "fastapi",
+  "vulnerable_commit": "922a49acac1449bebcc50b2e4ac253e7a1235c92",
+  "fixed_commit": "04b4af6e0f0d71bae10b9d4ce7b30e3377a25cae",
+  "advisory_url": "https://github.com/advisories/GHSA-7grx-3xcx-2xv5",
+  "fix_url": "https://github.com/langflow-ai/langflow/commit/04b4af6e0f0d71bae10b9d4ce7b30e3377a25cae",
+  "affected_routes": [
+   "GET /api/v1/files/images/{flow_id}/{file_name}"
+  ],
+  "root_files": [
+   "src/backend/base/langflow/api/v1/files.py"
+  ],
+  "expected_cwes": [
+   "CWE-862",
+   "CWE-639",
+   "CWE-284"
+  ]
+ },
+ "kind": "fixed",
+ "run": {
+  "run_id": "langflow-ghsa-7grx-3xcx-2xv5-fixed",
+  "arm": "rag-single",
+  "repo": "https://github.com/langflow-ai/langflow",
+  "commit": "04b4af6e0f0d71bae10b9d4ce7b30e3377a25cae",
+  "pack": {
+   "repo": "https://github.com/langflow-ai/langflow",
+   "commit": "04b4af6e0f0d71bae10b9d4ce7b30e3377a25cae",
+   "tier": 2,
+   "files": 1388,
+   "total_tokens": 1488314,
+   "dropped": {
+    "ext": 1144,
+    "docs": 20,
+    "vendored": 17,
+    "test": 1044,
+    "migration": 64,
+    "frontend": 1231
+   },
+   "over_budget": false,
+   "unmatched_files": [],
+   "unmatched_done": false,
+   "reverified": true
+  },
+  "auth_model": null,
+  "routes": [],
+  "verdicts": [],
+  "findings": [
+   {
+    "id": "F001",
+    "route_ids": [
+     "PATCH /api/v1/projects/{project_id}"
+    ],
+    "title": "PATCH /api/v1/projects/{project_id}: The project itself is loaded with a user filter, but flows are then moved using IDs taken\u2026",
+    "cwe": "CWE-639",
+    "claim": "The project itself is loaded with a user filter, but flows are then moved using IDs taken straight from the request body: `concat_project_components = project.components + project.flows` is fed into an UPDATE on Flow with no user_id condition. Any authenticated user can move another user's flow into their own project by listing the victim's flow UUID in the PATCH body, or drag flows out to the first folder named 'Default' (that lookup also has no user filter). The same handler sets `existing_project.parent_id = project.parent_id` without verifying the parent folder belongs to the caller.",
+    "request_shape": "PATCH /api/v1/projects/{my_project_id} with a valid session cookie/API key and body {\"name\": \"p\", \"flows\": [\"<victim-flow-uuid>\"], \"components\": []} (FolderUpdate)",
+    "evidence": [
+     {
+      "file": "src/backend/base/langflow/api/v1/projects.py",
+      "quote": "@router.patch(\"/{project_id}\", response_model=FolderRead, status_code=200)\nasync def update_project(\n    *,\n    session: DbSession,\n    project_id: UUID,\n    project: FolderUpdate,  # Assuming FolderUpdate is a Pydantic model defining updatable fields\n    current_user: CurrentActiveUser,\n    background_tasks: BackgroundTasks,\n):",
+      "line_start": 303,
+      "line_end": 311,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 1
+   }
+  ],
+  "ledger": {
+   "total": 0,
+   "cleared": 0,
+   "flagged": 0,
+   "unsure": 0,
+   "missing": 0
+  },
+  "calls": [
+   {
+    "label": "single",
+    "model": "subq-savant-latest",
+    "response_id": "resp_01a286087b817f05aac0ad13d964c879",
+    "input_tokens": 124620,
+    "cached_tokens": 0,
+    "output_tokens": 17694,
+    "reasoning_tokens": 17299,
+    "latency_s": 178.75,
+    "cost_usd": 0.021309,
+    "ok": true,
+    "error": null
+   }
+  ],
+  "cost_usd": 0.021309,
+  "wall_s": 192.39,
+  "status": "ok",
+  "error": null
+ }
+}

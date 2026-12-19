@@ -1,0 +1,200 @@
+{
+ "case": {
+  "id": "parse-server-ghsa-5f92-jrq3-28rc",
+  "repo": "https://github.com/parse-community/parse-server",
+  "language": "javascript",
+  "framework": "express",
+  "vulnerable_commit": "efb6cfefc388db1fa908cf6c7589e1b29b3cfbc3",
+  "fixed_commit": "1c58ef787894dcb67623c0fb889820ee1d2ddf1b",
+  "advisory_url": "https://github.com/advisories/GHSA-5f92-jrq3-28rc",
+  "fix_url": "https://github.com/parse-community/parse-server/commit/1c58ef787894dcb67623c0fb889820ee1d2ddf1b",
+  "affected_routes": [
+   "POST /parse/classes/:className",
+   "GET /parse/classes/:className",
+   "GET /parse/classes/:className/:objectId",
+   "PUT /parse/classes/:className/:objectId",
+   "DELETE /parse/classes/:className/:objectId"
+  ],
+  "root_files": [
+   "src/SharedRest.js"
+  ],
+  "expected_cwes": [
+   "CWE-862",
+   "CWE-284"
+  ]
+ },
+ "kind": "fixed",
+ "run": {
+  "run_id": "parse-server-ghsa-5f92-jrq3-28rc-fixed",
+  "arm": "full-single",
+  "repo": "https://github.com/parse-community/parse-server",
+  "commit": "1c58ef787894dcb67623c0fb889820ee1d2ddf1b",
+  "pack": {
+   "repo": "https://github.com/parse-community/parse-server",
+   "commit": "1c58ef787894dcb67623c0fb889820ee1d2ddf1b",
+   "tier": 1,
+   "files": 216,
+   "total_tokens": 372819,
+   "dropped": {
+    "ext": 105,
+    "vendored": 2,
+    "test": 161
+   },
+   "over_budget": false,
+   "unmatched_files": [],
+   "unmatched_done": false,
+   "reverified": true
+  },
+  "auth_model": null,
+  "routes": [],
+  "verdicts": [],
+  "findings": [
+   {
+    "id": "F001",
+    "route_ids": [
+     "GET /playground"
+    ],
+    "title": "GET /playground: The GraphQL Playground route is mounted on the express app with no auth middleware and it\u2026",
+    "cwe": "CWE-284",
+    "claim": "The GraphQL Playground route is mounted on the express app with no auth middleware and its HTML template interpolates the server master key, so any anonymous visitor of the playground URL receives the master key in the page source and can then act as master on every REST/GraphQL endpoint.",
+    "request_shape": "GET /playground (mountPlayground: true)",
+    "evidence": [
+     {
+      "file": "src/GraphQL/ParseGraphQLServer.js",
+      "quote": "",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 1
+   },
+   {
+    "id": "F002",
+    "route_ids": [
+     "GET /classes/_Audience (also POST/PUT/DELETE)"
+    ],
+    "title": "GET /classes/_Audience (also POST/PUT/DELETE): The generic classes API serves every system class.",
+    "cwe": "CWE-862",
+    "claim": "The generic classes API serves every system class. `_Audience` is a system class with in-memory schema whose class-level permissions are empty, but it is missing from `classesWithMasterOnlyAccess` and its objects are written by the master-only `/push_audiences` code path without an ACL, so an unauthenticated client can read, create, update or delete audience documents (including the stored targeting query) through `/classes/_Audience` even though the dedicated audience routes require the master key.",
+    "request_shape": "GET /parse/classes/_Audience ; POST /parse/classes/_Audience {\"name\":\"x\",\"query\":\"{}\"} ; PUT /parse/classes/_Audience/<objectId>",
+    "evidence": [
+     {
+      "file": "src/SharedRest.js",
+      "quote": "",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 2
+   },
+   {
+    "id": "F003",
+    "route_ids": [
+     "POST /installations, PUT /installations/:objectId"
+    ],
+    "title": "POST /installations, PUT /installations/:objectId: `RestWrite.handleInstallation` looks up installations with a master-level database query \u2026",
+    "cwe": "CWE-639",
+    "claim": "`RestWrite.handleInstallation` looks up installations with a master-level database query keyed on client-supplied `installationId`/`deviceToken`, and re-binds the write query to whatever installation matched (`idMatch = installationIdMatch`, or the single `deviceTokenMatches` entry) without checking that it belongs to the caller. Since Parse Server never assigns an ACL to `_Installation` objects, the following update succeeds and an attacker can overwrite another device's installation (deviceToken/channels), and the cleanup path runs `database.destroy('_Installation', delQuery)` with no ACL at all, letting them delete other installations by device token.",
+    "request_shape": "PUT /parse/installations/<any existing objectId> {\"installationId\":\"<victim installationId>\"} ; POST /parse/installations {\"deviceToken\":\"<victim device token>\",\"deviceType\":\"ios\"}",
+    "evidence": [
+     {
+      "file": "src/RestWrite.js",
+      "quote": "",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 3
+   },
+   {
+    "id": "F004",
+    "route_ids": [
+     "GET /installations/:objectId, GET /classes/_Installation/:objectId"
+    ],
+    "title": "GET /installations/:objectId, GET /classes/_Installation/:objectId: For `_Installation`, `enforceRoleSecurity` only rejects the `find` and `delete` methods; \u2026",
+    "cwe": "CWE-862",
+    "claim": "For `_Installation`, `enforceRoleSecurity` only rejects the `find` and `delete` methods; `get` (and `update`/`create`) pass through. Because `_Installation` objects have no ACL by default, the read ACL filter matches everything, so any client that knows an installation objectId can fetch another device's installation (deviceToken, installationId, channels, app identifiers) via the installation or classes route.",
+    "request_shape": "GET /parse/installations/<objectId> or GET /parse/classes/_Installation/<objectId>",
+    "evidence": [
+     {
+      "file": "src/SharedRest.js",
+      "quote": "",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 4
+   },
+   {
+    "id": "F005",
+    "route_ids": [
+     "GET /config"
+    ],
+    "title": "GET /config: `GET /config` is mounted without any master-key middleware and reads `_GlobalConfig` with\u2026",
+    "cwe": "CWE-862",
+    "claim": "`GET /config` is mounted without any master-key middleware and reads `_GlobalConfig` with a master-level database call. It only strips master-only parameters when `globalConfig.masterKeyOnly` is defined; if the document holds params without that map (legacy data or rows written outside `updateGlobalConfig`), every parameter, including values an operator intended to be master-only, is returned to an anonymous caller.",
+    "request_shape": "GET /parse/config",
+    "evidence": [
+     {
+      "file": "src/Routers/GlobalConfigRouter.js",
+      "quote": "",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 5
+   }
+  ],
+  "ledger": {
+   "total": 0,
+   "cleared": 0,
+   "flagged": 0,
+   "unsure": 0,
+   "missing": 0
+  },
+  "calls": [
+   {
+    "label": "single",
+    "model": "subq-savant-latest",
+    "response_id": "resp_01a28625ec667bd9a3e7c859e2cd5ae6",
+    "input_tokens": 393093,
+    "cached_tokens": 393088,
+    "output_tokens": 56046,
+    "reasoning_tokens": 55202,
+    "latency_s": 747.2970000000205,
+    "cost_usd": 0.031954380000000004,
+    "ok": true,
+    "error": null
+   }
+  ],
+  "cost_usd": 0.031954,
+  "wall_s": 1584.44,
+  "status": "ok",
+  "error": null
+ }
+}

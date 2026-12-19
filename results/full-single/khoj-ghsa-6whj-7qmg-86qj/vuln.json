@@ -1,0 +1,102 @@
+{
+ "case": {
+  "id": "khoj-ghsa-6whj-7qmg-86qj",
+  "repo": "https://github.com/khoj-ai/khoj",
+  "language": "python",
+  "framework": "fastapi",
+  "vulnerable_commit": "b8eeefa0b1e8795e21ded99f2ffb7b34c6ab063c",
+  "fixed_commit": "1b7ccd141d47f365edeccc57d7316cb0913d748b",
+  "advisory_url": "https://github.com/khoj-ai/khoj/security/advisories/GHSA-6whj-7qmg-86qj",
+  "fix_url": "https://github.com/khoj-ai/khoj/commit/1b7ccd141d47f365edeccc57d7316cb0913d748b",
+  "affected_routes": [
+   "GET /api/notion/auth/callback"
+  ],
+  "root_files": [
+   "src/khoj/routers/notion.py"
+  ],
+  "expected_cwes": [
+   "CWE-639",
+   "CWE-862"
+  ]
+ },
+ "kind": "vuln",
+ "run": {
+  "run_id": "khoj-ghsa-6whj-7qmg-86qj-vuln",
+  "arm": "full-single",
+  "repo": "https://github.com/khoj-ai/khoj",
+  "commit": "b8eeefa0b1e8795e21ded99f2ffb7b34c6ab063c",
+  "pack": {
+   "repo": "https://github.com/khoj-ai/khoj",
+   "commit": "b8eeefa0b1e8795e21ded99f2ffb7b34c6ab063c",
+   "tier": 1,
+   "files": 225,
+   "total_tokens": 517948,
+   "dropped": {
+    "ext": 318,
+    "vendored": 8,
+    "generated": 1,
+    "migration": 113,
+    "test": 28
+   },
+   "over_budget": false,
+   "unmatched_files": [],
+   "unmatched_done": false,
+   "reverified": true
+  },
+  "auth_model": null,
+  "routes": [],
+  "verdicts": [],
+  "findings": [
+   {
+    "id": "F001",
+    "route_ids": [
+     "GET /api/notion/auth/callback"
+    ],
+    "title": "GET /api/notion/auth/callback: ",
+    "cwe": "CWE-639",
+    "claim": "",
+    "request_shape": "GET /api/notion/auth/callback?code=<attacker's Notion OAuth code>&state=<victim user UUID>  (no cookie/session needed)",
+    "evidence": [
+     {
+      "file": "src/khoj/routers/notion.py",
+      "quote": "@notion_router.get(\"/auth/callback\")\nasync def notion_auth_callback(request: Request, background_tasks: BackgroundTasks):\n    code = request.query_params.get(\"code\")\n    state = request.query_params.get(\"state\")\n    if not code or not state:\n        return Response(\"Missing code or state\", status_code=400)\n\n    user: KhojUser = await aget_user_by_uuid(state)\n\n    await NotionConfig.objects.filter(user=user).adelete()\n\n    if not user:\n        raise Exception(\"User not found\")",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 1
+   }
+  ],
+  "ledger": {
+   "total": 0,
+   "cleared": 0,
+   "flagged": 0,
+   "unsure": 0,
+   "missing": 0
+  },
+  "calls": [
+   {
+    "label": "single",
+    "model": "subq-savant-latest",
+    "response_id": "resp_01a2861295b072f0a01078c559138851",
+    "input_tokens": 535645,
+    "cached_tokens": 535552,
+    "output_tokens": 39754,
+    "reasoning_tokens": 39453,
+    "latency_s": 474.31299999996554,
+    "cost_usd": 0.025241819999999998,
+    "ok": true,
+    "error": null
+   }
+  ],
+  "cost_usd": 0.025242,
+  "wall_s": 1478.42,
+  "status": "ok",
+  "error": null
+ }
+}

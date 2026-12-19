@@ -1,0 +1,203 @@
+{
+ "case": {
+  "id": "studiocms-9v82-xrm4-mp52",
+  "repo": "https://github.com/withstudiocms/studiocms",
+  "language": "typescript",
+  "framework": "astro",
+  "vulnerable_commit": "66b634c0b0ecbf501c948cc6b7aa1f584ea2561d",
+  "fixed_commit": "66b30b73e32af52ba4d72fbc994a073ae3397749",
+  "advisory_url": "https://github.com/withstudiocms/studiocms/security/advisories/GHSA-9v82-xrm4-mp52",
+  "fix_url": "https://github.com/withstudiocms/studiocms/commit/66b30b73e32af52ba4d72fbc994a073ae3397749",
+  "affected_routes": [
+   "POST /studiocms_api/dashboard/update-user-notifications"
+  ],
+  "root_files": [
+   "packages/studiocms/frontend/pages/studiocms_api/_handlers/dashboard/users.ts"
+  ],
+  "expected_cwes": [
+   "CWE-639"
+  ]
+ },
+ "kind": "vuln",
+ "run": {
+  "run_id": "studiocms-9v82-xrm4-mp52-vuln",
+  "arm": "rag-single",
+  "repo": "https://github.com/withstudiocms/studiocms",
+  "commit": "66b634c0b0ecbf501c948cc6b7aa1f584ea2561d",
+  "pack": {
+   "repo": "https://github.com/withstudiocms/studiocms",
+   "commit": "66b634c0b0ecbf501c948cc6b7aa1f584ea2561d",
+   "tier": 1,
+   "files": 702,
+   "total_tokens": 771488,
+   "dropped": {
+    "symlink": 2,
+    "ext": 532,
+    "test": 167,
+    "vendored": 3,
+    "locale": 14,
+    "migration": 3,
+    "too_large": 1
+   },
+   "over_budget": false,
+   "unmatched_files": [],
+   "unmatched_done": false,
+   "reverified": true
+  },
+  "auth_model": null,
+  "routes": [],
+  "verdicts": [],
+  "findings": [
+   {
+    "id": "F001",
+    "route_ids": [
+     "POST /update-user-notifications (Dashboard API, handler 'updateUserNotifications')"
+    ],
+    "title": "POST /update-user-notifications (Dashboard API, handler 'updateUserNotifications'): The handler checks only that the caller is logged in with at least visitor rank, then rea\u2026",
+    "cwe": "CWE-639",
+    "claim": "The handler checks only that the caller is logged in with at least visitor rank, then reads and updates the account named by the request payload `id`. It never compares `id` with `userData.user.id` and never requires an admin rank, so any self-registered visitor can overwrite the notification settings (a stored JSON column) of any other user, including the owner, by supplying that user's ID.",
+    "request_shape": "POST /update-user-notifications (Dashboard API) with a valid visitor session cookie and JSON body {\"id\":\"<victim user id>\",\"notifications\":{ ... }}",
+    "evidence": [
+     {
+      "file": "packages/studiocms/frontend/pages/studiocms_api/_handlers/dashboard/users.ts",
+      "quote": "\t\t\t\tif (!userData.isLoggedIn || !userData.userPermissionLevel.isVisitor) {\n\t\t\t\t\treturn yield* new DashboardAPIError({\n\t\t\t\t\t\terror: 'Unauthorized',\n\t\t\t\t\t});\n\t\t\t\t}\n\n\t\t\t\tconst existingUser = yield* sdk.GET.users.byId(id);",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     },
+     {
+      "file": "packages/studiocms/frontend/pages/studiocms_api/_handlers/dashboard/users.ts",
+      "quote": "\t\t\t\tconst updatedData = yield* sdk.AUTH.user.update({\n\t\t\t\t\tuserId: id,\n\t\t\t\t\tuserData: {\n\t\t\t\t\t\tid,",
+      "line_start": 288,
+      "line_end": 291,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 1
+   },
+   {
+    "id": "F002",
+    "route_ids": [
+     "GET /taxonomy-search (Dashboard API, handler 'taxonomySearch')"
+    ],
+    "title": "GET /taxonomy-search (Dashboard API, handler 'taxonomySearch'): taxonomySearch is the only handler in the dashboard taxonomy group that never resolves Cu\u2026",
+    "cwe": "CWE-862",
+    "claim": "taxonomySearch is the only handler in the dashboard taxonomy group that never resolves CurrentUser and never checks a permission level; it only checks the dashboard API feature flag before reading all categories and tags. An anonymous request with no session cookie can enumerate the whole taxonomy.",
+    "request_shape": "GET /taxonomy-search (Dashboard API) with no cookies",
+    "evidence": [
+     {
+      "file": "packages/studiocms/frontend/pages/studiocms_api/_handlers/dashboard/taxonomy.ts",
+      "quote": "\t\t\t\t.handle('taxonomySearch', () =>\n\t\t\t\t\t!dashboardAPIEnabled\n\t\t\t\t\t\t? Effect.fail(new DashboardAPIError({ error: 'Dashboard API is disabled' }))\n\t\t\t\t\t\t: SDKCore.pipe(\n\t\t\t\t\t\t\t\tEffect.flatMap((sdk) =>\n\t\t\t\t\t\t\t\t\tEffect.all([\n\t\t\t\t\t\t\t\t\t\tsdk.GET.categories.getAll().pipe(Effect.map(categoriesToTaxonomyNodes)),\n\t\t\t\t\t\t\t\t\t\tsdk.GET.tags.getAll().pipe(Effect.map(tagsToTaxonomyNodes)),\n\t\t\t\t\t\t\t\t\t])\n\t\t\t\t\t\t\t\t),",
+      "line_start": 271,
+      "line_end": 280,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 2
+   },
+   {
+    "id": "F003",
+    "route_ids": [
+     "GET /users (REST API v1, handler 'getUsers')"
+    ],
+    "title": "GET /users (REST API v1, handler 'getUsers'): The handler is restricted to owner/admin and intends to hide owner accounts from admins w\u2026",
+    "cwe": "CWE-863",
+    "claim": "The handler is restricted to owner/admin and intends to hide owner accounts from admins with `if (rank !== 'owner')`, but `rank` here is destructured from `urlParams`, not the caller's rank. When an admin sends `?rank=owner`, the hiding filter is skipped and the later `if (rank)` filter narrows the response to owner records (including owner email addresses) that an admin must not see.",
+    "request_shape": "GET /users?rank=owner with an admin API token (Authorization: Bearer <token>)",
+    "evidence": [
+     {
+      "file": "packages/studiocms/frontend/pages/studiocms_api/_handlers/rest-api/v1/secure.ts",
+      "quote": "\t\t\t\t\tfunction* ({ urlParams: { name, rank, username } }) {",
+      "line_start": 1606,
+      "line_end": 1606,
+      "verified": true
+     },
+     {
+      "file": "packages/studiocms/frontend/pages/studiocms_api/_handlers/rest-api/v1/secure.ts",
+      "quote": "\t\t\t\t\t\tif (user.rank !== 'owner' && user.rank !== 'admin') {\n\t\t\t\t\t\t\treturn yield* new RestAPIError({ error: 'Unauthorized' });\n\t\t\t\t\t\t}",
+      "line_start": 1612,
+      "line_end": 1614,
+      "verified": true
+     },
+     {
+      "file": "packages/studiocms/frontend/pages/studiocms_api/_handlers/rest-api/v1/secure.ts",
+      "quote": "\t\t\t\t\t\tif (rank !== 'owner') {\n\t\t\t\t\t\t\tdata = data.filter((user) => user.rank !== 'owner');\n\t\t\t\t\t\t}",
+      "line_start": 1642,
+      "line_end": 1644,
+      "verified": true
+     },
+     {
+      "file": "packages/studiocms/frontend/pages/studiocms_api/_handlers/rest-api/v1/secure.ts",
+      "quote": "\t\t\t\t\t\tif (rank) {\n\t\t\t\t\t\t\tdata = data.filter((user) => user.rank === rank);\n\t\t\t\t\t\t}",
+      "line_start": 1649,
+      "line_end": 1651,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 3
+   },
+   {
+    "id": "F004",
+    "route_ids": [
+     "GET /{dashboard}/** (dashboard middleware guard)"
+    ],
+    "title": "GET /{dashboard}/** (dashboard middleware guard): The dashboard page guard reads the required role from the `x-required-role` request heade\u2026",
+    "cwe": "CWE-862",
+    "claim": "The dashboard page guard reads the required role from the `x-required-role` request header and defaults it to 'none'; when it is 'none' the middleware returns 200 without ever loading the session. Any dashboard page that does not set the header is served to anonymous visitors, i.e. the check binds to a header rather than to the user's session.",
+    "request_shape": "GET /dashboard/<page> with no session cookie and no x-required-role header",
+    "evidence": [
+     {
+      "file": "packages/studiocms/frontend/middleware/index.ts",
+      "quote": "\t\t\t\tfunction* (context, data) {\n\t\t\t\t\tconst getUserData = (yield* User).getUserData;\n\n\t\t\t\t\tyield* Effect.logDebug('Data middleware received headers:', data);\n\n\t\t\t\t\t// Get the required role from the headers, defaulting to 'none' if not provided\n\t\t\t\t\t// This is an 'Opt-in' Middleware\n\t\t\t\t\tconst requiredRole = data['x-required-role'] ?? 'none';\n\t\t\t\t\tconst redirectUrl = data['x-redirect-url'] ?? `/${dashboardRoute}`;\n\n\t\t\t\t\t// If the required role is 'none', allow access without checking user data\n\t\t\t\t\tif (requiredRole === 'none') {\n\t\t\t\t\t\tyield* Effect.logDebug(\n\t\t\t\t\t\t\t'No required role specified, allowing access without authentication'\n\t\t\t\t\t\t);\n\t\t\t\t\t\treturn okResponse();\n\t\t\t\t\t}",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 4
+   }
+  ],
+  "ledger": {
+   "total": 0,
+   "cleared": 0,
+   "flagged": 0,
+   "unsure": 0,
+   "missing": 0
+  },
+  "calls": [
+   {
+    "label": "single",
+    "model": "subq-savant-latest",
+    "response_id": "resp_01a28626ee88768d98dc582b0a873bc6",
+    "input_tokens": 123600,
+    "cached_tokens": 0,
+    "output_tokens": 20207,
+    "reasoning_tokens": 18319,
+    "latency_s": 244.10899999993853,
+    "cost_usd": 0.0224635,
+    "ok": true,
+    "error": null
+   }
+  ],
+  "cost_usd": 0.022464,
+  "wall_s": 254.31,
+  "status": "ok",
+  "error": null
+ }
+}

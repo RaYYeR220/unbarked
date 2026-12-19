@@ -1,0 +1,402 @@
+{
+ "case": {
+  "id": "plane-ghsa-qw87-v5w3-6vxx",
+  "repo": "https://github.com/makeplane/plane",
+  "language": "python",
+  "framework": "django-rest-framework",
+  "vulnerable_commit": "cf696d200d3e222390a01ba20e833eb11a5ed881",
+  "fixed_commit": "ac11c3ef7939e31201fa92a17de106906025590f",
+  "advisory_url": "https://github.com/makeplane/plane/security/advisories/GHSA-qw87-v5w3-6vxx",
+  "fix_url": "https://github.com/makeplane/plane/commit/ac11c3ef7939e31201fa92a17de106906025590f",
+  "affected_routes": [
+   "POST /api/assets/v2/workspaces/<slug>/",
+   "GET /api/assets/v2/workspaces/<slug>/<asset_id>/",
+   "PATCH /api/assets/v2/workspaces/<slug>/<asset_id>/",
+   "DELETE /api/assets/v2/workspaces/<slug>/<asset_id>/",
+   "POST /api/assets/v2/workspaces/<slug>/duplicate-assets/<asset_id>/"
+  ],
+  "root_files": [
+   "apps/api/plane/app/views/asset/v2.py",
+   "apps/api/plane/app/urls/asset.py",
+   "apps/api/plane/app/permissions/base.py"
+  ],
+  "expected_cwes": [
+   "CWE-639",
+   "CWE-862"
+  ]
+ },
+ "kind": "fixed",
+ "run": {
+  "run_id": "plane-ghsa-qw87-v5w3-6vxx-fixed",
+  "arm": "rag-single",
+  "repo": "https://github.com/makeplane/plane",
+  "commit": "ac11c3ef7939e31201fa92a17de106906025590f",
+  "pack": {
+   "repo": "https://github.com/makeplane/plane",
+   "commit": "ac11c3ef7939e31201fa92a17de106906025590f",
+   "tier": 2,
+   "files": 1194,
+   "total_tokens": 964826,
+   "dropped": {
+    "ext": 724,
+    "test": 38,
+    "migration": 129,
+    "vendored": 4,
+    "generated": 2,
+    "locale": 89,
+    "frontend": 2749
+   },
+   "over_budget": false,
+   "unmatched_files": [],
+   "unmatched_done": false,
+   "reverified": true
+  },
+  "auth_model": null,
+  "routes": [],
+  "verdicts": [],
+  "findings": [
+   {
+    "id": "F001",
+    "route_ids": [
+     "PATCH /api/workspaces/<slug>/sidebar-preferences/ (WorkspaceUserPreferenceViewSet.patch via apps/api/plane/app/urls/workspace.py \"workspaces/<str:slug>/sidebar-preferences/\")"
+    ],
+    "title": "PATCH /api/workspaces/<slug>/sidebar-preferences/ (WorkspaceUserPreferenceViewSet.patch via apps/api/plane/app/urls/workspace.py \"workspaces/<str:slug>/sidebar-preferences/\"): The handler looks the preference row up by key + workspace slug only.",
+    "cwe": "CWE-639",
+    "claim": "The handler looks the preference row up by key + workspace slug only. Rows are created per user, so any workspace member (GUEST included) can flip is_pinned/sort_order on another member's preference. request.user is never used to scope the lookup.",
+    "request_shape": "PATCH /api/workspaces/acme/sidebar-preferences/  body: [{\"key\": \"your_work\", \"is_pinned\": true, \"sort_order\": 1}]",
+    "evidence": [
+     {
+      "file": "apps/api/plane/app/views/workspace/user_preference.py",
+      "quote": "@allow_permission([ROLE.ADMIN, ROLE.MEMBER, ROLE.GUEST], level=\"WORKSPACE\")\ndef patch(self, request, slug):\n    for data in request.data:\n        key = data.pop(\"key\", None)\n        if not key:\n            continue\n\n        preference = WorkspaceUserPreference.objects.filter(key=key, workspace__slug=slug).first()",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 1
+   },
+   {
+    "id": "F002",
+    "route_ids": [
+     "GET|PATCH /api/workspaces/<slug>/projects/<project_id>/preferences/member/<member_id>/"
+    ],
+    "title": "GET|PATCH /api/workspaces/<slug>/projects/<project_id>/preferences/member/<member_id>/: get_queryset() fetches the ProjectMember identified by the member_id path segment, with n\u2026",
+    "cwe": "CWE-639",
+    "claim": "get_queryset() fetches the ProjectMember identified by the member_id path segment, with no comparison to request.user, and both patch() and get() use it. A GUEST of the project can read and overwrite another member's (even an admin's) preferences.",
+    "request_shape": "PATCH /api/workspaces/acme/projects/<project_id>/preferences/member/<victim_member_uuid>/  body: {\"filters\": {...}} (GET on the same URL reads it)",
+    "evidence": [
+     {
+      "file": "apps/api/plane/app/views/project/member.py",
+      "quote": "class ProjectMemberPreferenceEndpoint(BaseAPIView):\n    def get_queryset(self, slug, project_id, member_id):\n        return ProjectMember.objects.get(\n            project_id=project_id,\n            member_id=member_id,\n            workspace__slug=slug,\n        )\n\n    @allow_permission([ROLE.ADMIN, ROLE.MEMBER, ROLE.GUEST])\n    def patch(self, request, slug, project_id, member_id):\n        project_member = self.get_queryset(slug, project_id, member_id)",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 2
+   },
+   {
+    "id": "F003",
+    "route_ids": [
+     "POST /api/assets/v2/workspaces/<slug>/projects/<project_id>/<entity_id>/bulk/"
+    ],
+    "title": "POST /api/assets/v2/workspaces/<slug>/projects/<project_id>/<entity_id>/bulk/: The permission is project-scoped, but the asset lookup only filters on workspace__slug, s\u2026",
+    "cwe": "CWE-639",
+    "claim": "The permission is project-scoped, but the asset lookup only filters on workspace__slug, so asset_ids belonging to any other project of the same workspace are fetched and then re-pointed to the caller's project (assets.update(project_id=project_id), save_project_cover, or issue/comment/page/draft ids from entity_id). A project GUEST can hijack or rebind assets of projects they are not a member of.",
+    "request_shape": "POST /api/assets/v2/workspaces/acme/projects/<my_project>/<entity_id>/bulk/  body: {\"asset_ids\": [\"<uuid of an asset owned by another project>\"]}",
+    "evidence": [
+     {
+      "file": "apps/api/plane/app/views/asset/v2.py",
+      "quote": "@allow_permission([ROLE.ADMIN, ROLE.MEMBER, ROLE.GUEST])\ndef post(self, request, slug, project_id, entity_id):\n    asset_ids = request.data.get(\"asset_ids\", [])\n\n    # Check if the asset ids are provided\n    if not asset_ids:\n        return Response({\"error\": \"No asset ids provided.\"}, status=status.HTTP_400_BAD_REQUEST)\n\n    # get the asset id\n    assets = FileAsset.objects.filter(id__in=asset_ids, workspace__slug=slug)",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     },
+     {
+      "file": "apps/api/plane/app/views/asset/v2.py",
+      "quote": "if asset.entity_type == FileAsset.EntityTypeContext.PROJECT_COVER:\n    assets.update(project_id=project_id)\n    [self.save_project_cover(asset, project_id) for asset in assets]\n\nif asset.entity_type == FileAsset.EntityTypeContext.ISSUE_DESCRIPTION:\n    # For some cases, the bulk api is called after the issue is deleted creating\n    # an integrity error\n    try:\n        assets.update(issue_id=entity_id, project_id=project_id)",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 3
+   },
+   {
+    "id": "F004",
+    "route_ids": [
+     "PATCH /api/workspaces/<slug>/projects/<pk>/"
+    ],
+    "title": "PATCH /api/workspaces/<slug>/projects/<pk>/: is_workspace_admin is evaluated against the slug workspace, but the project is loaded wit\u2026",
+    "cwe": "CWE-639",
+    "claim": "is_workspace_admin is evaluated against the slug workspace, but the project is loaded with an unscoped Project.objects.get(pk=pk). An admin of workspace A can therefore PATCH a project UUID belonging to workspace B (the serializer is even given A's workspace_id as context), because the only project check is ProjectMember on project_id=pk which is bypassed by the workspace-admin branch.",
+    "request_shape": "PATCH /api/workspaces/my-workspace/projects/<uuid of a project in another workspace>/  body: {\"name\": \"pwned\"}  (caller is admin of my-workspace)",
+    "evidence": [
+     {
+      "file": "apps/api/plane/app/views/project/base.py",
+      "quote": "def partial_update(self, request, slug, pk=None):\n    # try:\n    is_workspace_admin = WorkspaceMember.objects.filter(\n        member=request.user,\n        workspace__slug=slug,\n        is_active=True,\n        role=ROLE.ADMIN.value,\n    ).exists()\n\n    is_project_admin = ProjectMember.objects.filter(\n        member=request.user,\n        workspace__slug=slug,\n        project_id=pk,\n        role=ROLE.ADMIN.value,\n        is_active=True,\n    ).exists()\n\n    # Return error for if the user is neither workspace admin nor project admin\n    if not is_project_admin and not is_workspace_admin:\n        return Response(\n            {\"error\": \"You don't have the required permissions.\"},\n            status=status.HTTP_403_FORBIDDEN,\n        )\n\n    workspace = Workspace.objects.get(slug=slug)\n\n    project = Project.objects.get(pk=pk)",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 4
+   },
+   {
+    "id": "F005",
+    "route_ids": [
+     "DELETE /api/assets/v2/workspaces/<slug>/<asset_id>/"
+    ],
+    "title": "DELETE /api/assets/v2/workspaces/<slug>/<asset_id>/: The workspace-level permission decorator explicitly admits ROLE.GUEST, and the asset is f\u2026",
+    "cwe": "CWE-863",
+    "claim": "The workspace-level permission decorator explicitly admits ROLE.GUEST, and the asset is fetched by id + workspace slug only, so a guest can soft-delete any FileAsset in the workspace (issue attachments of projects they cannot see, workspace logo, another user's avatar). entity_asset_delete then clears the owning user's avatar/cover or workspace logo reference.",
+    "request_shape": "DELETE /api/assets/v2/workspaces/acme/<asset_uuid>/  (same class also exposes PATCH and GET on that path)",
+    "evidence": [
+     {
+      "file": "apps/api/plane/app/views/asset/v2.py",
+      "quote": "@allow_permission([ROLE.ADMIN, ROLE.MEMBER, ROLE.GUEST], level=\"WORKSPACE\")\ndef delete(self, request, slug, asset_id):\n    asset = FileAsset.objects.get(id=asset_id, workspace__slug=slug)\n    asset.is_deleted = True\n    asset.deleted_at = timezone.now()\n    # get the entity and save the asset id for the request field\n    self.entity_asset_delete(entity_type=asset.entity_type, asset=asset, request=request)\n    asset.save(update_fields=[\"is_deleted\", \"deleted_at\"])\n    return Response(status=status.HTTP_204_NO_CONTENT)",
+      "line_start": 402,
+      "line_end": 410,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 5
+   },
+   {
+    "id": "F006",
+    "route_ids": [
+     "GET /api/assets/v2/workspaces/<slug>/download/<asset_id>/"
+    ],
+    "title": "GET /api/assets/v2/workspaces/<slug>/download/<asset_id>/: Any workspace member, including a GUEST, can fetch a presigned download URL for any uploa\u2026",
+    "cwe": "CWE-862",
+    "claim": "Any workspace member, including a GUEST, can fetch a presigned download URL for any uploaded FileAsset of the workspace. Since assets of every project (issue attachments, descriptions, comments) live in the same workspace, a guest of one project can download files from projects they are not a member of.",
+    "request_shape": "GET /api/assets/v2/workspaces/acme/download/<asset_uuid>/",
+    "evidence": [
+     {
+      "file": "apps/api/plane/app/views/asset/v2.py",
+      "quote": "class WorkspaceAssetDownloadEndpoint(BaseAPIView):\n    \"\"\"Endpoint to generate a download link for an asset with content-disposition=attachment.\"\"\"\n\n    @allow_permission([ROLE.ADMIN, ROLE.MEMBER, ROLE.GUEST], level=\"WORKSPACE\")\n    def get(self, request, slug, asset_id):\n        try:\n            asset = FileAsset.objects.get(\n                id=asset_id,\n                workspace__slug=slug,\n                is_uploaded=True,\n            )",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 6
+   },
+   {
+    "id": "F007",
+    "route_ids": [
+     "POST /api/assets/v2/workspaces/<slug>/restore/<asset_id>/"
+    ],
+    "title": "POST /api/assets/v2/workspaces/<slug>/restore/<asset_id>/: Restore uses FileAsset.all_objects (including soft-deleted rows) by id + workspace under \u2026",
+    "cwe": "CWE-862",
+    "claim": "Restore uses FileAsset.all_objects (including soft-deleted rows) by id + workspace under a guest-allowed workspace permission. A guest can resurrect assets an admin deliberately deleted, e.g. attachments of another project or a removed avatar/logo.",
+    "request_shape": "POST /api/assets/v2/workspaces/acme/restore/<deleted_asset_uuid>/",
+    "evidence": [
+     {
+      "file": "apps/api/plane/app/views/asset/v2.py",
+      "quote": "class AssetRestoreEndpoint(BaseAPIView):\n    \"\"\"Endpoint to restore a deleted assets.\"\"\"\n\n    @allow_permission([ROLE.ADMIN, ROLE.MEMBER, ROLE.GUEST], level=\"WORKSPACE\")\n    def post(self, request, slug, asset_id):\n        asset = FileAsset.all_objects.get(id=asset_id, workspace__slug=slug)\n        asset.is_deleted = False\n        asset.deleted_at = None\n        asset.save(update_fields=[\"is_deleted\", \"deleted_at\"])\n        return Response(status=status.HTTP_204_NO_CONTENT)",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 7
+   },
+   {
+    "id": "F008",
+    "route_ids": [
+     "POST /api/workspaces/<slug>/draft-to-issue/<draft_id>/"
+    ],
+    "title": "POST /api/workspaces/<slug>/draft-to-issue/<draft_id>/: Unlike list/retrieve/partial_update, which filter by created_by=request.user, create_draf\u2026",
+    "cwe": "CWE-639",
+    "claim": "Unlike list/retrieve/partial_update, which filter by created_by=request.user, create_draft_to_issue takes any draft id from the workspace-wide get_queryset. A MEMBER can convert another user's private draft into a project issue and read its name/description back in the response.",
+    "request_shape": "POST /api/workspaces/acme/draft-to-issue/<victim_draft_uuid>/  body: issue payload",
+    "evidence": [
+     {
+      "file": "apps/api/plane/app/views/workspace/draft.py",
+      "quote": "@allow_permission(allowed_roles=[ROLE.ADMIN, ROLE.MEMBER], level=\"WORKSPACE\")\ndef create_draft_to_issue(self, request, slug, draft_id):\n    draft_issue = self.get_queryset().filter(pk=draft_id).first()",
+      "line_start": 205,
+      "line_end": 207,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 8
+   },
+   {
+    "id": "F009",
+    "route_ids": [
+     "DELETE /api/workspaces/<slug>/invitations/<pk>/"
+    ],
+    "title": "DELETE /api/workspaces/<slug>/invitations/<pk>/: The viewset is protected only by WorkSpaceAdminPermission, which admits role 15 (MEMBER) \u2026",
+    "cwe": "CWE-863",
+    "claim": "The viewset is protected only by WorkSpaceAdminPermission, which admits role 15 (MEMBER) as well as 20, and destroy() deletes the invite identified by pk with no ownership or role check. A plain member can cancel invitations that an admin created (create() itself enforces role limits, destroy() does not).",
+    "request_shape": "DELETE /api/workspaces/acme/invitations/<invite_uuid>/  as a MEMBER (role 15)",
+    "evidence": [
+     {
+      "file": "apps/api/plane/app/views/workspace/invite.py",
+      "quote": "def destroy(self, request, slug, pk):\n    workspace_member_invite = WorkspaceMemberInvite.objects.get(pk=pk, workspace__slug=slug)\n    workspace_member_invite.delete()\n    return Response(status=status.HTTP_204_NO_CONTENT)",
+      "line_start": 144,
+      "line_end": 147,
+      "verified": true
+     },
+     {
+      "file": "apps/api/plane/app/views/workspace/invite.py",
+      "quote": "permission_classes = [WorkSpaceAdminPermission]",
+      "line_start": 43,
+      "line_end": 43,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 9
+   },
+   {
+    "id": "F010",
+    "route_ids": [
+     "POST /api/workspaces/<slug>/export-issues/ (ExportIssuesEndpoint; url pattern not present in the excerpts)"
+    ],
+    "title": "POST /api/workspaces/<slug>/export-issues/ (ExportIssuesEndpoint; url pattern not present in the excerpts): The endpoint only requires workspace ADMIN/MEMBER, and project ids supplied by the client\u2026",
+    "cwe": "CWE-639",
+    "claim": "The endpoint only requires workspace ADMIN/MEMBER, and project ids supplied by the client are passed straight to the exporter task. The membership filter is applied only in the 'not project_ids' fallback, so a member who is not in a project (e.g. a SECRET project) can still export its issues; GET also lists every export of the workspace, exposing other users' presigned archive URLs.",
+    "request_shape": "POST /api/workspaces/acme/export-issues/  body: {\"provider\": \"csv\", \"project\": [\"<uuid of a project I am not a member of>\"]}",
+    "evidence": [
+     {
+      "file": "apps/api/plane/app/views/exporter/base.py",
+      "quote": "@allow_permission(allowed_roles=[ROLE.ADMIN, ROLE.MEMBER], level=\"WORKSPACE\")\ndef post(self, request, slug):\n    # Get the workspace\n    workspace = Workspace.objects.get(slug=slug)\n\n    provider = request.data.get(\"provider\", False)\n    multiple = request.data.get(\"multiple\", False)\n    project_ids = request.data.get(\"project\", [])",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     },
+     {
+      "file": "apps/api/plane/app/views/exporter/base.py",
+      "quote": "issue_export_task.delay(\n    provider=exporter.provider,\n    workspace_id=workspace.id,\n    project_ids=project_ids,",
+      "line_start": 49,
+      "line_end": 52,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 10
+   },
+   {
+    "id": "F011",
+    "route_ids": [
+     "DELETE /api/instances/admins/<pk>/"
+    ],
+    "title": "DELETE /api/instances/admins/<pk>/: InstanceAdminPermission only requires role >= 15, and delete() removes any InstanceAdmin \u2026",
+    "cwe": "CWE-863",
+    "claim": "InstanceAdminPermission only requires role >= 15, and delete() removes any InstanceAdmin row of the instance by pk - including the role 20 owner - with no check that the target's role is not higher than the caller's and no protection for the last admin.",
+    "request_shape": "DELETE /api/instances/admins/<uuid of the role-20 owner>  as a role-15 instance admin",
+    "evidence": [
+     {
+      "file": "apps/api/plane/license/api/views/admin.py",
+      "quote": "@invalidate_cache(path=\"/api/instances/\", user=False)\ndef delete(self, request, pk):\n    instance = Instance.objects.first()\n    InstanceAdmin.objects.filter(instance=instance, pk=pk).delete()\n    return Response(status=status.HTTP_204_NO_CONTENT)",
+      "line_start": 82,
+      "line_end": 86,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 11
+   },
+   {
+    "id": "F012",
+    "route_ids": [
+     "POST /api/instances/admins/"
+    ],
+    "title": "POST /api/instances/admins/: Role is taken from the request body (default 20) and written to InstanceAdmin without com\u2026",
+    "cwe": "CWE-863",
+    "claim": "Role is taken from the request body (default 20) and written to InstanceAdmin without comparing it to the caller's role. A role-15 instance admin can create a role-20 admin, i.e. escalate above their own privilege.",
+    "request_shape": "POST /api/instances/admins/  body: {\"email\": \"attacker@example.com\", \"role\": 20}  as a role-15 instance admin",
+    "evidence": [
+     {
+      "file": "apps/api/plane/license/api/views/admin.py",
+      "quote": "def post(self, request):\n    email = request.data.get(\"email\", False)\n    role = request.data.get(\"role\", 20)",
+      "line_start": 49,
+      "line_end": 51,
+      "verified": true
+     },
+     {
+      "file": "apps/api/plane/license/api/views/admin.py",
+      "quote": "instance_admin = InstanceAdmin.objects.create(instance=instance, user=user, role=role)\nserializer = InstanceAdminSerializer(instance_admin)",
+      "line_start": 66,
+      "line_end": 67,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 12
+   }
+  ],
+  "ledger": {
+   "total": 0,
+   "cleared": 0,
+   "flagged": 0,
+   "unsure": 0,
+   "missing": 0
+  },
+  "calls": [
+   {
+    "label": "single",
+    "model": "subq-savant-latest",
+    "response_id": "resp_01a28633cc507048b1a81ba9560d2dc9",
+    "input_tokens": 128995,
+    "cached_tokens": 0,
+    "output_tokens": 31662,
+    "reasoning_tokens": 27231,
+    "latency_s": 394.1720000000205,
+    "cost_usd": 0.0287305,
+    "ok": true,
+    "error": null
+   }
+  ],
+  "cost_usd": 0.02873,
+  "wall_s": 402.73,
+  "status": "ok",
+  "error": null
+ }
+}

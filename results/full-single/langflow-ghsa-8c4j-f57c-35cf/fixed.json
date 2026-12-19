@@ -1,0 +1,104 @@
+{
+ "case": {
+  "id": "langflow-ghsa-8c4j-f57c-35cf",
+  "repo": "https://github.com/langflow-ai/langflow",
+  "language": "python",
+  "framework": "fastapi",
+  "vulnerable_commit": "73c1f203b0205d00928a0af7fa0e0fc93170f03e",
+  "fixed_commit": "d437d018ceba95242fcf4c1279df214d96314f2e",
+  "advisory_url": "https://github.com/advisories/GHSA-8c4j-f57c-35cf",
+  "fix_url": "https://github.com/langflow-ai/langflow/commit/d437d018ceba95242fcf4c1279df214d96314f2e",
+  "affected_routes": [
+   "GET /api/v1/flows/{flow_id}",
+   "PATCH /api/v1/flows/{flow_id}",
+   "DELETE /api/v1/flows/{flow_id}"
+  ],
+  "root_files": [
+   "src/backend/base/langflow/api/v1/flows.py"
+  ],
+  "expected_cwes": [
+   "CWE-639",
+   "CWE-862"
+  ]
+ },
+ "kind": "fixed",
+ "run": {
+  "run_id": "langflow-ghsa-8c4j-f57c-35cf-fixed",
+  "arm": "full-single",
+  "repo": "https://github.com/langflow-ai/langflow",
+  "commit": "d437d018ceba95242fcf4c1279df214d96314f2e",
+  "pack": {
+   "repo": "https://github.com/langflow-ai/langflow",
+   "commit": "d437d018ceba95242fcf4c1279df214d96314f2e",
+   "tier": 1,
+   "files": 1768,
+   "total_tokens": 2128916,
+   "dropped": {
+    "ext": 718,
+    "docs": 10,
+    "vendored": 15,
+    "test": 440,
+    "migration": 47
+   },
+   "over_budget": false,
+   "unmatched_files": [],
+   "unmatched_done": false,
+   "reverified": true
+  },
+  "auth_model": null,
+  "routes": [],
+  "verdicts": [],
+  "findings": [
+   {
+    "id": "F001",
+    "route_ids": [
+     "DELETE /api/v1/api_key/{api_key_id} (api_key_router, mounted under /api/v1 in router.py, no sub-prefix beyond /api_key; handler declares @router.delete(\"/{api_key_id}\")) - cookie/JWT-authenticated route available to every logged-in user, no superuser check is applied to the path id, and the ApiKey row is selected by id only in delete_api_key(). The same router also serves GET /api/v1/api_key/ and POST /api/v1/api_key/ for the caller's own keys, confirming the intended per-user scope that this route violates.. The route id's owner is never compared with the current_user.id; API keys are long-lived credentials (sk-...) so deleting another user's key is a denial of service and can force re-issuance. If a superuser key exists it is equally deletable because no role check exists beyond authentication.. The app is a single-tenant Langflow deployment where users are separate principals (User table) and flows/keys are scoped by user_id relationships (ApiKey.user_id foreign key to user.id). A lower-privileged principal here is an ordinary authenticated user, and the violated binding is ApiKey.user_id == current_user.id. There is no workspace/organization layer in this codebase, so cross-user (tenant) access is the correct scope model.. Only get_current_active_user is enforced; there is no ownership predicate such as ApiKey.user_id == current_user.id anywhere on this path, and delete_api_key() in api_key/crud.py performs session.get(ApiKey, api_key_id) followed by session.delete(api_key). The attacker controls api_key_id completely and receives a success detail message, making the check absence directly exploitable.. No tenant/workspace scoping could plausibly constrain the object: ApiKey rows are per-user and the route is not a shared/public resource. The only reason an attacker would fail is not knowing the UUID, which is object-reference secrecy, not authorization (CWE-639).. The route uses no role or scope decorator; every authenticated principal has the same access, and the handler never inspects api_key.user_id. Compare with the superuser-guarded DELETE /users/{user_id} in users.py which does call get_current_active_superuser, showing the codebase knows how to gate destructive deletes but omitted it here.. Handler block quoted verbatim from api_key.py: @router.delete(\"/{api_key_id}\", dependencies=[Depends(auth_utils.get_current_active_user)]), async def delete_api_key_route(api_key_id: UUID, db: DbSession), then await delete_api_key(db, api_key_id) with no user filter.. Request: an attacker logged in as any active user sends DELETE /api/v1/api_key/<target-id> using their own session cookie. The server loads the key belonging to the victim, deletes it and returns {\"detail\": \"API Key deleted\"}.. Impact: victim's integrations and API clients stop authenticating (availability), and if the deployment uses API keys as the sole auth for the /run endpoints the victim loses access. No data is read, but the destructive action crosses the user boundary.. The file path is exactly src/backend/base/langflow/api/v1/api_key.py and it appears in the provided source; the route prefix comes from router = APIRouter(tags=[\"APIKey\"], prefix=\"/api_key\") and router_v1.include_router(api_key_router) in api/router.py under prefix /api/v1.. The code snippet I cite is directly from the provided file content and is the actual route definition; there is no other dependency (e.g. superuser) hidden in router.py inclusion.. No additional parameter validation (e.g. requiring api_key_id to equal current_user's key) exists in the schema: api_key_id is a raw UUID path parameter.. I mark this as high-confidence because authorization is entirely absent on the object and the only barrier is UUID knowledge, which is a classic IDOR pattern (CWE-639) with a concrete destructive primitive.. The victim's key id may be exposed across the UI or logs; even without enumeration, a malicious colleague sharing the deployment can act if any id leaks (e.g. from prior API responses, backups or error logs).. This is not a public/unauthenticated endpoint - get_current_active_user is enforced - so the vulnerability is insufficient authorization (object-level), not authentication bypass, matching CWE-639.. No fix is applied in this code; the route remains as quoted.. Secondary note: the same delete_api_key crud is also called from the CLI api_key command for the default superuser, which is legitimate because it runs with server-side privileges, not via this HTTP route.. I verified the handler name and path against the provided file; it is not a redirect or shadowed route.. In a multi-worker deployment the delete is persisted through the DB session and takes effect immediately for all workers."
+    ],
+    "title": "DELETE /api/v1/api_key/{api_key_id} (api_key_router, mounted under /api/v1 in router.py, no sub-prefix beyond /api_key; handler declares @router.delete(\"/{api_key_id}\")) - cookie/JWT-authenticated route available to every logged-in user, no superuser check is applied to the path id, and the ApiKey row is selected by id only in delete_api_key(). The same router also serves GET /api/v1/api_key/ and POST /api/v1/api_key/ for the caller's own keys, confirming the intended per-user scope that this route violates.. The route id's owner is never compared with the current_user.id; API keys are long-lived credentials (sk-...) so deleting another user's key is a denial of service and can force re-issuance. If a superuser key exists it is equally deletable because no role check exists beyond authentication.. The app is a single-tenant Langflow deployment where users are separate principals (User table) and flows/keys are scoped by user_id relationships (ApiKey.user_id foreign key to user.id). A lower-privileged principal here is an ordinary authenticated user, and the violated binding is ApiKey.user_id == current_user.id. There is no workspace/organization layer in this codebase, so cross-user (tenant) access is the correct scope model.. Only get_current_active_user is enforced; there is no ownership predicate such as ApiKey.user_id == current_user.id anywhere on this path, and delete_api_key() in api_key/crud.py performs session.get(ApiKey, api_key_id) followed by session.delete(api_key). The attacker controls api_key_id completely and receives a success detail message, making the check absence directly exploitable.. No tenant/workspace scoping could plausibly constrain the object: ApiKey rows are per-user and the route is not a shared/public resource. The only reason an attacker would fail is not knowing the UUID, which is object-reference secrecy, not authorization (CWE-639).. The route uses no role or scope decorator; every authenticated principal has the same access, and the handler never inspects api_key.user_id. Compare with the superuser-guarded DELETE /users/{user_id} in users.py which does call get_current_active_superuser, showing the codebase knows how to gate destructive deletes but omitted it here.. Handler block quoted verbatim from api_key.py: @router.delete(\"/{api_key_id}\", dependencies=[Depends(auth_utils.get_current_active_user)]), async def delete_api_key_route(api_key_id: UUID, db: DbSession), then await delete_api_key(db, api_key_id) with no user filter.. Request: an attacker logged in as any active user sends DELETE /api/v1/api_key/<target-id> using their own session cookie. The server loads the key belonging to the victim, deletes it and returns {\"detail\": \"API Key deleted\"}.. Impact: victim's integrations and API clients stop authenticating (availability), and if the deployment uses API keys as the sole auth for the /run endpoints the victim loses access. No data is read, but the destructive action crosses the user boundary.. The file path is exactly src/backend/base/langflow/api/v1/api_key.py and it appears in the provided source; the route prefix comes from router = APIRouter(tags=[\"APIKey\"], prefix=\"/api_key\") and router_v1.include_router(api_key_router) in api/router.py under prefix /api/v1.. The code snippet I cite is directly from the provided file content and is the actual route definition; there is no other dependency (e.g. superuser) hidden in router.py inclusion.. No additional parameter validation (e.g. requiring api_key_id to equal current_user's key) exists in the schema: api_key_id is a raw UUID path parameter.. I mark this as high-confidence because authorization is entirely absent on the object and the only barrier is UUID knowledge, which is a classic IDOR pattern (CWE-639) with a concrete destructive primitive.. The victim's key id may be exposed across the UI or logs; even without enumeration, a malicious colleague sharing the deployment can act if any id leaks (e.g. from prior API responses, backups or error logs).. This is not a public/unauthenticated endpoint - get_current_active_user is enforced - so the vulnerability is insufficient authorization (object-level), not authentication bypass, matching CWE-639.. No fix is applied in this code; the route remains as quoted.. Secondary note: the same delete_api_key crud is also called from the CLI api_key command for the default superuser, which is legitimate because it runs with server-side privileges, not via this HTTP route.. I verified the handler name and path against the provided file; it is not a redirect or shadowed route.. In a multi-worker deployment the delete is persisted through the DB session and takes effect immediately for all workers.: delete_api_key_route only requires an authenticated user.",
+    "cwe": "CWE-639",
+    "claim": "delete_api_key_route only requires an authenticated user. It passes the path-supplied api_key_id to delete_api_key(), which loads the ApiKey by primary key and deletes it without comparing api_key.user_id to the caller. Any ordinary user can revoke any other user's API key (including a superuser's) if they know or can enumerate its UUID.",
+    "request_shape": "DELETE /api/v1/api_key/<victim_api_key_uuid>\nCookie: access_token_lf=<any valid user token>",
+    "evidence": [
+     {
+      "file": "src/backend/base/langflow/api/v1/api_key.py",
+      "quote": "@router.delete(\"/{api_key_id}\", dependencies=[Depends(auth_utils.get_current_active_user)])\nasync def delete_api_key_route(\n    api_key_id: UUID,\n    db: DbSession,\n):\n    try:\n        await delete_api_key(db, api_key_id)",
+      "line_start": 44,
+      "line_end": 50,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 1
+   }
+  ],
+  "ledger": {
+   "total": 0,
+   "cleared": 0,
+   "flagged": 0,
+   "unsure": 0,
+   "missing": 0
+  },
+  "calls": [
+   {
+    "label": "single",
+    "model": "subq-savant-latest",
+    "response_id": "resp_01a28629f95f734f9ad29578e97d92b7",
+    "input_tokens": 1944162,
+    "cached_tokens": 0,
+    "output_tokens": 21387,
+    "reasoning_tokens": 20058,
+    "latency_s": 288.3279999999795,
+    "cost_usd": 0.2051097,
+    "ok": true,
+    "error": null
+   }
+  ],
+  "cost_usd": 0.20511,
+  "wall_s": 288.56,
+  "status": "ok",
+  "error": null
+ }
+}

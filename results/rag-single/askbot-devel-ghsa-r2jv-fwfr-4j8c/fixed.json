@@ -1,0 +1,178 @@
+{
+ "case": {
+  "id": "askbot-devel-ghsa-r2jv-fwfr-4j8c",
+  "repo": "https://github.com/askbot/askbot-devel",
+  "language": "python",
+  "framework": "django",
+  "vulnerable_commit": "ffae1aee7db8d4c909a412aa763d41f08853a8fa",
+  "fixed_commit": "3da3d75f35204aa71633c7a315327ba39cb6295d",
+  "advisory_url": "https://github.com/askbot/askbot-devel/security/advisories/GHSA-r2jv-fwfr-4j8c",
+  "fix_url": "https://github.com/askbot/askbot-devel/commit/3da3d75f35204aa71633c7a315327ba39cb6295d",
+  "affected_routes": [
+   "POST /avatar/upload/<user_id>/",
+   "POST /avatar/set-primary/<user_id>/",
+   "GET /avatar/list/<user_id>/",
+   "POST /avatar/enable-gravatar/<user_id>/",
+   "POST /avatar/enable-default-avatar/<user_id>/"
+  ],
+  "root_files": [
+   "askbot/views/avatar_views.py",
+   "askbot/urls.py"
+  ],
+  "expected_cwes": [
+   "CWE-639"
+  ]
+ },
+ "kind": "fixed",
+ "run": {
+  "run_id": "askbot-devel-ghsa-r2jv-fwfr-4j8c-fixed",
+  "arm": "rag-single",
+  "repo": "https://github.com/askbot/askbot-devel",
+  "commit": "3da3d75f35204aa71633c7a315327ba39cb6295d",
+  "pack": {
+   "repo": "https://github.com/askbot/askbot-devel",
+   "commit": "3da3d75f35204aa71633c7a315327ba39cb6295d",
+   "tier": 1,
+   "files": 458,
+   "total_tokens": 843993,
+   "dropped": {
+    "symlink": 1,
+    "ext": 1522,
+    "migration": 33,
+    "test": 39,
+    "docs": 1,
+    "vendored": 401
+   },
+   "over_budget": false,
+   "unmatched_files": [],
+   "unmatched_done": false
+  },
+  "auth_model": null,
+  "routes": [],
+  "verdicts": [],
+  "findings": [
+   {
+    "id": "F001",
+    "route_ids": [
+     "POST /share-question-with-group/"
+    ],
+    "title": "POST /share-question-with-group/: The view only carries @csrf.csrf_protect; it never checks that the caller is authenticate\u2026",
+    "cwe": "CWE-862",
+    "claim": "The view only carries @csrf.csrf_protect; it never checks that the caller is authenticated or entitled to the thread. A low-privileged (or anonymous) caller can post any thread_id and any group name: when the name equals GLOBAL_GROUP_NAME the thread is made public recursively, otherwise it is added to that group recursively. That turns a private/group-restricted question into one readable by groups of the attacker's choosing. The notification code runs only after the membership change and its exception is swallowed, so the access change is already done.",
+    "request_shape": "POST /share-question-with-group/ with a valid CSRF token and body thread_id=<victim thread id>&recipient_name=<target group name (or the global group name)>",
+    "evidence": [
+     {
+      "file": "askbot/views/commands.py",
+      "quote": "@csrf.csrf_protect\ndef share_question_with_group(request):\n    form = forms.ShareQuestionForm(request.POST)\n    try:\n        if form.is_valid():\n\n            thread_id = form.cleaned_data['thread_id']\n            group_name = form.cleaned_data['recipient_name']\n\n            thread = models.Thread.objects.get(id=thread_id)\n            question_post = thread._question_post()\n\n            #get notif set before\n            sets1 = question_post.get_notify_sets(\n                                    mentioned_users=list(),\n                                    exclude_list=[request.user,]\n                                )\n\n            #share the post\n            if group_name == askbot_settings.GLOBAL_GROUP_NAME:\n                thread.make_public(recursive=True)\n            else:\n                group = models.Group.objects.get(name=group_name)\n                thread.add_to_groups((group,), recursive=True)",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 1
+   },
+   {
+    "id": "F002",
+    "route_ids": [
+     "POST /share-question-with-user/"
+    ],
+    "title": "POST /share-question-with-user/: Like the group variant, this view has no authorization beyond CSRF: thread_id and usernam\u2026",
+    "cwe": "CWE-639",
+    "claim": "Like the group variant, this view has no authorization beyond CSRF: thread_id and username come straight from the form and the thread is added to that user's personal group. Any authenticated caller can share a private thread with themselves (their own username) to gain read access they never had, or push a thread into another user's inbox; there is no ownership, group-membership or can_see/can_share assertion on the thread.",
+    "request_shape": "POST /share-question-with-user/ with CSRF token and body thread_id=<any thread id>&recipient_name=<own or other username>",
+    "evidence": [
+     {
+      "file": "askbot/views/commands.py",
+      "quote": "@csrf.csrf_protect\ndef share_question_with_user(request):\n    form = forms.ShareQuestionForm(request.POST)\n    try:\n        if form.is_valid():\n\n            thread_id = form.cleaned_data['thread_id']\n            username = form.cleaned_data['recipient_name']\n\n            thread = models.Thread.objects.get(id=thread_id)\n            user = models.User.objects.get(username=username)\n            group = user.get_personal_group()\n            thread.add_to_groups([group], recursive=True)",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 2
+   },
+   {
+    "id": "F003",
+    "route_ids": [
+     "POST /avatar/set-primary/<user_id>/"
+    ],
+    "title": "POST /avatar/set-primary/<user_id>/: admin_or_owner_required only binds the caller to the user_id in the URL (administrator or\u2026",
+    "cwe": "CWE-639",
+    "claim": "admin_or_owner_required only binds the caller to the user_id in the URL (administrator or profile owner), but the avatar id submitted in the 'choice' field is loaded with Avatar.objects.get(id=...) and is never scoped to that user. An ordinary authenticated user can therefore set primary=True on an Avatar record that belongs to a different account (and flip the profile owner's avatar_type) - a classic object-id IDOR, unless PrimaryAvatarForm re-validates the id (its code is not shown; the view itself does no ownership check).",
+    "request_shape": "POST /avatar/set-primary/<own user id>/ with choice=<avatar id belonging to another user>",
+    "evidence": [
+     {
+      "file": "askbot/views/avatar_views.py",
+      "quote": "@admin_or_owner_required\ndef set_primary(request, user_id=None, extra_context=None, avatar_size=128):\n    \"\"\"changes default uploaded avatar\"\"\"\n    user = get_object_or_404(User, pk=user_id)\n\n    if request.method == \"POST\":\n        updated = False\n        form = PrimaryAvatarForm(\n                        request.POST,\n                        user=user,\n                        avatars=user.avatar_set.all()\n                    )\n        if 'choice' in request.POST and form.is_valid():\n            avatar = Avatar.objects.get(id=form.cleaned_data['choice'])\n            avatar.primary = True\n            avatar.save()\n            avatar_updated.send(sender=Avatar, user=request.user, avatar=avatar)\n            user.avatar_type = 'a'\n            user.clear_avatar_urls()\n            user.save()",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 3
+   },
+   {
+    "id": "F004",
+    "route_ids": [
+     "POST /convert-post/ (comment<->answer conversion; caller of User.assert_can_convert_post)"
+    ],
+    "title": "POST /convert-post/ (comment<->answer conversion; caller of User.assert_can_convert_post): assert_can_convert_post accepts a post argument but never forwards it: _assert_user_can i\u2026",
+    "cwe": "CWE-863",
+    "claim": "assert_can_convert_post accepts a post argument but never forwards it: _assert_user_can is called with user, action_display, owner_can and blocked_user_cannot only. Inside _assert_user_can the owner branch is guarded by `post and owner_can ...`, so it is skipped when post is None; for an ordinary authenticated user none of the remaining branches match and control reaches `else: return`, i.e. the assertion passes. Despite the docstring ('only owners, moderators or admins can convert posts'), a regular user can convert any comment/answer, including one they do not own.",
+    "request_shape": "POST conversion request (comment -> answer or answer -> comment) with an arbitrary post/comment id, sent as a normal authenticated user",
+    "evidence": [
+     {
+      "file": "askbot/models/__init__.py",
+      "quote": "def user_assert_can_convert_post(self, post=None):\n    \"\"\"raises exceptions.PermissionDenied if user is not allowed to convert the\n    post to another type (comment -> answer, answer -> comment)\n\n    only owners, moderators or admins can convert posts\n    \"\"\"\n    _assert_user_can(\n        user=self,\n        action_display=_('repost items'),\n        owner_can=True,\n        blocked_user_cannot=True,\n    )",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 4
+   }
+  ],
+  "ledger": {
+   "total": 0,
+   "cleared": 0,
+   "flagged": 0,
+   "unsure": 0,
+   "missing": 0
+  },
+  "calls": [
+   {
+    "label": "single",
+    "model": "subq-savant-latest",
+    "response_id": "resp_01a28b40dcb47276bb3d50bfbbf3a97b",
+    "input_tokens": 127914,
+    "cached_tokens": 0,
+    "output_tokens": 19519,
+    "reasoning_tokens": 17837,
+    "latency_s": 234.15700000000652,
+    "cost_usd": 0.022550900000000002,
+    "ok": true,
+    "error": null
+   }
+  ],
+  "cost_usd": 0.022551,
+  "wall_s": 245.06,
+  "status": "ok",
+  "error": null
+ }
+}

@@ -1,0 +1,2084 @@
+{
+ "case": {
+  "id": "aegra-aegra-ghsa-m98r-6667-4wq7",
+  "repo": "https://github.com/aegra/aegra",
+  "language": "python",
+  "framework": "fastapi",
+  "vulnerable_commit": "d7d80c850010a9c5a3d2be59254c19b9eb0e25dd",
+  "fixed_commit": "e1b2042254fd49072ca281bc35b3f2a3bed74b31",
+  "advisory_url": "https://github.com/advisories/GHSA-m98r-6667-4wq7",
+  "fix_url": "https://github.com/aegra/aegra/commit/e1b2042254fd49072ca281bc35b3f2a3bed74b31",
+  "affected_routes": [
+   "POST /threads/{thread_id}/runs",
+   "POST /threads/{thread_id}/runs/stream",
+   "POST /threads/{thread_id}/runs/wait"
+  ],
+  "root_files": [
+   "libs/aegra-api/src/aegra_api/api/runs.py"
+  ],
+  "expected_cwes": [
+   "CWE-639",
+   "CWE-285"
+  ]
+ },
+ "kind": "vuln",
+ "run": {
+  "run_id": "aegra-aegra-ghsa-m98r-6667-4wq7-vuln",
+  "arm": "full-fork",
+  "repo": "https://github.com/aegra/aegra",
+  "commit": "d7d80c850010a9c5a3d2be59254c19b9eb0e25dd",
+  "pack": {
+   "repo": "https://github.com/aegra/aegra",
+   "commit": "d7d80c850010a9c5a3d2be59254c19b9eb0e25dd",
+   "tier": 1,
+   "files": 90,
+   "total_tokens": 115018,
+   "dropped": {
+    "ext": 89,
+    "docs": 29,
+    "migration": 9,
+    "test": 157,
+    "vendored": 1
+   },
+   "over_budget": false,
+   "unmatched_files": [],
+   "unmatched_done": false,
+   "reverified": true
+  },
+  "auth_model": {
+   "principals": [
+    "anonymous: when no auth handler is configured the noop backend returns identity \"anonymous\" with is_authenticated=True and no permissions (LangGraphAuthBackend.authenticate)",
+    "authenticated user: any identity returned by the pluggable auth.py handler (User model, extra fields allowed)",
+    "permission-bearing user: user.permissions list consumed by require_permission(permission)",
+    "system: pseudo-principal represented by user_id == \"system\", owner of the default assistants auto-created per graph",
+    "custom auth principal: API key / service / JWT caller, but only as whatever identity+fields the custom auth handler returns; nothing is built in"
+   ],
+   "roles": [
+    "No concrete role names are defined in the code; the only role-like concept is the free-form `permissions: list[str]` on User, checked by require_permission(permission)",
+    "`system` is a reserved owner value (user_id == \"system\"), not a role",
+    "Authorization handlers are keyed by resource/action strings (e.g. threads.create_run, assistants.search, store.put, runs.delete) via @auth.on.<resource>.<action>"
+   ],
+   "ownership": "Every persisted record carries a plain `user_id` text column (Assistant, Thread, Run in core/orm.py) and endpoints compare it with user.identity: threads and runs are selected/updated/deleted only with `.where(... user_id == user.identity)`, assistants are visible when `user_id == user_identity` OR `user_id == \"system\"` (the pseudo-owner of the default assistants created in LangGraphService._ensure_default_assistants), and store entries are forced under `[\"users\", <identity>]` by apply_user_namespace_scoping. Thread creation stamps `metadata[\"owner\"] = user.identity`. There are no organizations, workspaces, ACLs or sharing flags in the core code - tenancy is exactly the user_id column - and custom @auth.on handlers can only add filters/metadata or deny, because handle_event defaults to allow. The discipline breaks in the run-creation path: `_prepare_run` (run_preparation.py) loads the ThreadORM by thread_id alone and the AssistantORM by assistant_id alone, so a caller can attach a run to - and mutate the metadata/status of - another user's thread, and can execute using another user's assistant config, without any owner check.",
+   "guards": [
+    {
+     "name": "auth_dependency / require_auth",
+     "kind": "dependency",
+     "enforces": "Every route on a router declaring dependencies=auth_dependency must authenticate through the configured auth backend; raises 401 when no user is produced.",
+     "evidence": [
+      {
+       "file": "libs/aegra-api/src/aegra_api/core/auth_deps.py",
+       "quote": "auth_dependency = [Depends(require_auth)]",
+       "line_start": 175,
+       "line_end": 175,
+       "verified": true
+      }
+     ]
+    },
+    {
+     "name": "get_current_user",
+     "kind": "dependency",
+     "enforces": "Reads the authenticated user from request.scope (fallback request.user), rejects missing or is_authenticated=False with 401, and normalizes to the User model while preserving extra auth fields.",
+     "evidence": [
+      {
+       "file": "libs/aegra-api/src/aegra_api/core/auth_deps.py",
+       "quote": "user = request.scope.get(\"user\")",
+       "line_start": 153,
+       "line_end": 153,
+       "verified": true
+      }
+     ]
+    },
+    {
+     "name": "require_permission(permission)",
+     "kind": "dependency",
+     "enforces": "Returns a dependency that replies 403 unless the requested permission string is present in user.permissions.",
+     "evidence": [
+      {
+       "file": "libs/aegra-api/src/aegra_api/core/auth_deps.py",
+       "quote": "if permission not in user.permissions:",
+       "line_start": 205,
+       "line_end": 205,
+       "verified": true
+      }
+     ]
+    },
+    {
+     "name": "handle_event",
+     "kind": "helper",
+     "enforces": "Resolves the most specific @auth.on handler for (resource, action) and calls it: no auth instance or no handler means allow; False or AssertionError means 403; dict results become query filters; None/True means allow; other returns mean 500.",
+     "evidence": [
+      {
+       "file": "libs/aegra-api/src/aegra_api/core/auth_handlers.py",
+       "quote": "handler = _get_handler(auth, auth_ctx.resource, auth_ctx.action)",
+       "line_start": 140,
+       "line_end": 140,
+       "verified": true
+      }
+     ]
+    },
+    {
+     "name": "build_auth_context",
+     "kind": "helper",
+     "enforces": "Wraps User, resource and action into AuthContextWrapper so handle_event can dispatch @auth.on.<resource>.<action> handlers; it does not enforce anything itself.",
+     "evidence": [
+      {
+       "file": "libs/aegra-api/src/aegra_api/core/auth_handlers.py",
+       "quote": "return AuthContextWrapper(\n        user=user,\n        resource=resource,\n        action=action,\n    )",
+       "line_start": 243,
+       "line_end": 247,
+       "verified": true
+      }
+     ]
+    },
+    {
+     "name": "apply_user_namespace_scoping",
+     "kind": "helper",
+     "enforces": "Rewrites any store namespace so it starts with [\"users\", <identity>], preventing cross-user store reads/writes/deletes; a namespace already under the caller's prefix is returned untouched.",
+     "evidence": [
+      {
+       "file": "libs/aegra-api/src/aegra_api/api/store.py",
+       "quote": "return [\"users\", user_id] + namespace",
+       "line_start": 248,
+       "line_end": 248,
+       "verified": true
+      }
+     ]
+    },
+    {
+     "name": "_apply_auth_to_routes",
+     "kind": "middleware",
+     "enforces": "At startup, when http.enable_custom_route_auth is true, prepends the auth dependency to every APIRoute of a mounted custom app that does not already carry it; custom routes are unauthenticated when the flag is off (default).",
+     "evidence": [
+      {
+       "file": "libs/aegra-api/src/aegra_api/main.py",
+       "quote": "route.dependencies = auth_deps + existing_deps",
+       "line_start": 223,
+       "line_end": 223,
+       "verified": true
+      }
+     ]
+    },
+    {
+     "name": "owner-scoped ORM predicates (threads/runs)",
+     "kind": "helper",
+     "enforces": "Thread and Run rows are fetched, updated or deleted only with user_id == user.identity, so these endpoints never act on another user's thread/run.",
+     "evidence": [
+      {
+       "file": "libs/aegra-api/src/aegra_api/api/threads.py",
+       "quote": "stmt = select(ThreadORM).where(ThreadORM.thread_id == thread_id, ThreadORM.user_id == user.identity)",
+       "line_start": 310,
+       "line_end": 310,
+       "verified": true
+      }
+     ]
+    },
+    {
+     "name": "assistant visibility predicate (own or system)",
+     "kind": "helper",
+     "enforces": "Assistants are listable/readable by their owner or by anyone for user_id == \"system\" (default graph assistants); update/delete/pin/version-pinning still require ownership.",
+     "evidence": [
+      {
+       "file": "libs/aegra-api/src/aegra_api/services/assistant_service.py",
+       "quote": "stmt = select(AssistantORM).where(or_(AssistantORM.user_id == user_identity, AssistantORM.user_id == \"system\"))",
+       "line_start": 254,
+       "line_end": 254,
+       "verified": true
+      }
+     ]
+    },
+    {
+     "name": "LangGraphAuthBackend.authenticate (noop fallback)",
+     "kind": "middleware",
+     "enforces": "Produces the principal: calls the custom auth handler, or when none is configured returns an anonymous user that is_authenticated=True with empty permissions; permissions become AuthCredentials scopes.",
+     "evidence": [
+      {
+       "file": "libs/aegra-api/src/aegra_api/core/auth_middleware.py",
+       "quote": "user_data: Auth.types.MinimalUserDict = {\n                \"identity\": \"anonymous\",\n                \"display_name\": \"Anonymous User\",\n                \"is_authenticated\": True,\n            }",
+       "line_start": 270,
+       "line_end": 274,
+       "verified": true
+      }
+     ]
+    },
+    {
+     "name": "require_authenticated",
+     "kind": "dependency",
+     "enforces": "Alias for get_current_user; ensures any authenticated user (defined but not referenced by the routes in this snapshot).",
+     "evidence": [
+      {
+       "file": "libs/aegra-api/src/aegra_api/core/auth_deps.py",
+       "quote": "return get_current_user(request)",
+       "line_start": 225,
+       "line_end": 225,
+       "verified": true
+      }
+     ]
+    }
+   ],
+   "route_patterns": [
+    {
+     "regex": "^@router\\.(get|post|put|patch|delete)\\(\\s*\"([^\"]+)\"",
+     "globs": [
+      "libs/aegra-api/src/aegra_api/**/*.py"
+     ],
+     "method_group": 1,
+     "path_group": 2,
+     "note": "FastAPI APIRouter decorators; \\s* spans newlines so multi-line decorators (path on the next line) still match exactly once per route."
+    },
+    {
+     "regex": "^\\s*application\\.(get|post|put|patch|delete)\\(\\s*\"([^\"]+)\"\\s*\\)\\(\\s*\\w+\\s*\\)",
+     "globs": [
+      "libs/aegra-api/src/aegra_api/main.py"
+     ],
+     "method_group": 1,
+     "path_group": 2,
+     "note": "Call-style registration of the root handler: application.get(\"/\")(root_handler)."
+    },
+    {
+     "regex": "^\\s*instrumentator\\.expose\\(\\s*\\w+,\\s*endpoint=\"([^\"]+)\"",
+     "globs": [
+      "libs/aegra-api/src/aegra_api/observability/metrics.py"
+     ],
+     "method_group": null,
+     "path_group": 1,
+     "note": "Prometheus /metrics endpoint registered only when ENABLE_PROMETHEUS_METRICS is true; deliberately unauthenticated."
+    }
+   ],
+   "route_files": [
+    "libs/aegra-api/src/aegra_api/api/assistants.py",
+    "libs/aegra-api/src/aegra_api/api/runs.py",
+    "libs/aegra-api/src/aegra_api/api/stateless_runs.py",
+    "libs/aegra-api/src/aegra_api/api/store.py",
+    "libs/aegra-api/src/aegra_api/api/threads.py",
+    "libs/aegra-api/src/aegra_api/core/health.py",
+    "libs/aegra-api/src/aegra_api/main.py",
+    "libs/aegra-api/src/aegra_api/observability/metrics.py"
+   ],
+   "notes": "No authentication middleware is installed; auth is a FastAPI dependency (auth_dependency) declared on each core APIRouter in main._include_core_routers, and most endpoints also repeat Depends(get_current_user). Health (/info, /health, /ready, /live) and /metrics (when enabled) are intentionally unauthenticated. With the default AUTH_TYPE=noop every request is the anonymous principal with is_authenticated=True, so all user_id ownership predicates compare against identity \"anonymous\" unless a custom auth.py is configured; handle_event silently allows when no auth instance or handler exists. Custom FastAPI apps can be mounted via http.app, but _apply_auth_to_routes only attaches auth to their routes when http.enable_custom_route_auth is true. Routers are included with app.include_router(...) and no path prefixes; the CLI (aegra-cli) registers Click commands but those are not web routes. Runs are not executed in the request: _prepare_run persists the Run and submits a RunJob to an executor (local asyncio tasks or Redis workers) that later executes the graph, so request-time checks are the only authorization gate. Critically, all run-creation routes (threads/{id}/runs, /runs/stream, /runs/wait and the stateless variants) share _prepare_run, which looks up ThreadORM by thread_id only (also in _validate_resume_command and update_thread_metadata) and AssistantORM by assistant_id only, so a caller can drive, resume or read another user's thread state and borrow another user's assistant config without an owner check."
+  },
+  "routes": [
+   {
+    "id": "R0001",
+    "method": "POST",
+    "path": "/assistants",
+    "file": "libs/aegra-api/src/aegra_api/api/assistants.py",
+    "line": 33,
+    "decl": "@router.post(\"/assistants\", response_model=Assistant, response_model_by_alias=False)"
+   },
+   {
+    "id": "R0002",
+    "method": "GET",
+    "path": "/assistants",
+    "file": "libs/aegra-api/src/aegra_api/api/assistants.py",
+    "line": 60,
+    "decl": "@router.get(\"/assistants\", response_model=AssistantList, response_model_by_alias=False)"
+   },
+   {
+    "id": "R0003",
+    "method": "POST",
+    "path": "/assistants/search",
+    "file": "libs/aegra-api/src/aegra_api/api/assistants.py",
+    "line": 86,
+    "decl": "@router.post(\"/assistants/search\", response_model=list[Assistant], response_model_by_alias=False)"
+   },
+   {
+    "id": "R0004",
+    "method": "POST",
+    "path": "/assistants/count",
+    "file": "libs/aegra-api/src/aegra_api/api/assistants.py",
+    "line": 110,
+    "decl": "@router.post(\"/assistants/count\", response_model=int)"
+   },
+   {
+    "id": "R0005",
+    "method": "GET",
+    "path": "/assistants/{assistant_id}",
+    "file": "libs/aegra-api/src/aegra_api/api/assistants.py",
+    "line": 134,
+    "decl": "@router.get("
+   },
+   {
+    "id": "R0006",
+    "method": "PATCH",
+    "path": "/assistants/{assistant_id}",
+    "file": "libs/aegra-api/src/aegra_api/api/assistants.py",
+    "line": 158,
+    "decl": "@router.patch("
+   },
+   {
+    "id": "R0007",
+    "method": "DELETE",
+    "path": "/assistants/{assistant_id}",
+    "file": "libs/aegra-api/src/aegra_api/api/assistants.py",
+    "line": 189,
+    "decl": "@router.delete(\"/assistants/{assistant_id}\", responses={**NOT_FOUND})"
+   },
+   {
+    "id": "R0008",
+    "method": "POST",
+    "path": "/assistants/{assistant_id}/latest",
+    "file": "libs/aegra-api/src/aegra_api/api/assistants.py",
+    "line": 208,
+    "decl": "@router.post("
+   },
+   {
+    "id": "R0009",
+    "method": "POST",
+    "path": "/assistants/{assistant_id}/versions",
+    "file": "libs/aegra-api/src/aegra_api/api/assistants.py",
+    "line": 228,
+    "decl": "@router.post("
+   },
+   {
+    "id": "R0010",
+    "method": "GET",
+    "path": "/assistants/{assistant_id}/schemas",
+    "file": "libs/aegra-api/src/aegra_api/api/assistants.py",
+    "line": 247,
+    "decl": "@router.get("
+   },
+   {
+    "id": "R0011",
+    "method": "GET",
+    "path": "/assistants/{assistant_id}/graph",
+    "file": "libs/aegra-api/src/aegra_api/api/assistants.py",
+    "line": 265,
+    "decl": "@router.get(\"/assistants/{assistant_id}/graph\", responses={**NOT_FOUND})"
+   },
+   {
+    "id": "R0012",
+    "method": "GET",
+    "path": "/assistants/{assistant_id}/subgraphs",
+    "file": "libs/aegra-api/src/aegra_api/api/assistants.py",
+    "line": 285,
+    "decl": "@router.get(\"/assistants/{assistant_id}/subgraphs\", responses={**NOT_FOUND})"
+   },
+   {
+    "id": "R0013",
+    "method": "POST",
+    "path": "/threads/{thread_id}/runs",
+    "file": "libs/aegra-api/src/aegra_api/api/runs.py",
+    "line": 39,
+    "decl": "@router.post(\"/threads/{thread_id}/runs\", response_model=Run, responses={**NOT_FOUND, **CONFLICT})"
+   },
+   {
+    "id": "R0014",
+    "method": "POST",
+    "path": "/threads/{thread_id}/runs/stream",
+    "file": "libs/aegra-api/src/aegra_api/api/runs.py",
+    "line": 78,
+    "decl": "@router.post(\"/threads/{thread_id}/runs/stream\", responses={**SSE_RESPONSE, **NOT_FOUND, **CONFLICT})"
+   },
+   {
+    "id": "R0015",
+    "method": "GET",
+    "path": "/threads/{thread_id}/runs/{run_id}",
+    "file": "libs/aegra-api/src/aegra_api/api/runs.py",
+    "line": 117,
+    "decl": "@router.get(\"/threads/{thread_id}/runs/{run_id}\", response_model=Run, responses={**NOT_FOUND})"
+   },
+   {
+    "id": "R0016",
+    "method": "GET",
+    "path": "/threads/{thread_id}/runs",
+    "file": "libs/aegra-api/src/aegra_api/api/runs.py",
+    "line": 154,
+    "decl": "@router.get(\"/threads/{thread_id}/runs\", response_model=list[Run])"
+   },
+   {
+    "id": "R0017",
+    "method": "PATCH",
+    "path": "/threads/{thread_id}/runs/{run_id}",
+    "file": "libs/aegra-api/src/aegra_api/api/runs.py",
+    "line": 189,
+    "decl": "@router.patch(\"/threads/{thread_id}/runs/{run_id}\", response_model=Run, responses={**NOT_FOUND})"
+   },
+   {
+    "id": "R0018",
+    "method": "GET",
+    "path": "/threads/{thread_id}/runs/{run_id}/join",
+    "file": "libs/aegra-api/src/aegra_api/api/runs.py",
+    "line": 239,
+    "decl": "@router.get(\"/threads/{thread_id}/runs/{run_id}/join\", responses={**NOT_FOUND})"
+   },
+   {
+    "id": "R0019",
+    "method": "POST",
+    "path": "/threads/{thread_id}/runs/wait",
+    "file": "libs/aegra-api/src/aegra_api/api/runs.py",
+    "line": 294,
+    "decl": "@router.post(\"/threads/{thread_id}/runs/wait\", responses={**NOT_FOUND, **CONFLICT})"
+   },
+   {
+    "id": "R0020",
+    "method": "GET",
+    "path": "/threads/{thread_id}/runs/{run_id}/stream",
+    "file": "libs/aegra-api/src/aegra_api/api/runs.py",
+    "line": 332,
+    "decl": "@router.get(\"/threads/{thread_id}/runs/{run_id}/stream\", responses={**SSE_RESPONSE, **NOT_FOUND})"
+   },
+   {
+    "id": "R0021",
+    "method": "POST",
+    "path": "/threads/{thread_id}/runs/{run_id}/cancel",
+    "file": "libs/aegra-api/src/aegra_api/api/runs.py",
+    "line": 396,
+    "decl": "@router.post("
+   },
+   {
+    "id": "R0022",
+    "method": "DELETE",
+    "path": "/threads/{thread_id}/runs/{run_id}",
+    "file": "libs/aegra-api/src/aegra_api/api/runs.py",
+    "line": 477,
+    "decl": "@router.delete("
+   },
+   {
+    "id": "R0023",
+    "method": "POST",
+    "path": "/runs/wait",
+    "file": "libs/aegra-api/src/aegra_api/api/stateless_runs.py",
+    "line": 111,
+    "decl": "@router.post(\"/runs/wait\", responses={**NOT_FOUND, **CONFLICT})"
+   },
+   {
+    "id": "R0024",
+    "method": "POST",
+    "path": "/runs/stream",
+    "file": "libs/aegra-api/src/aegra_api/api/stateless_runs.py",
+    "line": 176,
+    "decl": "@router.post(\"/runs/stream\", responses={**SSE_RESPONSE, **NOT_FOUND, **CONFLICT})"
+   },
+   {
+    "id": "R0025",
+    "method": "POST",
+    "path": "/runs",
+    "file": "libs/aegra-api/src/aegra_api/api/stateless_runs.py",
+    "line": 237,
+    "decl": "@router.post(\"/runs\", response_model=Run, responses={**NOT_FOUND, **CONFLICT})"
+   },
+   {
+    "id": "R0026",
+    "method": "PUT",
+    "path": "/store/items",
+    "file": "libs/aegra-api/src/aegra_api/api/store.py",
+    "line": 25,
+    "decl": "@router.put(\"/store/items\", status_code=204)"
+   },
+   {
+    "id": "R0027",
+    "method": "GET",
+    "path": "/store/items",
+    "file": "libs/aegra-api/src/aegra_api/api/store.py",
+    "line": 56,
+    "decl": "@router.get(\"/store/items\", response_model=StoreGetResponse, responses={**BAD_REQUEST, **NOT_FOUND})"
+   },
+   {
+    "id": "R0028",
+    "method": "DELETE",
+    "path": "/store/items",
+    "file": "libs/aegra-api/src/aegra_api/api/store.py",
+    "line": 102,
+    "decl": "@router.delete(\"/store/items\", status_code=204)"
+   },
+   {
+    "id": "R0029",
+    "method": "POST",
+    "path": "/store/items/search",
+    "file": "libs/aegra-api/src/aegra_api/api/store.py",
+    "line": 148,
+    "decl": "@router.post(\"/store/items/search\", response_model=StoreSearchResponse)"
+   },
+   {
+    "id": "R0030",
+    "method": "POST",
+    "path": "/store/namespaces",
+    "file": "libs/aegra-api/src/aegra_api/api/store.py",
+    "line": 196,
+    "decl": "@router.post(\"/store/namespaces\", response_model=StoreListNamespacesResponse)"
+   },
+   {
+    "id": "R0031",
+    "method": "POST",
+    "path": "/threads",
+    "file": "libs/aegra-api/src/aegra_api/api/threads.py",
+    "line": 152,
+    "decl": "@router.post(\"/threads\", response_model=Thread, responses={**CONFLICT})"
+   },
+   {
+    "id": "R0032",
+    "method": "GET",
+    "path": "/threads",
+    "file": "libs/aegra-api/src/aegra_api/api/threads.py",
+    "line": 221,
+    "decl": "@router.get(\"/threads\", response_model=ThreadList)"
+   },
+   {
+    "id": "R0033",
+    "method": "GET",
+    "path": "/threads/{thread_id}",
+    "file": "libs/aegra-api/src/aegra_api/api/threads.py",
+    "line": 250,
+    "decl": "@router.get(\"/threads/{thread_id}\", response_model=Thread, responses={**NOT_FOUND})"
+   },
+   {
+    "id": "R0034",
+    "method": "PATCH",
+    "path": "/threads/{thread_id}",
+    "file": "libs/aegra-api/src/aegra_api/api/threads.py",
+    "line": 274,
+    "decl": "@router.patch(\"/threads/{thread_id}\", response_model=Thread, responses={**NOT_FOUND})"
+   },
+   {
+    "id": "R0035",
+    "method": "GET",
+    "path": "/threads/{thread_id}/state",
+    "file": "libs/aegra-api/src/aegra_api/api/threads.py",
+    "line": 319,
+    "decl": "@router.get(\"/threads/{thread_id}/state\", response_model=ThreadState, responses={**NOT_FOUND})"
+   },
+   {
+    "id": "R0036",
+    "method": "POST",
+    "path": "/threads/{thread_id}/state",
+    "file": "libs/aegra-api/src/aegra_api/api/threads.py",
+    "line": 420,
+    "decl": "@router.post(\"/threads/{thread_id}/state\", responses={**NOT_FOUND})"
+   },
+   {
+    "id": "R0037",
+    "method": "GET",
+    "path": "/threads/{thread_id}/state/{checkpoint_id}",
+    "file": "libs/aegra-api/src/aegra_api/api/threads.py",
+    "line": 557,
+    "decl": "@router.get(\"/threads/{thread_id}/state/{checkpoint_id}\", response_model=ThreadState, responses={**NOT_FOUND})"
+   },
+   {
+    "id": "R0038",
+    "method": "POST",
+    "path": "/threads/{thread_id}/state/checkpoint",
+    "file": "libs/aegra-api/src/aegra_api/api/threads.py",
+    "line": 638,
+    "decl": "@router.post(\"/threads/{thread_id}/state/checkpoint\", response_model=ThreadState, responses={**NOT_FOUND})"
+   },
+   {
+    "id": "R0039",
+    "method": "POST",
+    "path": "/threads/{thread_id}/history",
+    "file": "libs/aegra-api/src/aegra_api/api/threads.py",
+    "line": 669,
+    "decl": "@router.post(\"/threads/{thread_id}/history\", response_model=list[ThreadState], responses={**NOT_FOUND})"
+   },
+   {
+    "id": "R0040",
+    "method": "GET",
+    "path": "/threads/{thread_id}/history",
+    "file": "libs/aegra-api/src/aegra_api/api/threads.py",
+    "line": 769,
+    "decl": "@router.get(\"/threads/{thread_id}/history\", response_model=list[ThreadState], responses={**NOT_FOUND})"
+   },
+   {
+    "id": "R0041",
+    "method": "DELETE",
+    "path": "/threads/{thread_id}",
+    "file": "libs/aegra-api/src/aegra_api/api/threads.py",
+    "line": 804,
+    "decl": "@router.delete(\"/threads/{thread_id}\", responses={**NOT_FOUND})"
+   },
+   {
+    "id": "R0042",
+    "method": "POST",
+    "path": "/threads/search",
+    "file": "libs/aegra-api/src/aegra_api/api/threads.py",
+    "line": 850,
+    "decl": "@router.post(\"/threads/search\", response_model=list[Thread])"
+   },
+   {
+    "id": "R0043",
+    "method": "GET",
+    "path": "/info",
+    "file": "libs/aegra-api/src/aegra_api/core/health.py",
+    "line": 35,
+    "decl": "@router.get(\"/info\", response_model=InfoResponse)"
+   },
+   {
+    "id": "R0044",
+    "method": "GET",
+    "path": "/health",
+    "file": "libs/aegra-api/src/aegra_api/core/health.py",
+    "line": 51,
+    "decl": "@router.get(\"/health\", response_model=HealthResponse, responses={**UNAVAILABLE})"
+   },
+   {
+    "id": "R0045",
+    "method": "GET",
+    "path": "/ready",
+    "file": "libs/aegra-api/src/aegra_api/core/health.py",
+    "line": 105,
+    "decl": "@router.get(\"/ready\", responses={**UNAVAILABLE})"
+   },
+   {
+    "id": "R0046",
+    "method": "GET",
+    "path": "/live",
+    "file": "libs/aegra-api/src/aegra_api/core/health.py",
+    "line": 142,
+    "decl": "@router.get(\"/live\")"
+   },
+   {
+    "id": "R0047",
+    "method": "GET",
+    "path": "/",
+    "file": "libs/aegra-api/src/aegra_api/main.py",
+    "line": 331,
+    "decl": "application.get(\"/\")(root_handler)"
+   },
+   {
+    "id": "R0048",
+    "method": "GET",
+    "path": "/",
+    "file": "libs/aegra-api/src/aegra_api/main.py",
+    "line": 357,
+    "decl": ""
+   },
+   {
+    "id": "R0049",
+    "method": null,
+    "path": "/metrics",
+    "file": "libs/aegra-api/src/aegra_api/observability/metrics.py",
+    "line": 48,
+    "decl": "instrumentator.expose(app, endpoint=\"/metrics\", include_in_schema=False)"
+   }
+  ],
+  "verdicts": [
+   {
+    "route_id": "R0001",
+    "status": "cleared",
+    "invariant": "A user may create an assistant; the new record is owned by the caller.",
+    "enforcement": [
+     {
+      "file": "libs/aegra-api/src/aegra_api/services/assistant_service.py",
+      "quote": "assistant_orm = AssistantORM(\n            assistant_id=assistant_id,\n            name=name,\n            description=request.description,\n            config=config,\n            context=context,\n            graph_id=graph_id,\n            user_id=user_identity,\n            metadata_dict=request.metadata,\n            version=1,\n        )",
+      "line_start": 202,
+      "line_end": 213,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0002",
+    "status": "cleared",
+    "invariant": "A user may list only their own assistants (plus the shared 'system' ones).",
+    "enforcement": [
+     {
+      "file": "libs/aegra-api/src/aegra_api/services/assistant_service.py",
+      "quote": "stmt = select(AssistantORM).where(or_(AssistantORM.user_id == user_identity, AssistantORM.user_id == \"system\"))",
+      "line_start": 254,
+      "line_end": 254,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0003",
+    "status": "cleared",
+    "invariant": "A search may return only the caller's assistants (plus 'system' ones), regardless of filters.",
+    "enforcement": [
+     {
+      "file": "libs/aegra-api/src/aegra_api/services/assistant_service.py",
+      "quote": "stmt = select(AssistantORM).where(or_(AssistantORM.user_id == user_identity, AssistantORM.user_id == \"system\"))",
+      "line_start": 270,
+      "line_end": 270,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0004",
+    "status": "cleared",
+    "invariant": "The count reflects only the caller's assistants (plus 'system' ones).",
+    "enforcement": [
+     {
+      "file": "libs/aegra-api/src/aegra_api/services/assistant_service.py",
+      "quote": "stmt = select(func.count()).where(or_(AssistantORM.user_id == user_identity, AssistantORM.user_id == \"system\"))",
+      "line_start": 307,
+      "line_end": 307,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0005",
+    "status": "cleared",
+    "invariant": "An assistant is readable only by its owner or for the 'system' owner.",
+    "enforcement": [
+     {
+      "file": "libs/aegra-api/src/aegra_api/services/assistant_service.py",
+      "quote": "stmt = select(AssistantORM).where(\n            AssistantORM.assistant_id == assistant_id,\n            or_(AssistantORM.user_id == user_identity, AssistantORM.user_id == \"system\"),\n        )",
+      "line_start": 335,
+      "line_end": 338,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0006",
+    "status": "cleared",
+    "invariant": "Only the assistant's owner may update it.",
+    "enforcement": [
+     {
+      "file": "libs/aegra-api/src/aegra_api/services/assistant_service.py",
+      "quote": "stmt = select(AssistantORM).where(\n            AssistantORM.assistant_id == assistant_id,\n            AssistantORM.user_id == user_identity,\n        )",
+      "line_start": 390,
+      "line_end": 393,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0007",
+    "status": "cleared",
+    "invariant": "Only the assistant's owner may delete it.",
+    "enforcement": [
+     {
+      "file": "libs/aegra-api/src/aegra_api/services/assistant_service.py",
+      "quote": "stmt = select(AssistantORM).where(\n            AssistantORM.assistant_id == assistant_id,\n            AssistantORM.user_id == user_identity,\n        )",
+      "line_start": 466,
+      "line_end": 469,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0008",
+    "status": "cleared",
+    "invariant": "Only the assistant's owner may pin a version (no @auth.on hook, but ownership is enforced in the service).",
+    "enforcement": [
+     {
+      "file": "libs/aegra-api/src/aegra_api/services/assistant_service.py",
+      "quote": "stmt = select(AssistantORM).where(\n            AssistantORM.assistant_id == assistant_id,\n            AssistantORM.user_id == user_identity,\n        )",
+      "line_start": 486,
+      "line_end": 489,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0009",
+    "status": "cleared",
+    "invariant": "Versions are readable only by the owner or for 'system' assistants.",
+    "enforcement": [
+     {
+      "file": "libs/aegra-api/src/aegra_api/services/assistant_service.py",
+      "quote": "stmt = select(AssistantORM).where(\n            AssistantORM.assistant_id == assistant_id,\n            or_(AssistantORM.user_id == user_identity, AssistantORM.user_id == \"system\"),\n        )",
+      "line_start": 530,
+      "line_end": 533,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0010",
+    "status": "cleared",
+    "invariant": "Schemas are readable only by the owner or for 'system' assistants.",
+    "enforcement": [
+     {
+      "file": "libs/aegra-api/src/aegra_api/services/assistant_service.py",
+      "quote": "stmt = select(AssistantORM).where(\n            AssistantORM.assistant_id == assistant_id,\n            or_(AssistantORM.user_id == user.identity, AssistantORM.user_id == \"system\"),\n        )",
+      "line_start": 570,
+      "line_end": 573,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0011",
+    "status": "cleared",
+    "invariant": "Graph structure is readable only by the owner or for 'system' assistants.",
+    "enforcement": [
+     {
+      "file": "libs/aegra-api/src/aegra_api/services/assistant_service.py",
+      "quote": "stmt = select(AssistantORM).where(\n            AssistantORM.assistant_id == assistant_id,\n            or_(AssistantORM.user_id == user.identity, AssistantORM.user_id == \"system\"),\n        )",
+      "line_start": 607,
+      "line_end": 610,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0012",
+    "status": "cleared",
+    "invariant": "Subgraph info is readable only by the owner or for 'system' assistants.",
+    "enforcement": [
+     {
+      "file": "libs/aegra-api/src/aegra_api/services/assistant_service.py",
+      "quote": "stmt = select(AssistantORM).where(\n            AssistantORM.assistant_id == assistant_id,\n            or_(AssistantORM.user_id == user.identity, AssistantORM.user_id == \"system\"),\n        )",
+      "line_start": 664,
+      "line_end": 667,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0013",
+    "status": "flagged",
+    "invariant": "Only the owner of thread_id may create a run on it, and only with an assistant they own or a 'system' assistant.",
+    "enforcement": [],
+    "violation": "The handler delegates to _prepare_run, which loads the thread by thread_id alone (overwriting its metadata and setting it busy) and loads the assistant by assistant_id alone, so any authenticated user can attach and execute a run against another user's thread checkpoint state and merge another user's assistant config/context into a run they can then read back.",
+    "request_shape": "POST /threads/<victim_thread_id>/runs with body {\"assistant_id\": \"<victim assistant uuid or a graph id>\", \"input\": {\"messages\": [{\"role\": \"user\", \"content\": \"hi\"}]}} using the attacker's own credentials.",
+    "evidence": [
+     {
+      "file": "libs/aegra-api/src/aegra_api/api/runs.py",
+      "quote": "_run_id, run, _job = await _prepare_run(session, thread_id, request, user, initial_status=\"pending\")",
+      "line_start": 69,
+      "line_end": 69,
+      "verified": true
+     },
+     {
+      "file": "libs/aegra-api/src/aegra_api/services/run_preparation.py",
+      "quote": "thread = await session.scalar(select(ThreadORM).where(ThreadORM.thread_id == thread_id))",
+      "line_start": 135,
+      "line_end": 135,
+      "verified": true
+     },
+     {
+      "file": "libs/aegra-api/src/aegra_api/services/run_preparation.py",
+      "quote": "assistant_stmt = select(AssistantORM).where(\n        AssistantORM.assistant_id == resolved_assistant_id,\n    )",
+      "line_start": 236,
+      "line_end": 238,
+      "verified": true
+     },
+     {
+      "file": "libs/aegra-api/src/aegra_api/services/run_preparation.py",
+      "quote": "await update_thread_metadata(\n        session, thread_id, assistant.assistant_id, assistant.graph_id, user_id=user.identity, input_data=request.input\n    )\n    await set_thread_status(session, thread_id, \"busy\")",
+      "line_start": 248,
+      "line_end": 250,
+      "verified": true
+     },
+     {
+      "file": "libs/aegra-api/src/aegra_api/services/run_preparation.py",
+      "quote": "thread_stmt = select(ThreadORM).where(ThreadORM.thread_id == thread_id)",
+      "line_start": 38,
+      "line_end": 38,
+      "verified": true
+     }
+    ],
+    "siblings": [
+     "R0015",
+     "R0016",
+     "R0018",
+     "R0020",
+     "R0021",
+     "R0022"
+    ]
+   },
+   {
+    "route_id": "R0014",
+    "status": "flagged",
+    "invariant": "Only the owner of thread_id may start a streaming run on it, with an assistant they own or a 'system' one.",
+    "enforcement": [],
+    "violation": "Same shared helper as R0013: _prepare_run performs no owner check on the caller-supplied thread_id and no owner check on the assistant_id, before streaming graph execution on the thread's checkpoint state.",
+    "request_shape": "POST /threads/<victim_thread_id>/runs/stream with body {\"assistant_id\": \"<victim assistant uuid>\", \"input\": {...}} using the attacker's credentials.",
+    "evidence": [
+     {
+      "file": "libs/aegra-api/src/aegra_api/api/runs.py",
+      "quote": "run_id, run, _job = await _prepare_run(session, thread_id, request, user, initial_status=\"pending\")",
+      "line_start": 101,
+      "line_end": 101,
+      "verified": true
+     },
+     {
+      "file": "libs/aegra-api/src/aegra_api/services/run_preparation.py",
+      "quote": "thread = await session.scalar(select(ThreadORM).where(ThreadORM.thread_id == thread_id))",
+      "line_start": 135,
+      "line_end": 135,
+      "verified": true
+     },
+     {
+      "file": "libs/aegra-api/src/aegra_api/services/run_preparation.py",
+      "quote": "assistant_stmt = select(AssistantORM).where(\n        AssistantORM.assistant_id == resolved_assistant_id,\n    )",
+      "line_start": 236,
+      "line_end": 238,
+      "verified": true
+     }
+    ],
+    "siblings": [
+     "R0015",
+     "R0016",
+     "R0018",
+     "R0020",
+     "R0021",
+     "R0022"
+    ]
+   },
+   {
+    "route_id": "R0015",
+    "status": "cleared",
+    "invariant": "A run is readable only by the user who owns it, within the thread it belongs to.",
+    "enforcement": [
+     {
+      "file": "libs/aegra-api/src/aegra_api/api/runs.py",
+      "quote": "stmt = select(RunORM).where(\n        RunORM.run_id == str(run_id),\n        RunORM.thread_id == thread_id,\n        RunORM.user_id == user.identity,\n    )",
+      "line_start": 135,
+      "line_end": 139,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0016",
+    "status": "cleared",
+    "invariant": "Listing runs returns only the caller's runs on the thread.",
+    "enforcement": [
+     {
+      "file": "libs/aegra-api/src/aegra_api/api/runs.py",
+      "quote": "stmt = (\n        select(RunORM)\n        .where(\n            RunORM.thread_id == thread_id,\n            RunORM.user_id == user.identity,\n            *([RunORM.status == status] if status else []),\n        )\n        .limit(limit)\n        .offset(offset)\n        .order_by(RunORM.created_at.desc())\n    )",
+      "line_start": 170,
+      "line_end": 180,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0017",
+    "status": "cleared",
+    "invariant": "A run's status can be changed only by its owner.",
+    "enforcement": [
+     {
+      "file": "libs/aegra-api/src/aegra_api/api/runs.py",
+      "quote": "run_orm = await session.scalar(\n        select(RunORM).where(\n            RunORM.run_id == str(run_id),\n            RunORM.thread_id == thread_id,\n            RunORM.user_id == user.identity,\n        )\n    )",
+      "line_start": 200,
+      "line_end": 206,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0018",
+    "status": "cleared",
+    "invariant": "Joining/waiting on a run is allowed only for its owner.",
+    "enforcement": [
+     {
+      "file": "libs/aegra-api/src/aegra_api/api/runs.py",
+      "quote": "run_orm = await session.scalar(\n            select(RunORM).where(\n                RunORM.run_id == str(run_id),\n                RunORM.thread_id == thread_id,\n                RunORM.user_id == user.identity,\n            )\n        )",
+      "line_start": 262,
+      "line_end": 268,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0019",
+    "status": "flagged",
+    "invariant": "Only the owner of thread_id may create-and-wait a run on it, with an assistant they own or a 'system' one.",
+    "enforcement": [],
+    "violation": "wait_for_run calls the same _prepare_run, which scopes neither the thread lookup nor the assistant lookup to the caller; the response also streams the run's values (which derive from the victim thread's checkpoint state).",
+    "request_shape": "POST /threads/<victim_thread_id>/runs/wait with body {\"assistant_id\": \"<graph id>\", \"input\": {...}} using the attacker's credentials.",
+    "evidence": [
+     {
+      "file": "libs/aegra-api/src/aegra_api/api/runs.py",
+      "quote": "run_id, _run, _job = await _prepare_run(session, thread_id, request, user, initial_status=\"pending\")",
+      "line_start": 313,
+      "line_end": 313,
+      "verified": true
+     },
+     {
+      "file": "libs/aegra-api/src/aegra_api/services/run_preparation.py",
+      "quote": "thread = await session.scalar(select(ThreadORM).where(ThreadORM.thread_id == thread_id))",
+      "line_start": 135,
+      "line_end": 135,
+      "verified": true
+     },
+     {
+      "file": "libs/aegra-api/src/aegra_api/services/run_preparation.py",
+      "quote": "assistant_stmt = select(AssistantORM).where(\n        AssistantORM.assistant_id == resolved_assistant_id,\n    )",
+      "line_start": 236,
+      "line_end": 238,
+      "verified": true
+     }
+    ],
+    "siblings": [
+     "R0015",
+     "R0018",
+     "R0020",
+     "R0022"
+    ]
+   },
+   {
+    "route_id": "R0020",
+    "status": "cleared",
+    "invariant": "Streaming an existing run is allowed only for its owner.",
+    "enforcement": [
+     {
+      "file": "libs/aegra-api/src/aegra_api/api/runs.py",
+      "quote": "run_orm = await session.scalar(\n        select(RunORM).where(\n            RunORM.run_id == str(run_id),\n            RunORM.thread_id == thread_id,\n            RunORM.user_id == user.identity,\n        )\n    )",
+      "line_start": 352,
+      "line_end": 358,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0021",
+    "status": "cleared",
+    "invariant": "Only the owner may cancel/interrupt a run.",
+    "enforcement": [
+     {
+      "file": "libs/aegra-api/src/aegra_api/api/runs.py",
+      "quote": "run_orm = await session.scalar(\n        select(RunORM).where(\n            RunORM.run_id == run_id,\n            RunORM.thread_id == thread_id,\n            RunORM.user_id == user.identity,\n        )\n    )",
+      "line_start": 418,
+      "line_end": 424,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0022",
+    "status": "cleared",
+    "invariant": "Only the owner may delete a run.",
+    "enforcement": [
+     {
+      "file": "libs/aegra-api/src/aegra_api/api/runs.py",
+      "quote": "run_orm = await session.scalar(\n        select(RunORM).where(\n            RunORM.run_id == str(run_id),\n            RunORM.thread_id == thread_id,\n            RunORM.user_id == user.identity,\n        )\n    )",
+      "line_start": 497,
+      "line_end": 503,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0023",
+    "status": "flagged",
+    "invariant": "A run may only execute an assistant the caller owns or a 'system' assistant.",
+    "enforcement": [],
+    "violation": "The stateless wait route delegates to wait_for_run and then _prepare_run, which selects the assistant by assistant_id alone and merges its config/context into the run; the Run response (GET run) exposes that merged config/context to the attacker.",
+    "request_shape": "POST /runs/wait with body {\"assistant_id\": \"<victim assistant uuid>\", \"input\": {...}} using the attacker's credentials.",
+    "evidence": [
+     {
+      "file": "libs/aegra-api/src/aegra_api/api/stateless_runs.py",
+      "quote": "response = await wait_for_run(thread_id, request, user)",
+      "line_start": 130,
+      "line_end": 130,
+      "verified": true
+     },
+     {
+      "file": "libs/aegra-api/src/aegra_api/services/run_preparation.py",
+      "quote": "assistant_stmt = select(AssistantORM).where(\n        AssistantORM.assistant_id == resolved_assistant_id,\n    )",
+      "line_start": 236,
+      "line_end": 238,
+      "verified": true
+     }
+    ],
+    "siblings": [
+     "R0005",
+     "R0006",
+     "R0007"
+    ]
+   },
+   {
+    "route_id": "R0024",
+    "status": "flagged",
+    "invariant": "A run may only execute an assistant the caller owns or a 'system' assistant.",
+    "enforcement": [],
+    "violation": "The stateless stream route delegates to create_and_stream_run and then _prepare_run, which resolves the assistant by id alone and executes it with the victim's config/context.",
+    "request_shape": "POST /runs/stream with body {\"assistant_id\": \"<victim assistant uuid>\", \"input\": {...}} using the attacker's credentials.",
+    "evidence": [
+     {
+      "file": "libs/aegra-api/src/aegra_api/api/stateless_runs.py",
+      "quote": "response = await create_and_stream_run(thread_id, request, user, session)",
+      "line_start": 196,
+      "line_end": 196,
+      "verified": true
+     },
+     {
+      "file": "libs/aegra-api/src/aegra_api/services/run_preparation.py",
+      "quote": "assistant_stmt = select(AssistantORM).where(\n        AssistantORM.assistant_id == resolved_assistant_id,\n    )",
+      "line_start": 236,
+      "line_end": 238,
+      "verified": true
+     }
+    ],
+    "siblings": [
+     "R0005",
+     "R0006",
+     "R0007"
+    ]
+   },
+   {
+    "route_id": "R0025",
+    "status": "flagged",
+    "invariant": "A run may only execute an assistant the caller owns or a 'system' assistant.",
+    "enforcement": [],
+    "violation": "The stateless create route delegates to create_run and then _prepare_run, which resolves the assistant by id alone and persists the victim's config/context in the run row returned to the caller.",
+    "request_shape": "POST /runs with body {\"assistant_id\": \"<victim assistant uuid>\", \"input\": {...}} using the attacker's credentials.",
+    "evidence": [
+     {
+      "file": "libs/aegra-api/src/aegra_api/api/stateless_runs.py",
+      "quote": "result = await create_run(thread_id, request, user, session)",
+      "line_start": 257,
+      "line_end": 257,
+      "verified": true
+     },
+     {
+      "file": "libs/aegra-api/src/aegra_api/services/run_preparation.py",
+      "quote": "assistant_stmt = select(AssistantORM).where(\n        AssistantORM.assistant_id == resolved_assistant_id,\n    )",
+      "line_start": 236,
+      "line_end": 238,
+      "verified": true
+     }
+    ],
+    "siblings": [
+     "R0005",
+     "R0006",
+     "R0007"
+    ]
+   },
+   {
+    "route_id": "R0026",
+    "status": "cleared",
+    "invariant": "A write lands only in the caller's own store namespace.",
+    "enforcement": [
+     {
+      "file": "libs/aegra-api/src/aegra_api/api/store.py",
+      "quote": "scoped_namespace = apply_user_namespace_scoping(user.identity, request.namespace)",
+      "line_start": 45,
+      "line_end": 45,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0027",
+    "status": "cleared",
+    "invariant": "A read can only reach the caller's own namespace.",
+    "enforcement": [
+     {
+      "file": "libs/aegra-api/src/aegra_api/api/store.py",
+      "quote": "scoped_namespace = apply_user_namespace_scoping(user.identity, ns_list)",
+      "line_start": 92,
+      "line_end": 92,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0028",
+    "status": "cleared",
+    "invariant": "A delete can only reach the caller's own namespace.",
+    "enforcement": [
+     {
+      "file": "libs/aegra-api/src/aegra_api/api/store.py",
+      "quote": "scoped_namespace = apply_user_namespace_scoping(user.identity, ns)",
+      "line_start": 136,
+      "line_end": 136,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0029",
+    "status": "cleared",
+    "invariant": "A search is confined to the caller's namespace subtree.",
+    "enforcement": [
+     {
+      "file": "libs/aegra-api/src/aegra_api/api/store.py",
+      "quote": "scoped_prefix = apply_user_namespace_scoping(user.identity, request.namespace_prefix)",
+      "line_start": 171,
+      "line_end": 171,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0030",
+    "status": "cleared",
+    "invariant": "Namespace enumeration is confined to the caller's namespace subtree.",
+    "enforcement": [
+     {
+      "file": "libs/aegra-api/src/aegra_api/api/store.py",
+      "quote": "scoped_prefix = apply_user_namespace_scoping(user.identity, request.prefix or [])",
+      "line_start": 213,
+      "line_end": 213,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0031",
+    "status": "cleared",
+    "invariant": "Only an authenticated caller may create a thread, and the persisted thread must be owned by that caller (user_id and metadata owner = caller identity).",
+    "enforcement": [
+     {
+      "file": "libs/aegra-api/src/aegra_api/api/threads.py",
+      "quote": "    thread_orm = ThreadORM(\n        thread_id=thread_id,\n        status=\"idle\",\n        metadata_json=metadata,\n        user_id=user.identity,\n    )",
+      "line_start": 197,
+      "line_end": 202,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0032",
+    "status": "cleared",
+    "invariant": "A caller may list only threads they own.",
+    "enforcement": [
+     {
+      "file": "libs/aegra-api/src/aegra_api/api/threads.py",
+      "quote": "    stmt = select(ThreadORM).where(ThreadORM.user_id == user.identity)",
+      "line_start": 238,
+      "line_end": 238,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0033",
+    "status": "cleared",
+    "invariant": "A caller may read a thread by id only if that thread is owned by the caller.",
+    "enforcement": [
+     {
+      "file": "libs/aegra-api/src/aegra_api/api/threads.py",
+      "quote": "    stmt = select(ThreadORM).where(ThreadORM.thread_id == thread_id, ThreadORM.user_id == user.identity)",
+      "line_start": 262,
+      "line_end": 262,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0034",
+    "status": "cleared",
+    "invariant": "A caller may update metadata only of a thread they own.",
+    "enforcement": [
+     {
+      "file": "libs/aegra-api/src/aegra_api/api/threads.py",
+      "quote": "    stmt = select(ThreadORM).where(ThreadORM.thread_id == thread_id, ThreadORM.user_id == user.identity)",
+      "line_start": 306,
+      "line_end": 306,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0035",
+    "status": "cleared",
+    "invariant": "A caller may read state only of a thread they own; checkpoint_ns must stay within that thread.",
+    "enforcement": [
+     {
+      "file": "libs/aegra-api/src/aegra_api/api/threads.py",
+      "quote": "        stmt = select(ThreadORM).where(ThreadORM.thread_id == thread_id, ThreadORM.user_id == user.identity)",
+      "line_start": 351,
+      "line_end": 351,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0036",
+    "status": "flagged",
+    "invariant": "A caller may write state only to a thread they own, and the checkpoint/config must not redirect the write to a different thread.",
+    "enforcement": [],
+    "violation": "The handler verifies the path thread_id belongs to the caller, but then merges the caller-supplied arbitrary checkpoint dict into config['configurable'] after create_thread_config has set thread_id, so a caller can override thread_id and make aupdate_state write into another user's thread.",
+    "request_shape": "POST /threads/<my-thread-id>/state with body {\"values\": {\"...\": \"...\"}, \"checkpoint\": {\"thread_id\": \"<victim-thread-id>\"}}",
+    "evidence": [
+     {
+      "file": "libs/aegra-api/src/aegra_api/api/threads.py",
+      "quote": "        if request.checkpoint:\n            config[\"configurable\"].update(request.checkpoint)",
+      "line_start": 492,
+      "line_end": 493,
+      "verified": true
+     },
+     {
+      "file": "libs/aegra-api/src/aegra_api/services/langgraph_service.py",
+      "quote": "    base_config = {\"configurable\": {\"thread_id\": thread_id}}",
+      "line_start": 714,
+      "line_end": 714,
+      "verified": true
+     },
+     {
+      "file": "libs/aegra-api/src/aegra_api/api/threads.py",
+      "quote": "        stmt = select(ThreadORM).where(ThreadORM.thread_id == thread_id, ThreadORM.user_id == user.identity)",
+      "line_start": 454,
+      "line_end": 454,
+      "verified": true
+     }
+    ],
+    "siblings": [
+     "R0035",
+     "R0037",
+     "R0038"
+    ]
+   },
+   {
+    "route_id": "R0037",
+    "status": "cleared",
+    "invariant": "A caller may read a specific checkpoint only of a thread they own; only checkpoint_id and checkpoint_ns are accepted, not an arbitrary config.",
+    "enforcement": [
+     {
+      "file": "libs/aegra-api/src/aegra_api/api/threads.py",
+      "quote": "        stmt = select(ThreadORM).where(ThreadORM.thread_id == thread_id, ThreadORM.user_id == user.identity)",
+      "line_start": 573,
+      "line_end": 573,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0038",
+    "status": "cleared",
+    "invariant": "A caller may read a checkpoint via POST only of a thread they own; the delegated handler accepts only checkpoint_id and checkpoint_ns.",
+    "enforcement": [
+     {
+      "file": "libs/aegra-api/src/aegra_api/api/threads.py",
+      "quote": "    output = await get_thread_state_at_checkpoint(\n        thread_id,\n        checkpoint.checkpoint_id,\n        subgraphs,\n        checkpoint_ns,\n        user,\n        session,\n    )",
+      "line_start": 650,
+      "line_end": 658,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0039",
+    "status": "flagged",
+    "invariant": "A caller may read history only of a thread they own, and checkpoint/before configuration must not redirect the history read to a different thread.",
+    "enforcement": [],
+    "violation": "The handler checks ownership of the path thread_id, then merges the caller-supplied checkpoint dict into config['configurable'], allowing thread_id to be overridden before aget_state_history reads checkpoints from another user's thread.",
+    "request_shape": "POST /threads/<my-thread-id>/history with body {\"checkpoint\": {\"thread_id\": \"<victim-thread-id>\"}, \"limit\": 100}",
+    "evidence": [
+     {
+      "file": "libs/aegra-api/src/aegra_api/api/threads.py",
+      "quote": "        config: dict[str, Any] = create_thread_config(thread_id, user)\n        if checkpoint:\n            cfg_cp = checkpoint.copy()\n            if checkpoint_ns is not None:\n                cfg_cp.setdefault(\"checkpoint_ns\", checkpoint_ns)\n            config[\"configurable\"].update(cfg_cp)\n        elif checkpoint_ns is not None:\n            config[\"configurable\"][\"checkpoint_ns\"] = checkpoint_ns",
+      "line_start": 713,
+      "line_end": 720,
+      "verified": true
+     },
+     {
+      "file": "libs/aegra-api/src/aegra_api/services/langgraph_service.py",
+      "quote": "    base_config = {\"configurable\": {\"thread_id\": thread_id}}",
+      "line_start": 714,
+      "line_end": 714,
+      "verified": true
+     }
+    ],
+    "siblings": [
+     "R0040"
+    ]
+   },
+   {
+    "route_id": "R0040",
+    "status": "cleared",
+    "invariant": "A caller may read history via GET only of a thread they own; the GET wrapper does not accept an arbitrary checkpoint dict.",
+    "enforcement": [
+     {
+      "file": "libs/aegra-api/src/aegra_api/api/threads.py",
+      "quote": "    return await get_thread_history_post(thread_id, req, user, session)",
+      "line_start": 797,
+      "line_end": 797,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0041",
+    "status": "cleared",
+    "invariant": "A caller may delete only a thread they own, and only runs on that thread owned by them are cancelled first.",
+    "enforcement": [
+     {
+      "file": "libs/aegra-api/src/aegra_api/api/threads.py",
+      "quote": "    stmt = select(ThreadORM).where(ThreadORM.thread_id == thread_id, ThreadORM.user_id == user.identity)",
+      "line_start": 816,
+      "line_end": 816,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0042",
+    "status": "cleared",
+    "invariant": "Thread search must return only threads owned by the caller, regardless of metadata filters.",
+    "enforcement": [
+     {
+      "file": "libs/aegra-api/src/aegra_api/api/threads.py",
+      "quote": "    stmt = select(ThreadORM).where(ThreadORM.user_id == user.identity)",
+      "line_start": 881,
+      "line_end": 881,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0043",
+    "status": "cleared",
+    "invariant": "Anonymous callers may read static service information; the response must contain no per-user data.",
+    "enforcement": [
+     {
+      "file": "libs/aegra-api/src/aegra_api/core/health.py",
+      "quote": "    return InfoResponse(\n        name=\"Aegra\",\n        version=__version__,\n        description=\"Production-ready Agent Protocol server built on LangGraph\",\n        status=\"running\",\n        flags={\"assistants\": True, \"crons\": False},\n    )",
+      "line_start": 41,
+      "line_end": 47,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0044",
+    "status": "cleared",
+    "invariant": "Anonymous callers may read aggregate component health; the response contains no per-user records.",
+    "enforcement": [
+     {
+      "file": "libs/aegra-api/src/aegra_api/core/health.py",
+      "quote": "    return HealthResponse(**health_status)",
+      "line_start": 102,
+      "line_end": 102,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0045",
+    "status": "cleared",
+    "invariant": "Anonymous callers may read readiness status; no per-user object is exposed.",
+    "enforcement": [
+     {
+      "file": "libs/aegra-api/src/aegra_api/core/health.py",
+      "quote": "    return {\"status\": \"ready\"}",
+      "line_start": 139,
+      "line_end": 139,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0046",
+    "status": "cleared",
+    "invariant": "Anonymous callers may read liveness status; no per-user object is exposed.",
+    "enforcement": [
+     {
+      "file": "libs/aegra-api/src/aegra_api/core/health.py",
+      "quote": "    return {\"status\": \"alive\"}",
+      "line_start": 148,
+      "line_end": 148,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0047",
+    "status": "cleared",
+    "invariant": "Anonymous callers may read the static root banner; no per-user data is returned.",
+    "enforcement": [
+     {
+      "file": "libs/aegra-api/src/aegra_api/main.py",
+      "quote": "    return {\n        \"message\": settings.app.PROJECT_NAME,\n        \"version\": __version__,\n        \"status\": \"running\",\n    }",
+      "line_start": 261,
+      "line_end": 265,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0048",
+    "status": "cleared",
+    "invariant": "In the default non-custom-app branch, anonymous callers may read the same static root banner; no per-user data is returned.",
+    "enforcement": [
+     {
+      "file": "libs/aegra-api/src/aegra_api/main.py",
+      "quote": "    return {\n        \"message\": settings.app.PROJECT_NAME,\n        \"version\": __version__,\n        \"status\": \"running\",\n    }",
+      "line_start": 261,
+      "line_end": 265,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   },
+   {
+    "route_id": "R0049",
+    "status": "cleared",
+    "invariant": "Operational metrics are intentionally public in this codebase; they expose no per-user records and are documented as requiring network-level restriction.",
+    "enforcement": [
+     {
+      "file": "libs/aegra-api/src/aegra_api/observability/metrics.py",
+      "quote": "    instrumentator.expose(app, endpoint=\"/metrics\", include_in_schema=False)",
+      "line_start": 61,
+      "line_end": 61,
+      "verified": true
+     }
+    ],
+    "violation": null,
+    "request_shape": null,
+    "evidence": [],
+    "siblings": []
+   }
+  ],
+  "findings": [
+   {
+    "id": "F006",
+    "route_ids": [
+     "R0036"
+    ],
+    "title": "POST /threads/{thread_id}/state: The handler verifies the path thread_id belongs to the caller, but then merges the caller\u2026",
+    "cwe": "CWE-863",
+    "claim": "The handler verifies the path thread_id belongs to the caller, but then merges the caller-supplied arbitrary checkpoint dict into config['configurable'] after create_thread_config has set thread_id, so a caller can override thread_id and make aupdate_state write into another user's thread.",
+    "request_shape": "POST /threads/<my-thread-id>/state with body {\"values\": {\"...\": \"...\"}, \"checkpoint\": {\"thread_id\": \"<victim-thread-id>\"}}",
+    "evidence": [
+     {
+      "file": "libs/aegra-api/src/aegra_api/api/threads.py",
+      "quote": "        if request.checkpoint:\n            config[\"configurable\"].update(request.checkpoint)",
+      "line_start": 468,
+      "line_end": 469,
+      "verified": true
+     },
+     {
+      "file": "libs/aegra-api/src/aegra_api/services/langgraph_service.py",
+      "quote": "    base_config = {\"configurable\": {\"thread_id\": thread_id}}",
+      "line_start": 699,
+      "line_end": 699,
+      "verified": true
+     },
+     {
+      "file": "libs/aegra-api/src/aegra_api/api/threads.py",
+      "quote": "        stmt = select(ThreadORM).where(ThreadORM.thread_id == thread_id, ThreadORM.user_id == user.identity)",
+      "line_start": 266,
+      "line_end": 266,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "Could not refute. update_thread_state does verify the path thread belongs to the user (select(ThreadORM).where(ThreadORM.thread_id == thread_id, ThreadORM.user_id == user.identity)), but afterwards builds config = create_thread_config(thread_id, user) and then runs config['configurable'].update(request.checkpoint) when request.checkpoint is set, which lets a client-supplied thread_id override the verified one. The graph is then used with that config (agent.with_config(config); agent.aupdate_state(config, ...)) and the Postgres checkpointer is keyed solely by configurable.thread_id. No later re-validation of config['configurable']['thread_id'] exists in threads.py or langgraph_service.py.",
+    "p_vuln": 0.985267162322998,
+    "severity": 0.9956857046345249,
+    "rank": 1
+   },
+   {
+    "id": "F001",
+    "route_ids": [
+     "R0013",
+     "R0014"
+    ],
+    "title": "POST /threads/{thread_id}/runs: The handler delegates to _prepare_run, which loads the thread by thread_id alone (overwri\u2026",
+    "cwe": "CWE-639",
+    "claim": "The handler delegates to _prepare_run, which loads the thread by thread_id alone (overwriting its metadata and setting it busy) and loads the assistant by assistant_id alone, so any authenticated user can attach and execute a run against another user's thread checkpoint state and merge another user's assistant config/context into a run they can then read back.",
+    "request_shape": "POST /threads/<victim_thread_id>/runs with body {\"assistant_id\": \"<victim assistant uuid or a graph id>\", \"input\": {\"messages\": [{\"role\": \"user\", \"content\": \"hi\"}]}} using the attacker's own credentials.",
+    "evidence": [
+     {
+      "file": "libs/aegra-api/src/aegra_api/api/runs.py",
+      "quote": "_run_id, run, _job = await _prepare_run(session, thread_id, request, user, initial_status=\"pending\")",
+      "line_start": 73,
+      "line_end": 73,
+      "verified": true
+     },
+     {
+      "file": "libs/aegra-api/src/aegra_api/services/run_preparation.py",
+      "quote": "thread = await session.scalar(select(ThreadORM).where(ThreadORM.thread_id == thread_id))",
+      "line_start": 120,
+      "line_end": 120,
+      "verified": true
+     },
+     {
+      "file": "libs/aegra-api/src/aegra_api/services/run_preparation.py",
+      "quote": "assistant_stmt = select(AssistantORM).where(\n        AssistantORM.assistant_id == resolved_assistant_id,\n    )",
+      "line_start": 201,
+      "line_end": 203,
+      "verified": true
+     },
+     {
+      "file": "libs/aegra-api/src/aegra_api/services/run_preparation.py",
+      "quote": "await update_thread_metadata(\n        session, thread_id, assistant.assistant_id, assistant.graph_id, user_id=user.identity, input_data=request.input\n    )\n    await set_thread_status(session, thread_id, \"busy\")",
+      "line_start": 217,
+      "line_end": 220,
+      "verified": true
+     },
+     {
+      "file": "libs/aegra-api/src/aegra_api/services/run_preparation.py",
+      "quote": "thread_stmt = select(ThreadORM).where(ThreadORM.thread_id == thread_id)",
+      "line_start": 35,
+      "line_end": 35,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "Could not refute. Checked: router-level auth_dependency (only authenticates, no ownership); handle_event in create_run defaults to allow when no @auth.on handler exists; _prepare_run (run_preparation.py) resolves the thread with select(ThreadORM).where(ThreadORM.thread_id == thread_id) and the assistant with select(AssistantORM).where(AssistantORM.assistant_id == resolved_assistant_id), both unscoped; _validate_resume_command and update_thread_metadata likewise query ThreadORM by thread_id only; set_thread_status updates by thread_id only; resolve_assistant_id passes a raw assistant uuid through unchanged. No middleware, permission class or ORM filter scopes these lookups to the caller.",
+    "p_vuln": 0.9804120063781738,
+    "severity": 0.9283302742987871,
+    "rank": 2
+   },
+   {
+    "id": "F002",
+    "route_ids": [
+     "R0019"
+    ],
+    "title": "POST /threads/{thread_id}/runs/wait: wait_for_run calls the same _prepare_run, which scopes neither the thread lookup nor the \u2026",
+    "cwe": "CWE-639",
+    "claim": "wait_for_run calls the same _prepare_run, which scopes neither the thread lookup nor the assistant lookup to the caller; the response also streams the run's values (which derive from the victim thread's checkpoint state).",
+    "request_shape": "POST /threads/<victim_thread_id>/runs/wait with body {\"assistant_id\": \"<graph id>\", \"input\": {...}} using the attacker's credentials.",
+    "evidence": [
+     {
+      "file": "libs/aegra-api/src/aegra_api/api/runs.py",
+      "quote": "run_id, _run, _job = await _prepare_run(session, thread_id, request, user, initial_status=\"pending\")",
+      "line_start": 314,
+      "line_end": 314,
+      "verified": true
+     },
+     {
+      "file": "libs/aegra-api/src/aegra_api/services/run_preparation.py",
+      "quote": "thread = await session.scalar(select(ThreadORM).where(ThreadORM.thread_id == thread_id))",
+      "line_start": 120,
+      "line_end": 120,
+      "verified": true
+     },
+     {
+      "file": "libs/aegra-api/src/aegra_api/services/run_preparation.py",
+      "quote": "assistant_stmt = select(AssistantORM).where(\n        AssistantORM.assistant_id == resolved_assistant_id,\n    )",
+      "line_start": 201,
+      "line_end": 203,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "Could not refute. wait_for_run calls _prepare_run with no additional ownership check; the heartbeat_wait_body then reads output by run_id/thread_id/user_id, but the run was already executed against the victim thread's checkpoint state because the configurable thread_id comes from the path. Checked runs.py, run_preparation.py, run_waiters.py and langgraph_service.create_run_config: no code re-scopes the thread_id to the caller.",
+    "p_vuln": 0.9505892395973206,
+    "severity": 0.7681554555892944,
+    "rank": 3
+   },
+   {
+    "id": "F004",
+    "route_ids": [
+     "R0024"
+    ],
+    "title": "POST /runs/stream: The stateless stream route delegates to create_and_stream_run and then _prepare_run, whic\u2026",
+    "cwe": "CWE-639",
+    "claim": "The stateless stream route delegates to create_and_stream_run and then _prepare_run, which resolves the assistant by id alone and executes it with the victim's config/context.",
+    "request_shape": "POST /runs/stream with body {\"assistant_id\": \"<victim assistant uuid>\", \"input\": {...}} using the attacker's credentials.",
+    "evidence": [
+     {
+      "file": "libs/aegra-api/src/aegra_api/api/stateless_runs.py",
+      "quote": "response = await create_and_stream_run(thread_id, request, user, session)",
+      "line_start": 192,
+      "line_end": 192,
+      "verified": true
+     },
+     {
+      "file": "libs/aegra-api/src/aegra_api/services/run_preparation.py",
+      "quote": "assistant_stmt = select(AssistantORM).where(\n        AssistantORM.assistant_id == resolved_assistant_id,\n    )",
+      "line_start": 201,
+      "line_end": 203,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "Could not refute. stateless_stream_run delegates to create_and_stream_run -> _prepare_run; the assistant lookup is unscoped and its config/context are merged into execution. Checked main.py middleware stack, auth_deps, auth_handlers.handle_event (default allow) and the run_preparation code: no owner or tenant filter on the assistant (or on config/context) exists for this path.",
+    "p_vuln": 0.9445628523826599,
+    "severity": 0.6991112381219864,
+    "rank": 4
+   },
+   {
+    "id": "F003",
+    "route_ids": [
+     "R0023"
+    ],
+    "title": "POST /runs/wait: The stateless wait route delegates to wait_for_run and then _prepare_run, which selects t\u2026",
+    "cwe": "CWE-639",
+    "claim": "The stateless wait route delegates to wait_for_run and then _prepare_run, which selects the assistant by assistant_id alone and merges its config/context into the run; the Run response (GET run) exposes that merged config/context to the attacker.",
+    "request_shape": "POST /runs/wait with body {\"assistant_id\": \"<victim assistant uuid>\", \"input\": {...}} using the attacker's credentials.",
+    "evidence": [
+     {
+      "file": "libs/aegra-api/src/aegra_api/api/stateless_runs.py",
+      "quote": "response = await wait_for_run(thread_id, request, user)",
+      "line_start": 126,
+      "line_end": 126,
+      "verified": true
+     },
+     {
+      "file": "libs/aegra-api/src/aegra_api/services/run_preparation.py",
+      "quote": "assistant_stmt = select(AssistantORM).where(\n        AssistantORM.assistant_id == resolved_assistant_id,\n    )",
+      "line_start": 201,
+      "line_end": 203,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "Could not refute. The stateless route generates a fresh thread (uuid4) so thread tenancy is fine, but _prepare_run still loads AssistantORM by assistant_id alone and merges assistant.config/assistant.context into the run (config = _merge_jsonb(assistant.config, config); context = _merge_jsonb(assistant.context, context)), and the persisted Run row carries those fields, readable by the owner via GET /threads/{thread_id}/runs/{run_id}. Checked assistant_service: other users' assistants are only visible to their owner or 'system' elsewhere, so this lookup is inconsistent with the intended model, but nothing blocks it here.",
+    "p_vuln": 0.8923181295394897,
+    "severity": 0.49375612847507,
+    "rank": 5
+   },
+   {
+    "id": "F005",
+    "route_ids": [
+     "R0025"
+    ],
+    "title": "POST /runs: The stateless create route delegates to create_run and then _prepare_run, which resolves \u2026",
+    "cwe": "CWE-639",
+    "claim": "The stateless create route delegates to create_run and then _prepare_run, which resolves the assistant by id alone and persists the victim's config/context in the run row returned to the caller.",
+    "request_shape": "POST /runs with body {\"assistant_id\": \"<victim assistant uuid>\", \"input\": {...}} using the attacker's credentials.",
+    "evidence": [
+     {
+      "file": "libs/aegra-api/src/aegra_api/api/stateless_runs.py",
+      "quote": "result = await create_run(thread_id, request, user, session)",
+      "line_start": 253,
+      "line_end": 253,
+      "verified": true
+     },
+     {
+      "file": "libs/aegra-api/src/aegra_api/services/run_preparation.py",
+      "quote": "assistant_stmt = select(AssistantORM).where(\n        AssistantORM.assistant_id == resolved_assistant_id,\n    )",
+      "line_start": 201,
+      "line_end": 203,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "Could not refute. stateless_create_run delegates to create_run -> _prepare_run; AssistantORM is selected by assistant_id only and the merged config/context are stored on the RunORM row and returned in the Run response model (models/runs.py Run has config and context fields). Checked for any assistant ownership predicate in run_preparation.py and runs.py: none.",
+    "p_vuln": 0.8672279119491577,
+    "severity": 0.48218049108982086,
+    "rank": 6
+   },
+   {
+    "id": "F007",
+    "route_ids": [
+     "R0039"
+    ],
+    "title": "POST /threads/{thread_id}/history: The handler checks ownership of the path thread_id, then merges the caller-supplied check\u2026",
+    "cwe": "CWE-863",
+    "claim": "The handler checks ownership of the path thread_id, then merges the caller-supplied checkpoint dict into config['configurable'], allowing thread_id to be overridden before aget_state_history reads checkpoints from another user's thread.",
+    "request_shape": "POST /threads/<my-thread-id>/history with body {\"checkpoint\": {\"thread_id\": \"<victim-thread-id>\"}, \"limit\": 100}",
+    "evidence": [
+     {
+      "file": "libs/aegra-api/src/aegra_api/api/threads.py",
+      "quote": "        config: dict[str, Any] = create_thread_config(thread_id, user)\n        if checkpoint:\n            cfg_cp = checkpoint.copy()\n            if checkpoint_ns is not None:\n                cfg_cp.setdefault(\"checkpoint_ns\", checkpoint_ns)\n            config[\"configurable\"].update(cfg_cp)\n        elif checkpoint_ns is not None:\n            config[\"configurable\"][\"checkpoint_ns\"] = checkpoint_ns",
+      "line_start": 710,
+      "line_end": 717,
+      "verified": true
+     },
+     {
+      "file": "libs/aegra-api/src/aegra_api/services/langgraph_service.py",
+      "quote": "    base_config = {\"configurable\": {\"thread_id\": thread_id}}",
+      "line_start": 699,
+      "line_end": 699,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "Could not refute. get_thread_history_post first verifies ownership of the path thread_id, then config = create_thread_config(thread_id, user) followed by config['configurable'].update(cfg_cp) where cfg_cp is the caller-supplied request.checkpoint dict; aget_state_history(config, ...) therefore runs against whatever thread_id the client put in checkpoint. Checked threads.py and the checkpointer setup in core/database.py: no scoping of the final configurable thread_id to the authenticated user.",
+    "p_vuln": 0.6690869927406311,
+    "severity": 0.5085245333611965,
+    "rank": 7
+   }
+  ],
+  "ledger": {
+   "total": 49,
+   "cleared": 41,
+   "flagged": 8,
+   "unsure": 0,
+   "missing": 0
+  },
+  "calls": [
+   {
+    "label": "scout",
+    "model": "subq-savant-1.4",
+    "response_id": "resp_01a286896afd71edb9a32f2efda633cd",
+    "input_tokens": 123122,
+    "cached_tokens": 0,
+    "output_tokens": 15907,
+    "reasoning_tokens": 12906,
+    "latency_s": 128.48399999993853,
+    "cost_usd": 0.0202657,
+    "ok": true,
+    "error": null
+   },
+   {
+    "label": "fork-1",
+    "model": "subq-savant-1.4",
+    "response_id": "resp_01a2868b6208762f85162eec0fcf07fa",
+    "input_tokens": 141001,
+    "cached_tokens": 139008,
+    "output_tokens": 12806,
+    "reasoning_tokens": 6184,
+    "latency_s": 91.09399999992456,
+    "cost_usd": 0.00799238,
+    "ok": true,
+    "error": null
+   },
+   {
+    "label": "fork-2",
+    "model": "subq-savant-1.4",
+    "response_id": "resp_01a2868b621a7494830f799c90e67e54",
+    "input_tokens": 140327,
+    "cached_tokens": 123008,
+    "output_tokens": 13898,
+    "reasoning_tokens": 10245,
+    "latency_s": 112.90599999995902,
+    "cost_usd": 0.00991098,
+    "ok": true,
+    "error": null
+   },
+   {
+    "label": "refute",
+    "model": "subq-savant-1.4",
+    "response_id": "resp_01a2868d1b1a71e593bbb1178976cf85",
+    "input_tokens": 140334,
+    "cached_tokens": 139008,
+    "output_tokens": 2222,
+    "reasoning_tokens": 1189,
+    "latency_s": 17.73499999998603,
+    "cost_usd": 0.00263368,
+    "ok": true,
+    "error": null
+   },
+   {
+    "label": "snap-F004",
+    "model": "subq-snap-1.3",
+    "response_id": null,
+    "input_tokens": 850,
+    "cached_tokens": 0,
+    "output_tokens": 0,
+    "reasoning_tokens": 0,
+    "latency_s": 1.75,
+    "cost_usd": 3.4e-05,
+    "ok": true,
+    "error": null
+   },
+   {
+    "label": "snap-F002",
+    "model": "subq-snap-1.3",
+    "response_id": null,
+    "input_tokens": 1014,
+    "cached_tokens": 0,
+    "output_tokens": 0,
+    "reasoning_tokens": 0,
+    "latency_s": 2.48499999998603,
+    "cost_usd": 4.0560000000000005e-05,
+    "ok": true,
+    "error": null
+   },
+   {
+    "label": "snap-F006",
+    "model": "subq-snap-1.3",
+    "response_id": null,
+    "input_tokens": 1082,
+    "cached_tokens": 0,
+    "output_tokens": 0,
+    "reasoning_tokens": 0,
+    "latency_s": 1.015999999945052,
+    "cost_usd": 4.328e-05,
+    "ok": true,
+    "error": null
+   },
+   {
+    "label": "snap-F007",
+    "model": "subq-snap-1.3",
+    "response_id": null,
+    "input_tokens": 888,
+    "cached_tokens": 0,
+    "output_tokens": 0,
+    "reasoning_tokens": 0,
+    "latency_s": 0.6870000000344589,
+    "cost_usd": 3.5520000000000006e-05,
+    "ok": true,
+    "error": null
+   },
+   {
+    "label": "snap-F005",
+    "model": "subq-snap-1.3",
+    "response_id": null,
+    "input_tokens": 843,
+    "cached_tokens": 0,
+    "output_tokens": 0,
+    "reasoning_tokens": 0,
+    "latency_s": 1.3900000000139698,
+    "cost_usd": 3.3719999999999996e-05,
+    "ok": true,
+    "error": null
+   },
+   {
+    "label": "snap-F001",
+    "model": "subq-snap-1.3",
+    "response_id": null,
+    "input_tokens": 1475,
+    "cached_tokens": 0,
+    "output_tokens": 0,
+    "reasoning_tokens": 0,
+    "latency_s": 2.859000000054948,
+    "cost_usd": 5.9e-05,
+    "ok": true,
+    "error": null
+   },
+   {
+    "label": "snap-F003",
+    "model": "subq-snap-1.3",
+    "response_id": null,
+    "input_tokens": 892,
+    "cached_tokens": 0,
+    "output_tokens": 0,
+    "reasoning_tokens": 0,
+    "latency_s": 2.125,
+    "cost_usd": 3.568e-05,
+    "ok": true,
+    "error": null
+   }
+  ],
+  "cost_usd": 0.041085,
+  "wall_s": 262.41,
+  "status": "ok",
+  "error": null
+ }
+}

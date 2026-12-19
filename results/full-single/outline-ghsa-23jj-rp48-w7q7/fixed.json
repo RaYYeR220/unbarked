@@ -1,0 +1,222 @@
+{
+ "case": {
+  "id": "outline-ghsa-23jj-rp48-w7q7",
+  "repo": "https://github.com/outline/outline",
+  "language": "typescript",
+  "framework": "koa",
+  "vulnerable_commit": "d54a86189416c7e4544283972381ccde7db10c3e",
+  "fixed_commit": "e8bafaa9f3c487e942b7c42c333f97569a9724d1",
+  "advisory_url": "https://github.com/outline/outline/security/advisories/GHSA-23jj-rp48-w7q7",
+  "fix_url": "https://github.com/outline/outline/commit/e8bafaa9f3c487e942b7c42c333f97569a9724d1",
+  "affected_routes": [
+   "POST /api/shares.create",
+   "POST /api/documents.info"
+  ],
+  "root_files": [
+   "server/routes/api/shares/shares.ts"
+  ],
+  "expected_cwes": [
+   "CWE-639"
+  ]
+ },
+ "kind": "fixed",
+ "run": {
+  "run_id": "outline-ghsa-23jj-rp48-w7q7-fixed",
+  "arm": "full-single",
+  "repo": "https://github.com/outline/outline",
+  "commit": "e8bafaa9f3c487e942b7c42c333f97569a9724d1",
+  "pack": {
+   "repo": "https://github.com/outline/outline",
+   "commit": "e8bafaa9f3c487e942b7c42c333f97569a9724d1",
+   "tier": 1,
+   "files": 1681,
+   "total_tokens": 1411270,
+   "dropped": {
+    "symlink": 1,
+    "ext": 215,
+    "test": 214,
+    "migration": 281,
+    "locale": 1,
+    "vendored": 1
+   },
+   "over_budget": false,
+   "unmatched_files": [],
+   "unmatched_done": false
+  },
+  "auth_model": null,
+  "routes": [],
+  "verdicts": [],
+  "findings": [
+   {
+    "id": "F001",
+    "route_ids": [
+     "GET /api/attachments.redirect"
+    ],
+    "title": "GET /api/attachments.redirect: Any authenticated member of the workspace - including a viewer or guest - can read any pr\u2026",
+    "cwe": "CWE-639",
+    "claim": "Any authenticated member of the workspace - including a viewer or guest - can read any private attachment in the workspace by supplying its UUID. The handler only compares attachment.teamId with the caller's teamId and then redirects to a signed storage URL; it never checks that the caller can read the document that owns the attachment. A user with no access to a private document can therefore retrieve its images/files whenever they learn an attachment id (ids appear in document content, exports, emails, and share payloads). The same handler is mounted for GET and POST.",
+    "request_shape": "GET /api/attachments.redirect?id=<attachment-uuid> (or POST body {\"id\":\"<attachment-uuid>\"}) with the victim workspace session cookie",
+    "evidence": [
+     {
+      "file": "server/routes/api/attachments/attachments.ts",
+      "quote": "const handleAttachmentsRedirect = async (\n  ctx: APIContext<T.AttachmentsRedirectReq>\n) => {\n  const id = (ctx.input.body.id ?? ctx.input.query.id) as string;\n\n  const user = ctx.state.auth?.user;\n  const attachment = await Attachment.findByPk(id, {\n    rejectOnEmpty: true,\n  });\n\n  // Private attachments are accessible to any member of the workspace they\n  // belong to. This is intentional and not a permission bypass \u2013 attachments\n  // are owned by the workspace (team), not by individual documents. Checking\n  // document-level permissions here would be insufficient anyway as attachments\n  // can exist independently of documents.\n  if (attachment.isPrivate && attachment.teamId !== user?.teamId) {\n    throw AuthorizationError();\n  }",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 1
+   },
+   {
+    "id": "F002",
+    "route_ids": [
+     "GET /api/github.callback"
+    ],
+    "title": "GET /api/github.callback: The callback is guarded only by auth({ optional: true }) and creates a team-wide GitHub i\u2026",
+    "cwe": "CWE-862",
+    "claim": "The callback is guarded only by auth({ optional: true }) and creates a team-wide GitHub integration (IntegrationType.Embed) with the installation credentials. There is no authorize(user, \"createIntegration\", user..team) call anywhere in the handler, so any authenticated member - not just an admin - who completes the GitHub OAuth/install flow can connect a GitHub App installation to the workspace. The createIntegration policy in server/policies/integration.ts requires isTeamAdmin, and the equivalent Slack integration route does call authorize(user, \"update\", user.team).",
+    "request_shape": "GET /api/github.callback?code=<oauth-code>&installation_id=<id>&setup_action=install&state=<team-uuid> with a member session cookie",
+    "evidence": [
+     {
+      "file": "plugins/github/server/api/github.ts",
+      "quote": "router.get(\n  \"github.callback\",\n  auth({ optional: true }),\n  validate(T.GitHubCallbackSchema),\n  apexAuthRedirect<T.GitHubCallbackReq>({\n    getTeamId: (ctx) => ctx.input.query.state,\n    getRedirectPath: (ctx, team) =>\n      GitHubUtils.callbackUrl({\n        baseUrl: team.url,\n        params: ctx.request.querystring,\n      }),\n    getErrorPath: () => GitHubUtils.errorUrl(\"unauthenticated\"),\n  }),\n  transaction(),",
+      "line_start": 20,
+      "line_end": 33,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 2
+   },
+   {
+    "id": "F003",
+    "route_ids": [
+     "GET /api/linear.callback"
+    ],
+    "title": "GET /api/linear.callback: The Linear callback only requires an optional session and creates a team-wide Linear embe\u2026",
+    "cwe": "CWE-862",
+    "claim": "The Linear callback only requires an optional session and creates a team-wide Linear embed integration (Integration.create) containing the workspace OAuth credentials. No authorize call checks the createIntegration ability (isTeamAdmin), so a member without an admin role can connect a Linear workspace to the team by starting the OAuth flow with state={\"teamId\":\"<their team>\"}.",
+    "request_shape": "GET /api/linear.callback?code=<oauth-code>&state=<json-team-state> with a member session cookie",
+    "evidence": [
+     {
+      "file": "plugins/linear/server/api/linear.ts",
+      "quote": "router.get(\n  \"linear.callback\",\n  auth({\n    optional: true,\n  }),\n  validate(T.LinearCallbackSchema),\n  apexAuthRedirect<T.LinearCallbackReq>({\n    getTeamId: (ctx) => LinearUtils.parseState(ctx.input.query.state)?.teamId,\n    getRedirectPath: (ctx, team) =>\n      LinearUtils.callbackUrl({\n        baseUrl: team.url,\n        params: ctx.request.querystring,\n      }),\n    getErrorPath: () => LinearUtils.errorUrl(\"unauthenticated\"),\n  }),\n  transaction(),",
+      "line_start": 18,
+      "line_end": 33,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 3
+   },
+   {
+    "id": "F004",
+    "route_ids": [
+     "GET /api/notion.callback"
+    ],
+    "title": "GET /api/notion.callback: The Notion OAuth callback is available to any authenticated user and stores the user's No\u2026",
+    "cwe": "CWE-862",
+    "claim": "The Notion OAuth callback is available to any authenticated user and stores the user's Notion access token in a team-wide Integration (IntegrationType.Import) without calling authorize(user, \"createIntegration\", user.team). The createIntegration policy requires a team admin, and importing is separately admin-gated, so a regular member can create a team integration and credentials they are not entitled to configure.",
+    "request_shape": "GET /api/notion.callback?code=<oauth-code>&state=<json-team-state> with a member session cookie",
+    "evidence": [
+     {
+      "file": "plugins/notion/server/api/notion.ts",
+      "quote": "router.get(\n  \"notion.callback\",\n  auth({ optional: true }),\n  validate(T.NotionCallbackSchema),\n  apexAuthRedirect<T.NotionCallbackReq>({\n    getTeamId: (ctx) => NotionUtils.parseState(ctx.input.query.state)?.teamId,\n    getRedirectPath: (ctx, team) =>\n      NotionUtils.callbackUrl({\n        baseUrl: team.url,\n        params: ctx.request.querystring,\n      }),\n    getErrorPath: () => NotionUtils.errorUrl(\"unauthenticated\"),\n  }),\n  transaction(),",
+      "line_start": 15,
+      "line_end": 28,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 4
+   },
+   {
+    "id": "F005",
+    "route_ids": [
+     "GET /api/gitlab.callback"
+    ],
+    "title": "GET /api/gitlab.callback: Although the gitlab.connect route authorizes createIntegration, the OAuth callback itself\u2026",
+    "cwe": "CWE-862",
+    "claim": "Although the gitlab.connect route authorizes createIntegration, the OAuth callback itself creates or updates a team-wide GitLab integration and stores OAuth tokens after only auth({ optional: true }). A member can craft the GitLab authorize URL with state=<team uuid> and complete the callback; because no pending auth record is required (the code creates one when absent), the admin-only policy is bypassed.",
+    "request_shape": "GET /api/gitlab.callback?code=<oauth-code>&state=<team-uuid> with a member session cookie",
+    "evidence": [
+     {
+      "file": "plugins/gitlab/server/api/gitlab.ts",
+      "quote": "router.get(\n  \"gitlab.callback\",\n  auth({ optional: true }),\n  validate(T.GitLabCallbackSchema),\n  apexAuthRedirect<T.GitLabCallbackReq>({\n    getTeamId: (ctx) => ctx.input.query.state,\n    getRedirectPath: (ctx, team) =>\n      GitLabUtils.callbackUrl({\n        baseUrl: team.url,\n        params: ctx.request.querystring,\n      }),\n    getErrorPath: () => GitLabUtils.errorUrl(\"unauthenticated\"),\n  }),\n  transaction(),",
+      "line_start": 121,
+      "line_end": 134,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 5
+   },
+   {
+    "id": "F006",
+    "route_ids": [
+     "GET /api/emojis.redirect"
+    ],
+    "title": "GET /api/emojis.redirect: With any published share id from a team, an anonymous visitor can fetch any custom emoji \u2026",
+    "cwe": "CWE-639",
+    "claim": "With any published share id from a team, an anonymous visitor can fetch any custom emoji in that team by UUID, including emojis that are not part of the shared collection/document tree. The check binds the share's team to the emoji's team instead of checking that the emoji is reachable from the shared content, so the share id acts as a team-wide capability. The handler then redirects to a signed URL for the emoji image.",
+    "request_shape": "GET /api/emojis.redirect?id=<emoji-uuid>&shareId=<published-share-id> (no session required)",
+    "evidence": [
+     {
+      "file": "server/routes/api/emojis/emojis.ts",
+      "quote": "router.get(\n  \"emojis.redirect\",\n  auth({ optional: true }),\n  validate(T.EmojisRedirectSchema),\n  async (ctx: APIContext<T.EmojisRedirectReq>) => {\n    const { id, shareId } = ctx.input.query;\n    const { user } = ctx.state.auth;\n\n    const emoji = await Emoji.unscoped().findByPk(id, {\n      rejectOnEmpty: true,\n      include: [\n        {\n          model: Attachment,\n        },\n      ],\n    });\n\n    if (shareId) {\n      const teamFromCtx = await getTeamFromContext(ctx, {\n        includeStateCookie: false,\n      });\n      const { share } = await loadPublicShare({\n        id: shareId,\n        teamId: teamFromCtx?.id,\n      });\n\n      // Note: This is purposefully using a somewhat looser authorization check.\n      // In order to load a custom emoji you must have a valid emoji ID and a\n      // valid share ID from the same team.\n      if (share.teamId !== emoji.teamId) {\n        throw AuthorizationError();\n      }",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 6
+   }
+  ],
+  "ledger": {
+   "total": 0,
+   "cleared": 0,
+   "flagged": 0,
+   "unsure": 0,
+   "missing": 0
+  },
+  "calls": [
+   {
+    "label": "single",
+    "model": "subq-savant-latest",
+    "response_id": "resp_01a28b31fafb7cb29677b829d0a2dd31",
+    "input_tokens": 1455780,
+    "cached_tokens": 0,
+    "output_tokens": 74274,
+    "reasoning_tokens": 71840,
+    "latency_s": 958.765999999945,
+    "cost_usd": 0.182715,
+    "ok": true,
+    "error": null
+   }
+  ],
+  "cost_usd": 0.182715,
+  "wall_s": 959.22,
+  "status": "ok",
+  "error": null
+ }
+}

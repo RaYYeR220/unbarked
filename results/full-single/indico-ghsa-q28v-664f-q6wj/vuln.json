@@ -1,0 +1,221 @@
+{
+ "case": {
+  "id": "indico-ghsa-q28v-664f-q6wj",
+  "repo": "https://github.com/indico/indico",
+  "language": "python",
+  "framework": "flask",
+  "vulnerable_commit": "17ba9730a713b0be704a0670f7016b8bcb59a390",
+  "fixed_commit": "189b0c403610951eba75b6ed9393e650ee0871bb",
+  "advisory_url": "https://github.com/indico/indico/security/advisories/GHSA-q28v-664f-q6wj",
+  "fix_url": "https://github.com/indico/indico/commit/189b0c403610951eba75b6ed9393e650ee0871bb",
+  "affected_routes": [
+   "/user/search/"
+  ],
+  "root_files": [
+   "indico/modules/users/controllers.py",
+   "indico/modules/users/util.py"
+  ],
+  "expected_cwes": [
+   "CWE-639",
+   "CWE-862",
+   "CWE-200"
+  ]
+ },
+ "kind": "vuln",
+ "run": {
+  "run_id": "indico-ghsa-q28v-664f-q6wj-vuln",
+  "arm": "full-single",
+  "repo": "https://github.com/indico/indico",
+  "commit": "17ba9730a713b0be704a0670f7016b8bcb59a390",
+  "pack": {
+   "repo": "https://github.com/indico/indico",
+   "commit": "17ba9730a713b0be704a0670f7016b8bcb59a390",
+   "tier": 1,
+   "files": 1664,
+   "total_tokens": 1935500,
+   "dropped": {
+    "ext": 1541,
+    "test": 138,
+    "docs": 3,
+    "migration": 163,
+    "vendored": 21,
+    "fixture": 22
+   },
+   "over_budget": false,
+   "unmatched_files": [],
+   "unmatched_done": false
+  },
+  "auth_model": null,
+  "routes": [],
+  "verdicts": [],
+  "findings": [
+   {
+    "id": "F001",
+    "route_ids": [
+     "DELETE /event-series/<int:series_id>"
+    ],
+    "title": "DELETE /event-series/<int:series_id>: RHEventSeries extends the plain, unauthenticated RH base and performs no access check at \u2026",
+    "cwe": "CWE-862",
+    "claim": "RHEventSeries extends the plain, unauthenticated RH base and performs no access check at all: GET dumps any series (including the titles, dates and category chain of its events), PATCH overwrites its settings (the schema only validates `events` when that key is present, so changing `show_links`, `show_sequence_in_title` or `event_title_pattern` is unchecked) and DELETE removes the series. Any visitor can tamper with or delete any series by its sequential ID; for anonymous sessions `session.csrf_token` is the constant `00000000-0000-0000-0000-000000000000`, so the CSRF check does not stop an unauthenticated attacker either.",
+    "request_shape": "GET /event-series/1 (no auth); DELETE /event-series/1 with header X-CSRF-Token: 00000000-0000-0000-0000-000000000000; PATCH /event-series/1 with JSON body like {\"show_links\": false}",
+    "evidence": [
+     {
+      "file": "indico/modules/events/series/controllers.py",
+      "quote": "class RHEventSeries(RH):\n    def _process_args(self):\n        self.series = None\n        if 'series_id' in request.view_args:\n            self.series = EventSeries.get(request.view_args['series_id'])\n            if self.series is None:\n                raise NotFound(_('A series with this ID does not exist.'))",
+      "line_start": 19,
+      "line_end": 25,
+      "verified": true
+     },
+     {
+      "file": "indico/modules/events/series/controllers.py",
+      "quote": "    @use_rh_args(EventSeriesUpdateSchema, partial=True)\n    def _process_PATCH(self, changes):\n        self.series.populate_from_dict(changes)\n        return '', 204",
+      "line_start": 30,
+      "line_end": 33,
+      "verified": true
+     },
+     {
+      "file": "indico/modules/events/series/controllers.py",
+      "quote": "    def _process_DELETE(self):\n        db.session.delete(self.series)\n        return '', 204",
+      "line_start": 41,
+      "line_end": 43,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 1
+   },
+   {
+    "id": "F002",
+    "route_ids": [
+     "GET /export/user/<user_id>.<format>"
+    ],
+    "title": "GET /export/user/<user_id>.<format>: In UserInfoHook.export_user the authenticated `user` argument is immediately overwritten \u2026",
+    "cwe": "CWE-863",
+    "claim": "In UserInfoHook.export_user the authenticated `user` argument is immediately overwritten with the user fetched from the URL, and the only authorization check is `user.can_be_modified(user)`, which compares the target user with itself. Since `can_be_modified` is `self == user or user.is_admin`, the check always succeeds, so any logged-in user can dump the full UserSchema (email, phone, address, affiliation, avatar URL, identities' data, ...) for any other user id, bypassing the profile-owner/admin restriction that RHUserBase enforces on the web UI.",
+    "request_shape": "Any logged-in user: GET /export/user/123.json (or .jsonp/.xml) against the legacy HTTP API.",
+    "evidence": [
+     {
+      "file": "indico/modules/users/api.py",
+      "quote": "    def export_user(self, user):\n        from indico.modules.users.schemas import UserSchema\n\n        if not user:\n            raise HTTPAPIError('You need to be logged in', 403)\n        user = User.get(self._user_id, is_deleted=False)\n        if not user:\n            raise HTTPAPIError('Requested user not found', 404)\n        if not user.can_be_modified(user):\n            raise HTTPAPIError('You do not have access to that info', 403)\n        return [UserSchema().dump(user)]",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 2
+   },
+   {
+    "id": "F003",
+    "route_ids": [
+     "POST /event/<int:event_id>/manage/abstracts/questions/<int:question_id>/edit"
+    ],
+    "title": "POST /event/<int:event_id>/manage/abstracts/questions/<int:question_id>/edit: RHReviewingQuestionBase loads the question globally with `AbstractReviewQuestion.get_or_4\u2026",
+    "cwe": "CWE-639",
+    "claim": "RHReviewingQuestionBase loads the question globally with `AbstractReviewQuestion.get_or_404(request.view_args['question_id'])` instead of restricting it to `self.event`, and it defines the inert `locator_args` attribute instead of a `normalize_url_spec` locator, so the request is never redirected to the question's real event. Access control only checks that the caller can manage the event in the URL ('abstracts' permission), so a manager of event A can edit (RHEditAbstractReviewingQuestion -> update_reviewing_question) or delete (RHDeleteAbstractReviewingQuestion -> delete_reviewing_question) event B's review questions by ID.",
+    "request_shape": "User with 'abstracts' permission on event 1: POST /event/1/manage/abstracts/questions/42/edit (form data) where 42 belongs to event 2; or DELETE /event/1/manage/abstracts/questions/42.",
+    "evidence": [
+     {
+      "file": "indico/modules/events/abstracts/controllers/management.py",
+      "quote": "class RHReviewingQuestionBase(RHManageAbstractsBase):\n    locator_args = {\n        lambda self: self.question\n    }\n\n    def _process_args(self):\n        RHManageAbstractsBase._process_args(self)\n        self.question = AbstractReviewQuestion.get_or_404(request.view_args['question_id'])",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     },
+     {
+      "file": "indico/modules/events/abstracts/controllers/management.py",
+      "quote": "class RHDeleteAbstractReviewingQuestion(RHReviewingQuestionBase):\n    def _process(self):\n        delete_reviewing_question(self.question)\n        return jsonify_data(flash=False)",
+      "line_start": 278,
+      "line_end": 281,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 3
+   },
+   {
+    "id": "F004",
+    "route_ids": [
+     "GET /event/<int:event_id>/papers/<int:contrib_id>/files/<int:file_id>-<filename>"
+    ],
+    "title": "GET /event/<int:event_id>/papers/<int:contrib_id>/files/<int:file_id>-<filename>: RHDownloadPaperFile only inherits RHPaperBase's default `_check_paper_protection`, which \u2026",
+    "cwe": "CWE-862",
+    "claim": "RHDownloadPaperFile only inherits RHPaperBase's default `_check_paper_protection`, which is `self.contribution.can_access(session.user)`. It never checks that the caller is the submitter/author, a paper reviewer or a judge, even though the same paper workflow restricts the timeline to those roles (RHPaperTimeline requires is_user_associated/can_submit_proceedings/cfp manager/can_review/can_judge). Any user who can view the contribution - including an anonymous visitor when the event and contribution are public - can iterate sequential `file_id`s and download the submitted paper files.",
+    "request_shape": "GET /event/1/papers/2/files/3-paper.pdf as any user (or guest) with access to contribution 2; file_id is a sequential primary key.",
+    "evidence": [
+     {
+      "file": "indico/modules/events/papers/controllers/display.py",
+      "quote": "class RHDownloadPaperFile(RHPaperBase):\n    \"\"\"Download a paper file.\"\"\"\n\n    normalize_url_spec = {\n        'locators': {\n            lambda self: self.file\n        }\n    }\n\n    def _process_args(self):\n        RHPaperBase._process_args(self)\n        self.file = PaperFile.get_or_404(request.view_args['file_id'])\n\n    def _process(self):\n        return self.file.send()",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 4
+   },
+   {
+    "id": "F005",
+    "route_ids": [
+     "GET /event/<int:event_id>/manage/print-poster/<int:template_id>/<uuid>"
+    ],
+    "title": "GET /event/<int:event_id>/manage/print-poster/<int:template_id>/<uuid>: RHPrintEventPoster accepts a template if it belongs to the current event or to a category\u2026",
+    "cwe": "CWE-639",
+    "claim": "RHPrintEventPoster accepts a template if it belongs to the current event or to a category in `self.event.category_chain`, but for a template owned by another Event it compares `self.template.owner.id` (an event id) against a list of category ids. Event and category ids come from separate sequences and collide very often (both start at 1), so a manager of event A can render a poster using event B's designer template - including its fixed text, placeholders and background image - by passing B's template id together with a poster-config uuid obtained from RHPosterPrintSettings for their own event.",
+    "request_shape": "Event manager: GET /event/<my_event>/manage/print-poster/<victim_template_id>/<uuid> where uuid comes from the poster settings form of my_event.",
+    "evidence": [
+     {
+      "file": "indico/modules/events/management/controllers/posters.py",
+      "quote": "class RHPrintEventPoster(RHManageEventBase):\n    def _process_args(self):\n        RHManageEventBase._process_args(self)\n        self.template = DesignerTemplate.get_or_404(request.view_args['template_id'])\n\n    def _check_access(self):\n        RHManageEventBase._check_access(self)\n\n        # Check that template belongs to this event or a category that is a parent\n        if self.template.owner == self.event:\n            return\n        valid_category_ids = self.event.category_chain or [Category.get_root().id]\n        if self.template.owner.id not in valid_category_ids:\n            raise Forbidden",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 5
+   }
+  ],
+  "ledger": {
+   "total": 0,
+   "cleared": 0,
+   "flagged": 0,
+   "unsure": 0,
+   "missing": 0
+  },
+  "calls": [
+   {
+    "label": "single",
+    "model": "subq-savant-latest",
+    "response_id": "resp_01a28abda0557b0e8b7a398fca0fa63e",
+    "input_tokens": 2059913,
+    "cached_tokens": 2059904,
+    "output_tokens": 116180,
+    "reasoning_tokens": 113986,
+    "latency_s": 1408.6560000000754,
+    "cost_usd": 0.07868994,
+    "ok": true,
+    "error": null
+   }
+  ],
+  "cost_usd": 0.07869,
+  "wall_s": 3026.95,
+  "status": "ok",
+  "error": null
+ }
+}

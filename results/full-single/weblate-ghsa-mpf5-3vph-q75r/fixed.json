@@ -1,0 +1,184 @@
+{
+ "case": {
+  "id": "weblate-ghsa-mpf5-3vph-q75r",
+  "repo": "https://github.com/WeblateOrg/weblate",
+  "language": "python",
+  "framework": "django-rest-framework",
+  "vulnerable_commit": "4e06b12cd05d087db68384e09d5f70fe883f2b70",
+  "fixed_commit": "0dd54525b0bcbd83515bc4fc3190f0ed4be96abe",
+  "advisory_url": "https://github.com/WeblateOrg/weblate/security/advisories/GHSA-mpf5-3vph-q75r",
+  "fix_url": "https://github.com/WeblateOrg/weblate/commit/0dd54525b0bcbd83515bc4fc3190f0ed4be96abe",
+  "affected_routes": [
+   "GET /api/memory/",
+   "POST /api/memory/",
+   "PATCH /api/memory/{id}/",
+   "PUT /api/memory/{id}/"
+  ],
+  "root_files": [
+   "weblate/api/views.py"
+  ],
+  "expected_cwes": [
+   "CWE-862"
+  ]
+ },
+ "kind": "fixed",
+ "run": {
+  "run_id": "weblate-ghsa-mpf5-3vph-q75r-fixed",
+  "arm": "full-single",
+  "repo": "https://github.com/WeblateOrg/weblate",
+  "commit": "0dd54525b0bcbd83515bc4fc3190f0ed4be96abe",
+  "pack": {
+   "repo": "https://github.com/WeblateOrg/weblate",
+   "commit": "0dd54525b0bcbd83515bc4fc3190f0ed4be96abe",
+   "tier": 1,
+   "files": 518,
+   "total_tokens": 891094,
+   "dropped": {
+    "symlink": 3,
+    "ext": 1469,
+    "vendored": 25,
+    "docs": 7,
+    "migration": 167,
+    "test": 155
+   },
+   "over_budget": false,
+   "unmatched_files": [],
+   "unmatched_done": false,
+   "reverified": true
+  },
+  "auth_model": null,
+  "routes": [],
+  "verdicts": [],
+  "findings": [
+   {
+    "id": "F001",
+    "route_ids": [
+     "GET /exports/rss/language/<name:lang>/ (name=rss-language in weblate/urls.py: path(\"exports/rss/language/<name:lang>/\", LanguageChangesFeed(), name=\"rss-language\"))"
+    ],
+    "title": "GET /exports/rss/language/<name:lang>/ (name=rss-language in weblate/urls.py: path(\"exports/rss/language/<name:lang>/\", LanguageChangesFeed(), name=\"rss-language\")): LanguageChangesFeed resolves the language from the URL and ObjectChangesFeed.items() then\u2026",
+    "cwe": "CWE-639",
+    "claim": "LanguageChangesFeed resolves the language from the URL and ObjectChangesFeed.items() then returns obj.change_set.prefetch().recent(), i.e. every change stored for that language across all projects. Nothing scopes the queryset to the requester - unlike the global ChangesFeed, which uses Change.objects.last_changes(request.user), and TranslationChangesFeed, which goes through parse_path - so an anonymous visitor (default settings) or any ordinary signed-in user can read action, timestamp, project/component/translation names and usernames belonging to private projects by requesting their language code.",
+    "request_shape": "GET /exports/rss/language/<lang>/ - no credentials needed, or any low-privilege logged-in account when REQUIRE_LOGIN is on",
+    "evidence": [
+     {
+      "file": "weblate/trans/feeds.py",
+      "quote": "class LanguageChangesFeed(ObjectChangesFeed):\n    \"\"\"RSS feed for changes in language.\"\"\"\n\n    # pylint: disable-next=arguments-differ\n    def get_object(self, request: AuthenticatedHttpRequest, lang):\n        return get_object_or_404(Language, code=lang)",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     },
+     {
+      "file": "weblate/trans/feeds.py",
+      "quote": "    def items(self, obj):\n        return obj.change_set.prefetch().recent(skip_preload=\"translation\")",
+      "line_start": 73,
+      "line_end": 74,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 1
+   },
+   {
+    "id": "F002",
+    "route_ids": [
+     "GET /api/projects/{slug}/ (router.register(\"projects\", ProjectViewSet) in weblate/api/urls.py)"
+    ],
+    "title": "GET /api/projects/{slug}/ (router.register(\"projects\", ProjectViewSet) in weblate/api/urls.py): ProjectSerializer lists every project field including machinery_settings, the JSON column\u2026",
+    "cwe": "CWE-863",
+    "claim": "ProjectSerializer lists every project field including machinery_settings, the JSON column that stores the per-service machine-translation configuration (API keys, secrets, endpoints). ProjectViewSet.retrieve serves it to anyone with read access to the project, and it is nested in ComponentSerializer.project / NotificationSerializer.project / GroupSerializer.projects. The dedicated machinery settings endpoint (/manage/machinery/<name>/ and /machinery/<project>/<name>/) explicitly requires project.edit before displaying the same data, so a translator, a guest or the anonymous user on a public project can read MT credentials they are never shown in the UI.",
+    "request_shape": "GET /api/projects/<slug>/ (also reachable via /api/components/<project>/<component>/ and /api/users/<username>/notifications/) with any account that can read the project, including anonymous on public projects when login is not required",
+    "evidence": [
+     {
+      "file": "weblate/api/serializers.py",
+      "quote": "        fields = (\n            \"name\",\n            \"slug\",\n            \"id\",\n            \"web\",\n            \"web_url\",\n            \"url\",\n            \"check_flags\",\n            \"components_list_url\",\n            \"repository_url\",\n            \"statistics_url\",\n            \"categories_url\",\n            \"changes_list_url\",\n            \"languages_url\",\n            \"labels_url\",\n            \"credits_url\",\n            \"lock_url\",\n            \"translation_review\",\n            \"source_review\",\n            \"commit_policy\",\n            \"set_language_team\",\n            \"instructions\",\n            \"enable_hooks\",\n            \"language_aliases\",\n            \"secondary_language\",\n            \"enforced_2fa\",\n            \"machinery_settings\",\n            \"locked\",\n        )",
+      "line_start": 539,
+      "line_end": 567,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 2
+   },
+   {
+    "id": "F003",
+    "route_ids": [
+     "GET /translate/<object_path:path>/ (path(\"translate/<object_path:path>/\", weblate.trans.views.edit.translate, name=\"translate\"))"
+    ],
+    "title": "GET /translate/<object_path:path>/ (path(\"translate/<object_path:path>/\", weblate.trans.views.edit.translate, name=\"translate\")): translate() obtains its primary unit set from parse_path_units(), which applies Unit.obje\u2026",
+    "cwe": "CWE-639",
+    "claim": "translate() obtains its primary unit set from parse_path_units(), which applies Unit.objects.filter_access(user), but the \u201cother translations\u201d panel is filled by get_other_units(), which runs Unit.objects.filter(translation__component__project=component.project, translation__language=translation.language) with no access filter and then renders source and target of every match. Components flagged restricted (Component.restricted, visible only with an explicit component permission) in the same project are therefore queried and their strings shown to any authenticated user who can merely see the project.",
+    "request_shape": "GET /translate/<project>/<component>/<language>/ as any authenticated user with access to the project",
+    "evidence": [
+     {
+      "file": "weblate/trans/views/edit.py",
+      "quote": "        base = (\n            Unit.objects.filter(\n                translation__component__project=component.project,\n                translation__language=translation.language,\n            )\n            .annotate(matches_current=Count(\"id\", filter=match))\n            .prefetch()\n            .prefetch_source()\n            .order_by(\"-matches_current\")\n        )",
+      "line_start": 143,
+      "line_end": 152,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 3
+   },
+   {
+    "id": "F004",
+    "route_ids": [
+     "GET /api/projects/{slug}/changes/ (ProjectViewSet.changes action)"
+    ],
+    "title": "GET /api/projects/{slug}/changes/ (ProjectViewSet.changes action): The project changes action queries obj.change_set directly and only passes it through Cha\u2026",
+    "cwe": "CWE-639",
+    "claim": "The project changes action queries obj.change_set directly and only passes it through ChangesFilterBackend (action/user/timestamp filters). It never calls Change.objects.last_changes(user, project=obj) or filter_components(user), which the web changes view (ChangesView.get_queryset) and Change.objects.last_changes use precisely to hide components marked restricted. Any user with read access to the project therefore receives change records - including target/old strings, details, unit and translation links via ChangeSerializer - for components they are not allowed to open.",
+    "request_shape": "GET /api/projects/<slug>/changes/ with any account that can read the project",
+    "evidence": [
+     {
+      "file": "weblate/api/views.py",
+      "quote": "    @extend_schema(description=\"Return a list of project changes.\", methods=[\"get\"])\n    @action(detail=True, methods=[\"get\"])\n    def changes(self, request: Request, **kwargs):\n        obj = self.get_object()\n\n        queryset = obj.change_set.prefetch().order()\n        queryset = ChangesFilterBackend().filter_queryset(request, queryset, self)\n        page = self.paginate_queryset(queryset)\n\n        serializer = ChangeSerializer(page, many=True, context={\"request\": request})\n\n        return self.get_paginated_response(serializer.data)",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 4
+   }
+  ],
+  "ledger": {
+   "total": 0,
+   "cleared": 0,
+   "flagged": 0,
+   "unsure": 0,
+   "missing": 0
+  },
+  "calls": [
+   {
+    "label": "single",
+    "model": "subq-savant-latest",
+    "response_id": "resp_01a28639576b73c2bea12424e50250a7",
+    "input_tokens": 947547,
+    "cached_tokens": 0,
+    "output_tokens": 53780,
+    "reasoning_tokens": 52049,
+    "latency_s": 624.5629999999655,
+    "cost_usd": 0.12164470000000001,
+    "ok": true,
+    "error": null
+   }
+  ],
+  "cost_usd": 0.121645,
+  "wall_s": 784.42,
+  "status": "ok",
+  "error": null
+ }
+}

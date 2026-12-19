@@ -1,0 +1,197 @@
+{
+ "case": {
+  "id": "frangoteam-FUXA-ghsa-8ghr-w65f-j3qr",
+  "repo": "https://github.com/frangoteam/FUXA",
+  "language": "javascript",
+  "framework": "express",
+  "vulnerable_commit": "7b2088eaae2be318d962dcba34bfc7a7f26837bd",
+  "fixed_commit": "3c945a03f9942fd45a793ab7e3c2d1f1b15b93bf",
+  "advisory_url": "https://github.com/advisories/GHSA-8ghr-w65f-j3qr",
+  "fix_url": "https://github.com/frangoteam/FUXA/commit/3c945a03f9942fd45a793ab7e3c2d1f1b15b93bf",
+  "affected_routes": [
+   "POST /api/scheduler",
+   "DELETE /api/scheduler"
+  ],
+  "root_files": [
+   "server/api/scheduler/index.js"
+  ],
+  "expected_cwes": [
+   "CWE-862"
+  ]
+ },
+ "kind": "vuln",
+ "run": {
+  "run_id": "frangoteam-FUXA-ghsa-8ghr-w65f-j3qr-vuln",
+  "arm": "rag-single",
+  "repo": "https://github.com/frangoteam/FUXA",
+  "commit": "7b2088eaae2be318d962dcba34bfc7a7f26837bd",
+  "pack": {
+   "repo": "https://github.com/frangoteam/FUXA",
+   "commit": "7b2088eaae2be318d962dcba34bfc7a7f26837bd",
+   "tier": 1,
+   "files": 394,
+   "total_tokens": 714037,
+   "dropped": {
+    "ext": 1119,
+    "vendored": 42,
+    "test": 9,
+    "locale": 6
+   },
+   "over_budget": false,
+   "unmatched_files": [],
+   "unmatched_done": false,
+   "reverified": true
+  },
+  "auth_model": null,
+  "routes": [],
+  "verdicts": [],
+  "findings": [
+   {
+    "id": "F001",
+    "route_ids": [
+     "GET /api/scheduler"
+    ],
+    "title": "GET /api/scheduler: The only gate is secureFnc, and verifyToken never rejects: with no token it falls back to\u2026",
+    "cwe": "CWE-862",
+    "claim": "The only gate is secureFnc, and verifyToken never rejects: with no token it falls back to the guest token and always calls next(). The handler never calls checkGroupsFnc/haveAdminPermission, so an anonymous visitor (guest) or any logged-in user can read any scheduler's stored schedules, device list (variableIds) and device actions simply by supplying its id.",
+    "request_shape": "GET /api/scheduler?id=<schedulerId> with no token (guest) or any valid x-access-token",
+    "evidence": [
+     {
+      "file": "server/api/scheduler/index.js",
+      "quote": "        schedulerApp.get(\"/api/scheduler\", secureFnc, function(req, res) {\n            try {\n                if (req.query && req.query.id) {\n                    var schedulerId = req.query.id;\n                    runtime.schedulerStorage.getSchedulerData(schedulerId).then(result => {",
+      "line_start": 29,
+      "line_end": 33,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 1
+   },
+   {
+    "id": "F002",
+    "route_ids": [
+     "POST /api/scheduler"
+    ],
+    "title": "POST /api/scheduler: The only authorization is 'caller is not the guest principal'.",
+    "cwe": "CWE-863",
+    "claim": "The only authorization is 'caller is not the guest principal'. There is no role/group or per-device permission check (unlike the client scheduler, which calls canModifyDevice). Any authenticated non-guest user can overwrite the scheduler for any id, and the server-side SchedulerService subsequently writes tags and executes the configured device actions (executeDeviceActions), i.e. can control devices they were never granted.",
+    "request_shape": "POST /api/scheduler with JSON body {id: <any scheduler id>, data: {schedules: {...}, settings: {devices: [...], deviceActions: [...]}}} and any valid non-guest x-access-token",
+    "evidence": [
+     {
+      "file": "server/api/scheduler/index.js",
+      "quote": "        schedulerApp.post(\"/api/scheduler\", secureFnc, function(req, res) {\n            if (res.statusCode === 403) {\n                runtime.logger.error(\"api post scheduler: Tocken Expired\");\n                return;\n            }\n            const isGuest = authJwt.isGuestUser(req.userId, req.userGroups);\n            if (runtime.settings?.secureEnabled && isGuest) {",
+      "line_start": 53,
+      "line_end": 59,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 2
+   },
+   {
+    "id": "F003",
+    "route_ids": [
+     "DELETE /api/scheduler"
+    ],
+    "title": "DELETE /api/scheduler: Same insufficient check as POST: any non-guest authenticated user (not just administrator\u2026",
+    "cwe": "CWE-863",
+    "claim": "Same insufficient check as POST: any non-guest authenticated user (not just administrators or users with scheduler/device permissions) can delete any scheduler by id, removing its schedules and stopping its server-side jobs.",
+    "request_shape": "DELETE /api/scheduler?id=<schedulerId> with any valid non-guest x-access-token",
+    "evidence": [
+     {
+      "file": "server/api/scheduler/index.js",
+      "quote": "        schedulerApp.delete(\"/api/scheduler\", secureFnc, function(req, res) {\n            if (res.statusCode === 403) {\n                runtime.logger.error(\"api delete scheduler: Tocken Expired\");\n                return;\n            }\n            const isGuest = authJwt.isGuestUser(req.userId, req.userGroups);\n            if (runtime.settings?.secureEnabled && isGuest) {",
+      "line_start": 102,
+      "line_end": 108,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 3
+   },
+   {
+    "id": "F004",
+    "route_ids": [
+     "GET /api/resources/resources"
+    ],
+    "title": "GET /api/resources/resources: The handler performs no checkGroupsFnc/haveAdminPermission check at all, while every sibl\u2026",
+    "cwe": "CWE-862",
+    "claim": "The handler performs no checkGroupsFnc/haveAdminPermission check at all, while every sibling endpoint in the same router (/api/resources/images, /api/resources/remove, /api/resources/widgets, /api/resources/templates, ...) requires admin permission. Any authenticated user, including a guest token, can enumerate the server resource directory contents (file names and paths).",
+    "request_shape": "GET /api/resources/resources with any valid x-access-token (or guest token)",
+    "evidence": [
+     {
+      "file": "server/api/resources/index.js",
+      "quote": "        resourcesApp.get('/api/resources/resources', secureFnc, function (req, res) {\n            try {\n                const resourcesFilter = { fonts: ['ttf'] };\n                const wwwSubDir = '_resources';",
+      "line_start": 74,
+      "line_end": 77,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 4
+   },
+   {
+    "id": "F005",
+    "route_ids": [
+     "GET /api/reportsQuery"
+    ],
+    "title": "GET /api/reportsQuery: The handler only checks the (never-set) 403 status code; there is no haveAdminPermission \u2026",
+    "cwe": "CWE-862",
+    "claim": "The handler only checks the (never-set) 403 status code; there is no haveAdminPermission gate, unlike the neighbouring diagnose endpoint GET /api/reportsdir which is admin-only. Any authenticated user, including a guest, can enumerate generated report file names, report names and creation timestamps, and filter them via the query parameter.",
+    "request_shape": "GET /api/reportsQuery?query={\"name\":\"<report name>\",\"count\":100} with any valid x-access-token (or guest token)",
+    "evidence": [
+     {
+      "file": "server/api/reports/reports.service.ts",
+      "quote": "        reportsApp.get('/api/reportsQuery', this.secureFnc, (req: Request, res: Response) => {\n            var groups = this.checkGroupsFnc(req);",
+      "line_start": 33,
+      "line_end": 34,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 5
+   }
+  ],
+  "ledger": {
+   "total": 0,
+   "cleared": 0,
+   "flagged": 0,
+   "unsure": 0,
+   "missing": 0
+  },
+  "calls": [
+   {
+    "label": "single",
+    "model": "subq-savant-latest",
+    "response_id": "resp_01a2862008ea702d84d37ce4016833d3",
+    "input_tokens": 126084,
+    "cached_tokens": 0,
+    "output_tokens": 10271,
+    "reasoning_tokens": 8916,
+    "latency_s": 129.10899999993853,
+    "cost_usd": 0.0177439,
+    "ok": true,
+    "error": null
+   }
+  ],
+  "cost_usd": 0.017744,
+  "wall_s": 134.5,
+  "status": "ok",
+  "error": null
+ }
+}

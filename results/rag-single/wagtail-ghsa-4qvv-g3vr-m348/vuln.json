@@ -1,0 +1,179 @@
+{
+ "case": {
+  "id": "wagtail-ghsa-4qvv-g3vr-m348",
+  "repo": "https://github.com/wagtail/wagtail",
+  "language": "python",
+  "framework": "django",
+  "vulnerable_commit": "954c967ff50daaffbace0b18ac9341e35e54a918",
+  "fixed_commit": "01fd3477365a193e6a8270311defb76e890d2719",
+  "advisory_url": "https://github.com/wagtail/wagtail/security/advisories/GHSA-4qvv-g3vr-m348",
+  "fix_url": "https://github.com/wagtail/wagtail/commit/01fd3477365a193e6a8270311defb76e890d2719",
+  "affected_routes": [
+   "POST /admin/pages/<int:page_id>/edit/preview/",
+   "POST /admin/pages/add/<slug:content_type_app_name>/<slug:content_type_model_name>/<int:parent_page_id>/preview/",
+   "POST /admin/snippets/<app_label>/<model_name>/preview/",
+   "POST /admin/snippets/<app_label>/<model_name>/preview/<str:pk>/"
+  ],
+  "root_files": [
+   "wagtail/admin/views/generic/preview.py",
+   "wagtail/admin/views/pages/preview.py"
+  ],
+  "expected_cwes": [
+   "CWE-862"
+  ]
+ },
+ "kind": "vuln",
+ "run": {
+  "run_id": "wagtail-ghsa-4qvv-g3vr-m348-vuln",
+  "arm": "rag-single",
+  "repo": "https://github.com/wagtail/wagtail",
+  "commit": "954c967ff50daaffbace0b18ac9341e35e54a918",
+  "pack": {
+   "repo": "https://github.com/wagtail/wagtail",
+   "commit": "954c967ff50daaffbace0b18ac9341e35e54a918",
+   "tier": 1,
+   "files": 798,
+   "total_tokens": 811304,
+   "dropped": {
+    "ext": 3382,
+    "vendored": 22,
+    "test": 513,
+    "fixture": 1,
+    "docs": 2,
+    "migration": 215,
+    "locale": 6
+   },
+   "over_budget": false,
+   "unmatched_files": [],
+   "unmatched_done": false,
+   "reverified": true
+  },
+  "auth_model": null,
+  "routes": [],
+  "verdicts": [],
+  "findings": [
+   {
+    "id": "F001",
+    "route_ids": [
+     "GET,POST /admin/pages/<int:page_id>/copy/"
+    ],
+    "title": "GET,POST /admin/pages/<int:page_id>/copy/: An authenticated admin user with any page permission can load the copy form for an arbitr\u2026",
+    "cwe": "CWE-639",
+    "claim": "An authenticated admin user with any page permission can load the copy form for an arbitrary page_id and, on POST, copy or alias that page into a destination where they can publish. The source page is fetched directly and its can_copy/can_edit permission is never checked; the alias branch then calls CreatePageAliasAction with skip_permission_checks=True after checking only the destination.",
+    "request_shape": "GET /admin/pages/<page_id>/copy/ or POST with new_parent_page, new_title, new_slug, copy_subpages, alias, publish_copies",
+    "evidence": [
+     {
+      "file": "wagtail/admin/views/pages/copy.py",
+      "quote": "",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 1
+   },
+   {
+    "id": "F002",
+    "route_ids": [
+     "POST /admin/forms/submissions/<int:page_id>/delete/"
+    ],
+    "title": "POST /admin/forms/submissions/<int:page_id>/delete/: A user who can change one form page passes the dispatch check with that page_id, but the \u2026",
+    "cwe": "CWE-639",
+    "claim": "A user who can change one form page passes the dispatch check with that page_id, but the selected submission IDs are then used in an unscoped default-manager queryset. They can delete submissions belonging to other form pages, or any submission ID they can guess, by supplying selected-submissions values.",
+    "request_shape": "POST /admin/forms/submissions/<page_id>/delete/?selected-submissions=<id>&selected-submissions=<id>",
+    "evidence": [
+     {
+      "file": "wagtail/contrib/forms/views.py",
+      "quote": "",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 2
+   },
+   {
+    "id": "F003",
+    "route_ids": [
+     "GET /admin/pages/<int:page_id>/revisions/compare/<revision_id_a>...<revision_id_b>/"
+    ],
+    "title": "GET /admin/pages/<int:page_id>/revisions/compare/<revision_id_a>...<revision_id_b>/: A user with a page permission somewhere can request the compare view for any page_id.",
+    "cwe": "CWE-639",
+    "claim": "A user with a page permission somewhere can request the compare view for any page_id. dispatch checks only the global user_has_any_page_permission, and get_object loads the page by id without checking permissions on that page, exposing revision content and diffs.",
+    "request_shape": "GET /admin/pages/<page_id>/revisions/compare/<rev_a>...<rev_b>/",
+    "evidence": [
+     {
+      "file": "wagtail/admin/views/pages/revisions.py",
+      "quote": "",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 3
+   },
+   {
+    "id": "F004",
+    "route_ids": [
+     "GET /admin/pages/<int:page_id>/history/"
+    ],
+    "title": "GET /admin/pages/<int:page_id>/history/: Any user with any page permission can read the history and revisions of an arbitrary page\u2026",
+    "cwe": "CWE-639",
+    "claim": "Any user with any page permission can read the history and revisions of an arbitrary page by id. The view requires only a global any-permission set, and get_object fetches the page directly without an instance-level permission check.",
+    "request_shape": "GET /admin/pages/<page_id>/history/",
+    "evidence": [
+     {
+      "file": "wagtail/admin/views/pages/history.py",
+      "quote": "",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 4
+   }
+  ],
+  "ledger": {
+   "total": 0,
+   "cleared": 0,
+   "flagged": 0,
+   "unsure": 0,
+   "missing": 0
+  },
+  "calls": [
+   {
+    "label": "single",
+    "model": "subq-savant-latest",
+    "response_id": "resp_01a2860cff6a792294ba69a88ed4a158",
+    "input_tokens": 127443,
+    "cached_tokens": 0,
+    "output_tokens": 13962,
+    "reasoning_tokens": 13416,
+    "latency_s": 140.34400000004098,
+    "cost_usd": 0.019725300000000005,
+    "ok": true,
+    "error": null
+   }
+  ],
+  "cost_usd": 0.019725,
+  "wall_s": 158.11,
+  "status": "ok",
+  "error": null
+ }
+}

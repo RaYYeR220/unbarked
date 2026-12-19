@@ -1,0 +1,272 @@
+{
+ "case": {
+  "id": "git-proxy-ghsa-39p2-8hq9-fwj6",
+  "repo": "https://github.com/finos/git-proxy",
+  "language": "typescript",
+  "framework": "express",
+  "vulnerable_commit": "d4d9239a76d1e14d3db7a3ba1b9fd70959ad8678",
+  "fixed_commit": "12fce21a18b86f7637b61dbe25e788528cc6ea93",
+  "advisory_url": "https://github.com/finos/git-proxy/security/advisories/GHSA-39p2-8hq9-fwj6",
+  "fix_url": "https://github.com/finos/git-proxy/commit/a620a2f33c39c78e01783a274580bf822af3cc3a",
+  "affected_routes": [
+   "POST /:owner/:repo.git/git-receive-pack"
+  ],
+  "root_files": [
+   "src/proxy/chain.ts",
+   "src/proxy/processors/push-action/getDiff.ts",
+   "src/proxy/processors/push-action/parsePush.ts",
+   "src/proxy/processors/push-action/index.ts",
+   "src/proxy/routes/index.ts"
+  ],
+  "expected_cwes": [
+   "CWE-285",
+   "CWE-862"
+  ]
+ },
+ "kind": "fixed",
+ "run": {
+  "run_id": "git-proxy-ghsa-39p2-8hq9-fwj6-fixed",
+  "arm": "full-single",
+  "repo": "https://github.com/finos/git-proxy",
+  "commit": "12fce21a18b86f7637b61dbe25e788528cc6ea93",
+  "pack": {
+   "repo": "https://github.com/finos/git-proxy",
+   "commit": "12fce21a18b86f7637b61dbe25e788528cc6ea93",
+   "tier": 1,
+   "files": 211,
+   "total_tokens": 135406,
+   "dropped": {
+    "ext": 103,
+    "test": 57,
+    "vendored": 4
+   },
+   "over_budget": false,
+   "unmatched_files": [],
+   "unmatched_done": false,
+   "reverified": true
+  },
+  "auth_model": null,
+  "routes": [],
+  "verdicts": [],
+  "findings": [
+   {
+    "id": "F001",
+    "route_ids": [
+     "GET /api/v1/user"
+    ],
+    "title": "GET /api/v1/user: `/api/v1/user` is mounted only with `jwtAuthHandler()`, which calls `next()` when no JWT \u2026",
+    "cwe": "CWE-862",
+    "claim": "`/api/v1/user` is mounted only with `jwtAuthHandler()`, which calls `next()` when no JWT API auth method is enabled (the default in proxy.config.json) and never requires a role; the handler itself has no `req.user` or `req.user.admin` check, so any caller - anonymous, or any ordinary logged-in user - receives every account with `admin`, e-mail and GitHub account (only the password is stripped by `toPublicUser`), and can pass arbitrary filters such as `?admin=true`.",
+    "request_shape": "GET /api/v1/user?admin=true",
+    "evidence": [
+     {
+      "file": "src/service/routes/users.js",
+      "quote": "router.get('/', async (req, res) => {\n  const query = {};",
+      "line_start": 6,
+      "line_end": 7,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 1
+   },
+   {
+    "id": "F002",
+    "route_ids": [
+     "POST /api/v0/licenses"
+    ],
+    "title": "POST /api/v0/licenses: The license-inventory Express app mounts the licenses router with no authentication or au\u2026",
+    "cwe": "CWE-862",
+    "claim": "The license-inventory Express app mounts the licenses router with no authentication or authorization middleware at all, and the handlers themselves note `// TODO: add auth`. Anyone who can reach the service can create a license, overwrite fields on any license UUID (`PATCH /:id`) or delete it (`DELETE /:id`).",
+    "request_shape": "POST /api/v0/licenses {\"name\":\"MIT\",\"spdxID\":\"MIT\"} ; PATCH /api/v0/licenses/<uuid> ; DELETE /api/v0/licenses/<uuid>",
+    "evidence": [
+     {
+      "file": "experimental/license-inventory/src/routes/api/v0/licenses.ts",
+      "quote": "  router.post('/', async (req, res) => {\n    // TODO: add auth",
+      "line_start": 13,
+      "line_end": 14,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 2
+   },
+   {
+    "id": "F003",
+    "route_ids": [
+     "GET /api/v1/user/:id"
+    ],
+    "title": "GET /api/v1/user/:id: `GET /api/v1/user/:id` resolves the caller-supplied name and returns that account's profi\u2026",
+    "cwe": "CWE-862",
+    "claim": "`GET /api/v1/user/:id` resolves the caller-supplied name and returns that account's profile - admin flag, e-mail, GitHub account - with no check that the caller is that user or an admin. The UI only exposes this page under `/dashboard/admin/user/:id`, but the API has no corresponding role check and is reachable anonymously when JWT API auth is not configured.",
+    "request_shape": "GET /api/v1/user/admin",
+    "evidence": [
+     {
+      "file": "src/service/routes/users.js",
+      "quote": "router.get('/:id', async (req, res) => {\n  const username = req.params.id.toLowerCase();\n  console.log(`Retrieving details for user: ${username}`);\n  const user = await db.findUser(username);\n  res.send(toPublicUser(user));\n});",
+      "line_start": 25,
+      "line_end": 30,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 3
+   },
+   {
+    "id": "F004",
+    "route_ids": [
+     "GET /api/v1/push/:id"
+    ],
+    "title": "GET /api/v1/push/:id: `GET /api/v1/push/:id` looks the push up by the caller-supplied id and returns it in full\u2026",
+    "cwe": "CWE-862",
+    "claim": "`GET /api/v1/push/:id` looks the push up by the caller-supplied id and returns it in full - steps, diff, commit data, attestation - without checking that the caller owns the push, is a reviewer on the repo, or is an admin. The only gate is `jwtAuthHandler()`, which is a no-op unless JWT API auth is configured and accepts any existing session, so an anonymous or ordinary user can read any pending (not yet approved/published) contribution by id.",
+    "request_shape": "GET /api/v1/push/<push-id>",
+    "evidence": [
+     {
+      "file": "src/service/routes/push.js",
+      "quote": "router.get('/:id', async (req, res) => {\n  const id = req.params.id;\n  const push = await db.getPush(id);\n  if (push) {\n    res.send(push);",
+      "line_start": 24,
+      "line_end": 28,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 4
+   },
+   {
+    "id": "F005",
+    "route_ids": [
+     "POST /:owner/:repo.git/git-receive-pack"
+    ],
+    "title": "POST /:owner/:repo.git/git-receive-pack: The push chain authorizes a push using `action.user`, which is populated from the committ\u2026",
+    "cwe": "CWE-863",
+    "claim": "The push chain authorizes a push using `action.user`, which is populated from the committer line of the pushed commits (`action.commitData[...].committer` in parsePush/getMissingData), not from the credentials used for the git request. `getUsers({ gitAccount: action.user })` then maps that name to an account and `isUserPushAllowed` grants the push for the repo. A user with no permission on a repo can push a commit whose committer is set to any user holding canPush/canAuthorise on it and be treated as that user through the approval flow.",
+    "request_shape": "GIT_COMMITTER_NAME=<authorised-git-account> git push <proxy>/<owner>/<repo>.git <branch>",
+    "evidence": [
+     {
+      "file": "src/proxy/processors/push-action/checkUserPushPermission.ts",
+      "quote": "  // Find the user associated with this Git Account\n  const list = await getUsers({ gitAccount: action.user });\n\n  console.log(`Users for this git account: ${JSON.stringify(list)}`);\n\n  if (list.length == 1) {\n    user = list[0].username;\n    isUserAllowed = await isUserPushAllowed(repoName, user);\n  }",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 5
+   },
+   {
+    "id": "F006",
+    "route_ids": [
+     "GET /api/v1/push"
+    ],
+    "title": "GET /api/v1/push: `GET /api/v1/push` copies every query parameter into the datastore query and returns the \u2026",
+    "cwe": "CWE-862",
+    "claim": "`GET /api/v1/push` copies every query parameter into the datastore query and returns the matches to any caller; with the default file-system sink `getPushes` resolves whole stored Action objects, including `steps` with the diff content, for every push - including pending ones that were never approved. Nothing checks the caller's identity or limits results to repositories the caller is entitled to.",
+    "request_shape": "GET /api/v1/push?blocked=true",
+    "evidence": [
+     {
+      "file": "src/service/routes/push.js",
+      "quote": "router.get('/', async (req, res) => {\n  const query = {\n    type: 'push',\n  };",
+      "line_start": 5,
+      "line_end": 8,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 6
+   },
+   {
+    "id": "F007",
+    "route_ids": [
+     "GET /api/v1/repo/:name"
+    ],
+    "title": "GET /api/v1/repo/:name: `GET /api/v1/repo` and `GET /api/v1/repo/:name` return repository documents - including t\u2026",
+    "cwe": "CWE-862",
+    "claim": "`GET /api/v1/repo` and `GET /api/v1/repo/:name` return repository documents - including the `users.canPush` and `users.canAuthorise` lists and upstream URLs - to any caller. The mutating handlers in the same router insist on `req.user && req.user.admin`, but the read handlers have no login or role check, so permission data for every repo is exposed to anonymous visitors.",
+    "request_shape": "GET /api/v1/repo/<repo-name>",
+    "evidence": [
+     {
+      "file": "src/service/routes/repo.js",
+      "quote": "router.get('/:name', async (req, res) => {\n  const proxyURL = getProxyURL(req);\n  const name = req.params.name;\n  const qd = await db.getRepo(name);\n  res.send({ ...qd, proxyURL });\n});",
+      "line_start": 25,
+      "line_end": 30,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 7
+   },
+   {
+    "id": "F008",
+    "route_ids": [
+     "GET /api/v1/config/uiRouteAuth"
+    ],
+    "title": "GET /api/v1/config/uiRouteAuth: `/api/v1/config` is the only API router mounted without `jwtAuthHandler()` or any other c\u2026",
+    "cwe": "CWE-862",
+    "claim": "`/api/v1/config` is the only API router mounted without `jwtAuthHandler()` or any other check, so attestation questions, the URL shortener, the contact e-mail and the `uiRouteAuth` rule set (which UI routes are admin-only) are served to anonymous callers.",
+    "request_shape": "GET /api/v1/config/uiRouteAuth",
+    "evidence": [
+     {
+      "file": "src/service/routes/config.js",
+      "quote": "router.get('/uiRouteAuth', function ({ res }) {\n  res.send(config.getUIRouteAuth());\n});",
+      "line_start": 18,
+      "line_end": 20,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 8
+   }
+  ],
+  "ledger": {
+   "total": 0,
+   "cleared": 0,
+   "flagged": 0,
+   "unsure": 0,
+   "missing": 0
+  },
+  "calls": [
+   {
+    "label": "single",
+    "model": "subq-savant-latest",
+    "response_id": "resp_01a2863fd7ef752ab632e4459023761a",
+    "input_tokens": 136598,
+    "cached_tokens": 0,
+    "output_tokens": 19963,
+    "reasoning_tokens": 18025,
+    "latency_s": 256.2179999999935,
+    "cost_usd": 0.023641300000000004,
+    "ok": true,
+    "error": null
+   }
+  ],
+  "cost_usd": 0.023641,
+  "wall_s": 256.23,
+  "status": "ok",
+  "error": null
+ }
+}

@@ -1,0 +1,350 @@
+{
+ "case": {
+  "id": "plane-ghsa-qw87-v5w3-6vxx",
+  "repo": "https://github.com/makeplane/plane",
+  "language": "python",
+  "framework": "django-rest-framework",
+  "vulnerable_commit": "cf696d200d3e222390a01ba20e833eb11a5ed881",
+  "fixed_commit": "ac11c3ef7939e31201fa92a17de106906025590f",
+  "advisory_url": "https://github.com/makeplane/plane/security/advisories/GHSA-qw87-v5w3-6vxx",
+  "fix_url": "https://github.com/makeplane/plane/commit/ac11c3ef7939e31201fa92a17de106906025590f",
+  "affected_routes": [
+   "POST /api/assets/v2/workspaces/<slug>/",
+   "GET /api/assets/v2/workspaces/<slug>/<asset_id>/",
+   "PATCH /api/assets/v2/workspaces/<slug>/<asset_id>/",
+   "DELETE /api/assets/v2/workspaces/<slug>/<asset_id>/",
+   "POST /api/assets/v2/workspaces/<slug>/duplicate-assets/<asset_id>/"
+  ],
+  "root_files": [
+   "apps/api/plane/app/views/asset/v2.py",
+   "apps/api/plane/app/urls/asset.py",
+   "apps/api/plane/app/permissions/base.py"
+  ],
+  "expected_cwes": [
+   "CWE-639",
+   "CWE-862"
+  ]
+ },
+ "kind": "fixed",
+ "run": {
+  "run_id": "plane-ghsa-qw87-v5w3-6vxx-fixed",
+  "arm": "full-single",
+  "repo": "https://github.com/makeplane/plane",
+  "commit": "ac11c3ef7939e31201fa92a17de106906025590f",
+  "pack": {
+   "repo": "https://github.com/makeplane/plane",
+   "commit": "ac11c3ef7939e31201fa92a17de106906025590f",
+   "tier": 2,
+   "files": 1194,
+   "total_tokens": 964826,
+   "dropped": {
+    "ext": 724,
+    "test": 38,
+    "migration": 129,
+    "vendored": 4,
+    "generated": 2,
+    "locale": 89,
+    "frontend": 2749
+   },
+   "over_budget": false,
+   "unmatched_files": [],
+   "unmatched_done": false,
+   "reverified": true
+  },
+  "auth_model": null,
+  "routes": [],
+  "verdicts": [],
+  "findings": [
+   {
+    "id": "F001",
+    "route_ids": [
+     "PATCH /api/workspaces/<slug>/sidebar-preferences/"
+    ],
+    "title": "PATCH /api/workspaces/<slug>/sidebar-preferences/: The patch handler picks the WorkspaceUserPreference row by `key` and workspace only, neve\u2026",
+    "cwe": "CWE-639",
+    "claim": "The patch handler picks the WorkspaceUserPreference row by `key` and workspace only, never by user. Any workspace member (guest included) can overwrite another member's pinned/sort preferences by posting the same key.",
+    "request_shape": "PATCH /api/workspaces/{slug}/sidebar-preferences/ with body [{\"key\": \"views\", \"is_pinned\": true}] authenticated as any workspace member",
+    "evidence": [
+     {
+      "file": "apps/api/plane/app/views/workspace/user_preference.py",
+      "quote": "",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 1
+   },
+   {
+    "id": "F002",
+    "route_ids": [
+     "PATCH /api/workspaces/<slug>/projects/<project_id>/intakes/<uuid:pk>/"
+    ],
+    "title": "PATCH /api/workspaces/<slug>/projects/<project_id>/intakes/<uuid:pk>/: IntakeViewSet overrides list/perform_create/destroy with allow_permission checks, but ret\u2026",
+    "cwe": "CWE-862",
+    "claim": "IntakeViewSet overrides list/perform_create/destroy with allow_permission checks, but retrieve and partial_update are inherited from ModelViewSet and BaseViewSet only enforces IsAuthenticated. get_queryset scopes by workspace slug and project id without verifying the caller is a member, so any logged-in user can read or modify any intake by supplying the project id and pk.",
+    "request_shape": "PATCH /api/workspaces/{slug}/projects/{project_id}/intakes/{pk}/ with any body as a user who is not a member of the project",
+    "evidence": [
+     {
+      "file": "apps/api/plane/app/views/intake/base.py",
+      "quote": "",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 2
+   },
+   {
+    "id": "F003",
+    "route_ids": [
+     "GET /api/workspaces/<slug>/search/"
+    ],
+    "title": "GET /api/workspaces/<slug>/search/: filter_pages returns pages of every project the caller can see, but never applies the pag\u2026",
+    "cwe": "CWE-862",
+    "claim": "filter_pages returns pages of every project the caller can see, but never applies the page-level access filter used elsewhere (PageViewSet uses `Q(owned_by=self.request.user) | Q(access=0)`). Private page names and ids are returned to any project member through the workspace search endpoint.",
+    "request_shape": "GET /api/workspaces/{slug}/search/?entities=page&search=a as a project member who does not own the private pages",
+    "evidence": [
+     {
+      "file": "apps/api/plane/app/views/search/base.py",
+      "quote": "",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 3
+   },
+   {
+    "id": "F004",
+    "route_ids": [
+     "GET /api/workspaces/file-assets/<uuid:workspace_id>/<str:asset_key>/"
+    ],
+    "title": "GET /api/workspaces/file-assets/<uuid:workspace_id>/<str:asset_key>/: FileAssetEndpoint is a BaseAPIView with only IsAuthenticated.",
+    "cwe": "CWE-862",
+    "claim": "FileAssetEndpoint is a BaseAPIView with only IsAuthenticated. get and delete build the asset key from the URL's workspace_id and read or soft-delete the FileAsset without checking that the caller belongs to that workspace, so any authenticated user who knows a workspace UUID and asset key can read metadata or delete another tenant's files.",
+    "request_shape": "GET (or DELETE) /api/workspaces/file-assets/{workspace_id}/{asset_key}/ as any authenticated user",
+    "evidence": [
+     {
+      "file": "apps/api/plane/app/views/asset/base.py",
+      "quote": "",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 4
+   },
+   {
+    "id": "F005",
+    "route_ids": [
+     "GET /api/v1/workspaces/<slug>/assets/<uuid:asset_id>/"
+    ],
+    "title": "GET /api/v1/workspaces/<slug>/assets/<uuid:asset_id>/: GenericAssetEndpoint only inherits IsAuthenticated (API key auth).",
+    "cwe": "CWE-862",
+    "claim": "GenericAssetEndpoint only inherits IsAuthenticated (API key auth). get/patch/post resolve the workspace from the slug and operate on FileAsset rows without verifying the caller is a member of that workspace, so any authenticated API user can obtain download URLs for, or mark uploaded, assets in any workspace.",
+    "request_shape": "GET /api/v1/workspaces/{slug}/assets/{asset_id}/ with a valid API key of a user outside that workspace",
+    "evidence": [
+     {
+      "file": "apps/api/plane/api/views/asset.py",
+      "quote": "",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 5
+   },
+   {
+    "id": "F006",
+    "route_ids": [
+     "PATCH /api/workspaces/<slug>/projects/<project_id>/preferences/member/<uuid:member_id>/"
+    ],
+    "title": "PATCH /api/workspaces/<slug>/projects/<project_id>/preferences/member/<uuid:member_id>/: The endpoint takes member_id from the URL and loads that ProjectMember after only checkin\u2026",
+    "cwe": "CWE-639",
+    "claim": "The endpoint takes member_id from the URL and loads that ProjectMember after only checking the requester's own project role, so any project member (including a guest) can read or patch another member's project preferences.",
+    "request_shape": "PATCH /api/workspaces/{slug}/projects/{project_id}/preferences/member/{other_member_id}/ with {\"preferences\": {...}} as a project guest",
+    "evidence": [
+     {
+      "file": "apps/api/plane/app/views/project/member.py",
+      "quote": "",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 6
+   },
+   {
+    "id": "F007",
+    "route_ids": [
+     "PATCH /api/workspaces/<slug>/projects/<project_id>/members/<uuid:pk>/"
+    ],
+    "title": "PATCH /api/workspaces/<slug>/projects/<project_id>/members/<uuid:pk>/: partial_update only gates changes when `role` is present in the body.",
+    "cwe": "CWE-863",
+    "claim": "partial_update only gates changes when `role` is present in the body. The serializer is ProjectMemberSerializer with fields=\"__all__\", so a guest can PATCH `is_active: false` (or other writable fields) on another project member and deactivate them.",
+    "request_shape": "PATCH /api/workspaces/{slug}/projects/{project_id}/members/{other_member_id}/ with {\"is_active\": false} as a guest",
+    "evidence": [
+     {
+      "file": "apps/api/plane/app/views/project/member.py",
+      "quote": "",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 7
+   },
+   {
+    "id": "F008",
+    "route_ids": [
+     "POST /api/workspaces/<slug>/draft-to-issue/<uuid:draft_id>/"
+    ],
+    "title": "POST /api/workspaces/<slug>/draft-to-issue/<uuid:draft_id>/: create_draft_to_issue loads the draft with `self.get_queryset().filter(pk=draft_id)`, whi\u2026",
+    "cwe": "CWE-639",
+    "claim": "create_draft_to_issue loads the draft with `self.get_queryset().filter(pk=draft_id)`, which is scoped only to the workspace, not to created_by (list and partial_update do filter `created_by=request.user`). Any workspace member can convert another user's private draft into an issue.",
+    "request_shape": "POST /api/workspaces/{slug}/draft-to-issue/{someone_elses_draft_id}/ as any workspace member",
+    "evidence": [
+     {
+      "file": "apps/api/plane/app/views/workspace/draft.py",
+      "quote": "",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 8
+   },
+   {
+    "id": "F009",
+    "route_ids": [
+     "POST /api/workspaces/<slug>/projects/<project_id>/issues/<uuid:issue_id>/sub-issues/"
+    ],
+    "title": "POST /api/workspaces/<slug>/projects/<project_id>/issues/<uuid:issue_id>/sub-issues/: post takes issue_id from the URL and sub_issue_ids from the body and re-parents every iss\u2026",
+    "cwe": "CWE-639",
+    "claim": "post takes issue_id from the URL and sub_issue_ids from the body and re-parents every issue matched by id, without filtering them to the URL's workspace or project. A member of one project can attach another workspace's issues as sub-issues of their own issue (and the reverse).",
+    "request_shape": "POST /api/workspaces/{slug}/projects/{project_id}/issues/{issue_id}/sub-issues/ with {\"sub_issue_ids\": [\"<foreign issue uuid>\"]}",
+    "evidence": [
+     {
+      "file": "apps/api/plane/app/views/issue/sub_issue.py",
+      "quote": "",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 9
+   },
+   {
+    "id": "F010",
+    "route_ids": [
+     "GET /api/v1/workspaces/<slug>/projects/<project_id>/issues/<uuid:issue_id>/issue-attachments/"
+    ],
+    "title": "GET /api/v1/workspaces/<slug>/projects/<project_id>/issues/<uuid:issue_id>/issue-attachments/: IssueAttachmentListCreateAPIEndpoint has no permission_classes beyond IsAuthenticated.",
+    "cwe": "CWE-862",
+    "claim": "IssueAttachmentListCreateAPIEndpoint has no permission_classes beyond IsAuthenticated. Its post/delete/patch methods call user_has_issue_permission, but get does not, so any authenticated API user can list uploaded attachments (with asset keys and metadata) of any issue by supplying project and issue ids.",
+    "request_shape": "GET /api/v1/workspaces/{slug}/projects/{project_id}/issues/{issue_id}/issue-attachments/ as an API user who is not a member of the project",
+    "evidence": [
+     {
+      "file": "apps/api/plane/api/views/issue.py",
+      "quote": "",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 10
+   },
+   {
+    "id": "F011",
+    "route_ids": [
+     "PATCH /api/workspaces/<slug>/projects/<project_id>/states/<uuid:pk>/"
+    ],
+    "title": "PATCH /api/workspaces/<slug>/projects/<project_id>/states/<uuid:pk>/: partial_update allows the GUEST role to update workflow states (name, group, color, defau\u2026",
+    "cwe": "CWE-863",
+    "claim": "partial_update allows the GUEST role to update workflow states (name, group, color, default), while create, destroy and mark_as_default require ADMIN. A guest can rename or regroup the project's states and even flip the default state.",
+    "request_shape": "PATCH /api/workspaces/{slug}/projects/{project_id}/states/{pk}/ with {\"name\": \"x\", \"default\": true} as a guest",
+    "evidence": [
+     {
+      "file": "apps/api/plane/app/views/state/base.py",
+      "quote": "",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 11
+   }
+  ],
+  "ledger": {
+   "total": 0,
+   "cleared": 0,
+   "flagged": 0,
+   "unsure": 0,
+   "missing": 0
+  },
+  "calls": [
+   {
+    "label": "single",
+    "model": "subq-savant-latest",
+    "response_id": "resp_01a2864729587a5291d254c6899f70c3",
+    "input_tokens": 1018047,
+    "cached_tokens": 0,
+    "output_tokens": 22630,
+    "reasoning_tokens": 20940,
+    "latency_s": 287.405999999959,
+    "cost_usd": 0.11311970000000002,
+    "ok": true,
+    "error": null
+   }
+  ],
+  "cost_usd": 0.11312,
+  "wall_s": 287.42,
+  "status": "ok",
+  "error": null
+ }
+}

@@ -1,0 +1,102 @@
+{
+ "case": {
+  "id": "rallly-ghsa-4j32-25f9-qgfm",
+  "repo": "https://github.com/lukevella/rallly",
+  "language": "typescript",
+  "framework": "nextjs-trpc",
+  "vulnerable_commit": "cbe8e5c2bd7f4d7c65596849359c32d42f18450e",
+  "fixed_commit": "99ba6533bca9edae76e595dc1956ab9a53767ffa",
+  "advisory_url": "https://github.com/lukevella/rallly/security/advisories/GHSA-4j32-25f9-qgfm",
+  "fix_url": "https://github.com/lukevella/rallly/commit/99ba6533bca9edae76e595dc1956ab9a53767ffa",
+  "affected_routes": [
+   "polls.comments.delete",
+   "POST /api/trpc/polls.comments.delete"
+  ],
+  "root_files": [
+   "apps/web/src/trpc/routers/polls/comments.ts"
+  ],
+  "expected_cwes": [
+   "CWE-285",
+   "CWE-639"
+  ]
+ },
+ "kind": "vuln",
+ "run": {
+  "run_id": "rallly-ghsa-4j32-25f9-qgfm-vuln",
+  "arm": "rag-single",
+  "repo": "https://github.com/lukevella/rallly",
+  "commit": "cbe8e5c2bd7f4d7c65596849359c32d42f18450e",
+  "pack": {
+   "repo": "https://github.com/lukevella/rallly",
+   "commit": "cbe8e5c2bd7f4d7c65596849359c32d42f18450e",
+   "tier": 1,
+   "files": 672,
+   "total_tokens": 357378,
+   "dropped": {
+    "ext": 557,
+    "locale": 17,
+    "test": 29,
+    "vendored": 1
+   },
+   "over_budget": false,
+   "unmatched_files": [],
+   "unmatched_done": false,
+   "reverified": true
+  },
+  "auth_model": null,
+  "routes": [],
+  "verdicts": [],
+  "findings": [
+   {
+    "id": "F001",
+    "route_ids": [
+     "POST /api/trpc/polls.participants.rename"
+    ],
+    "title": "POST /api/trpc/polls.participants.rename: rename is a publicProcedure with no requireUserMiddleware and no ownership check: an anon\u2026",
+    "cwe": "CWE-862",
+    "claim": "rename is a publicProcedure with no requireUserMiddleware and no ownership check: an anonymous visitor can rename any participant on any poll by supplying its id. Every other mutation in this router at least requires an authenticated user, and the UI only shows the menu to the participant owner or poll admin.",
+    "request_shape": "tRPC mutation polls.participants.rename({ participantId: string, newName: string }) - no session required",
+    "evidence": [
+     {
+      "file": "apps/web/src/trpc/routers/polls/participants.ts",
+      "quote": "  rename: publicProcedure\n    .input(z.object({ participantId: z.string(), newName: z.string() }))\n    .mutation(async ({ input: { participantId, newName } }) => {\n      await prisma.participant.update({\n        where: {\n          id: participantId,\n        },\n        data: {\n          name: newName,\n        },\n        select: null,\n      });\n    }),",
+      "line_start": 275,
+      "line_end": 287,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 1
+   }
+  ],
+  "ledger": {
+   "total": 0,
+   "cleared": 0,
+   "flagged": 0,
+   "unsure": 0,
+   "missing": 0
+  },
+  "calls": [
+   {
+    "label": "single",
+    "model": "subq-savant-latest",
+    "response_id": "resp_01a286439c767aaaaa70f34f0b975a56",
+    "input_tokens": 119788,
+    "cached_tokens": 119680,
+    "output_tokens": 17029,
+    "reasoning_tokens": 16694,
+    "latency_s": 178.25,
+    "cost_usd": 0.009722100000000001,
+    "ok": true,
+    "error": null
+   }
+  ],
+  "cost_usd": 0.009722,
+  "wall_s": 1623.0,
+  "status": "ok",
+  "error": null
+ }
+}

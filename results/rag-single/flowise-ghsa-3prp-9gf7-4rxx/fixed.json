@@ -1,0 +1,635 @@
+{
+ "case": {
+  "id": "flowise-ghsa-3prp-9gf7-4rxx",
+  "repo": "https://github.com/FlowiseAI/Flowise",
+  "language": "typescript",
+  "framework": "express",
+  "vulnerable_commit": "9d6a41677759699e886750683ce7753f026b8418",
+  "fixed_commit": "840d2ae14d25230579a58aa4305f8506672a0a45",
+  "advisory_url": "https://github.com/advisories/GHSA-3prp-9gf7-4rxx",
+  "fix_url": "https://github.com/FlowiseAI/Flowise/commit/840d2ae14d25230579a58aa4305f8506672a0a45",
+  "affected_routes": [
+   "POST /api/v1/document-store/store",
+   "POST /api/v1/document-store/upsert/:id",
+   "PUT /api/v1/document-store/store/:id"
+  ],
+  "root_files": [
+   "packages/server/src/Interface.DocumentStore.ts",
+   "packages/server/src/controllers/documentstore/index.ts",
+   "packages/server/src/services/documentstore/index.ts"
+  ],
+  "expected_cwes": [
+   "CWE-284",
+   "CWE-639",
+   "CWE-915"
+  ]
+ },
+ "kind": "fixed",
+ "run": {
+  "run_id": "flowise-ghsa-3prp-9gf7-4rxx-fixed",
+  "arm": "rag-single",
+  "repo": "https://github.com/FlowiseAI/Flowise",
+  "commit": "840d2ae14d25230579a58aa4305f8506672a0a45",
+  "pack": {
+   "repo": "https://github.com/FlowiseAI/Flowise",
+   "commit": "840d2ae14d25230579a58aa4305f8506672a0a45",
+   "tier": 1,
+   "files": 1265,
+   "total_tokens": 1790550,
+   "dropped": {
+    "ext": 568,
+    "vendored": 2,
+    "docs": 16,
+    "test": 50,
+    "migration": 224
+   },
+   "over_budget": false,
+   "unmatched_files": [],
+   "unmatched_done": false,
+   "reverified": true
+  },
+  "auth_model": null,
+  "routes": [],
+  "verdicts": [],
+  "findings": [
+   {
+    "id": "F001",
+    "route_ids": [
+     "GET /organizationuser"
+    ],
+    "title": "GET /organizationuser: Any authenticated caller can read organization users for an arbitrary organization, user,\u2026",
+    "cwe": "CWE-862",
+    "claim": "Any authenticated caller can read organization users for an arbitrary organization, user, or role because the route has no permission middleware and the controller read trusts req.query identifiers.",
+    "request_shape": "GET /organizationuser?organizationId=<victim-org> or GET /organizationuser?userId=<victim-user>",
+    "evidence": [
+     {
+      "file": "packages/server/src/enterprise/routes/organization-user.route.ts",
+      "quote": "",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 1
+   },
+   {
+    "id": "F002",
+    "route_ids": [
+     "GET /workspaceuser"
+    ],
+    "title": "GET /workspaceuser: Any authenticated caller can read workspace-user records for an arbitrary workspace, user\u2026",
+    "cwe": "CWE-862",
+    "claim": "Any authenticated caller can read workspace-user records for an arbitrary workspace, user, role, or organization because the route has no permission middleware and the controller read trusts req.query identifiers.",
+    "request_shape": "GET /workspaceuser?workspaceId=<victim-workspace> or GET /workspaceuser?organizationId=<victim-org>&userId=<victim-user>",
+    "evidence": [
+     {
+      "file": "packages/server/src/enterprise/routes/workspace-user.route.ts",
+      "quote": "",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 2
+   },
+   {
+    "id": "F003",
+    "route_ids": [
+     "GET /role"
+    ],
+    "title": "GET /role: Any authenticated caller can read roles for an arbitrary organization or role id because \u2026",
+    "cwe": "CWE-862",
+    "claim": "Any authenticated caller can read roles for an arbitrary organization or role id because the route has no permission middleware and the controller read accepts id/organizationId from the query.",
+    "request_shape": "GET /role?organizationId=<victim-org> or GET /role?id=<victim-role>",
+    "evidence": [
+     {
+      "file": "packages/server/src/enterprise/routes/role.route.ts",
+      "quote": "",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 3
+   },
+   {
+    "id": "F004",
+    "route_ids": [
+     "DELETE /role"
+    ],
+    "title": "DELETE /role: A user holding roles:manage in their own organization can delete any role in another orga\u2026",
+    "cwe": "CWE-639",
+    "claim": "A user holding roles:manage in their own organization can delete any role in another organization by supplying that organization id and role id; the route checks only the permission, and the controller never compares query.organizationId with req.user.activeOrganizationId.",
+    "request_shape": "DELETE /role?id=<victim-role>&organizationId=<victim-org>",
+    "evidence": [
+     {
+      "file": "packages/server/src/enterprise/controllers/role.controller.ts",
+      "quote": "",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 4
+   },
+   {
+    "id": "F005",
+    "route_ids": [
+     "PUT /role"
+    ],
+    "title": "PUT /role: A user holding roles:manage in their own organization can update any role by id because t\u2026",
+    "cwe": "CWE-639",
+    "claim": "A user holding roles:manage in their own organization can update any role by id because the controller passes req.body directly to RoleService.updateRole, which loads the role by id and preserves its existing organizationId.",
+    "request_shape": "PUT /role {\"id\":\"<victim-role>\",\"name\":\"pwned\",\"permissions\":\"[]\",\"updatedBy\":\"<self>\"}",
+    "evidence": [
+     {
+      "file": "packages/server/src/enterprise/controllers/role.controller.ts",
+      "quote": "",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 5
+   },
+   {
+    "id": "F006",
+    "route_ids": [
+     "DELETE /organizationuser"
+    ],
+    "title": "DELETE /organizationuser: A user holding users:manage in their own organization can delete a user from another orga\u2026",
+    "cwe": "CWE-639",
+    "claim": "A user holding users:manage in their own organization can delete a user from another organization by supplying query.organizationId and query.userId; the controller uses those client values without binding them to the caller's organization.",
+    "request_shape": "DELETE /organizationuser?organizationId=<victim-org>&userId=<victim-user>",
+    "evidence": [
+     {
+      "file": "packages/server/src/enterprise/controllers/organization-user.controller.ts",
+      "quote": "",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 6
+   },
+   {
+    "id": "F007",
+    "route_ids": [
+     "PUT /organizationuser"
+    ],
+    "title": "PUT /organizationuser: A user holding users:manage in their own organization can update another organization's u\u2026",
+    "cwe": "CWE-639",
+    "claim": "A user holding users:manage in their own organization can update another organization's user because the controller passes req.body to OrganizationUserService.updateOrganizationUser with no active-organization check.",
+    "request_shape": "PUT /organizationuser {\"organizationId\":\"<victim-org>\",\"userId\":\"<victim-user>\",\"roleId\":\"<victim-role>\"}",
+    "evidence": [
+     {
+      "file": "packages/server/src/enterprise/controllers/organization-user.controller.ts",
+      "quote": "",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 7
+   },
+   {
+    "id": "F008",
+    "route_ids": [
+     "DELETE /workspaceuser"
+    ],
+    "title": "DELETE /workspaceuser: A user holding workspace:unlink-user in one workspace can remove a user from any other wo\u2026",
+    "cwe": "CWE-639",
+    "claim": "A user holding workspace:unlink-user in one workspace can remove a user from any other workspace by supplying query.workspaceId and query.userId; the controller passes both values straight to deleteWorkspaceUser.",
+    "request_shape": "DELETE /workspaceuser?workspaceId=<victim-workspace>&userId=<victim-user>",
+    "evidence": [
+     {
+      "file": "packages/server/src/enterprise/controllers/workspace-user.controller.ts",
+      "quote": "",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 8
+   },
+   {
+    "id": "F009",
+    "route_ids": [
+     "PUT /workspaceuser"
+    ],
+    "title": "PUT /workspaceuser: A user holding workspace:add-user in one workspace can change another workspace's user ro\u2026",
+    "cwe": "CWE-639",
+    "claim": "A user holding workspace:add-user in one workspace can change another workspace's user role because the controller passes req.body.workspaceId and req.body.userId to updateWorkspaceUser without checking the caller's active workspace.",
+    "request_shape": "PUT /workspaceuser {\"workspaceId\":\"<victim-workspace>\",\"userId\":\"<victim-user>\",\"roleId\":\"<victim-role>\",\"updatedBy\":\"<self>\"}",
+    "evidence": [
+     {
+      "file": "packages/server/src/enterprise/controllers/workspace-user.controller.ts",
+      "quote": "",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 9
+   },
+   {
+    "id": "F010",
+    "route_ids": [
+     "PUT /workspace"
+    ],
+    "title": "PUT /workspace: A user holding workspace:update in one workspace can update any workspace by id because t\u2026",
+    "cwe": "CWE-639",
+    "claim": "A user holding workspace:update in one workspace can update any workspace by id because the controller passes req.body to updateWorkspace and the service only loads the target by req.body.id.",
+    "request_shape": "PUT /workspace {\"id\":\"<victim-workspace>\",\"name\":\"pwned\",\"updatedBy\":\"<self>\"}",
+    "evidence": [
+     {
+      "file": "packages/server/src/enterprise/controllers/workspace.controller.ts",
+      "quote": "",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 10
+   },
+   {
+    "id": "F011",
+    "route_ids": [
+     "DELETE /workspace/:id"
+    ],
+    "title": "DELETE /workspace/:id: A user holding workspace:delete can delete any workspace by id; the route checks only the\u2026",
+    "cwe": "CWE-639",
+    "claim": "A user holding workspace:delete can delete any workspace by id; the route checks only the permission and the controller deletes req.params.id without verifying it belongs to the caller's organization.",
+    "request_shape": "DELETE /workspace/<victim-workspace-id>",
+    "evidence": [
+     {
+      "file": "packages/server/src/enterprise/controllers/workspace.controller.ts",
+      "quote": "",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 11
+   },
+   {
+    "id": "F012",
+    "route_ids": [
+     "GET /workspace"
+    ],
+    "title": "GET /workspace: A user holding workspace:view in any workspace can read another organization's workspaces\u2026",
+    "cwe": "CWE-639",
+    "claim": "A user holding workspace:view in any workspace can read another organization's workspaces by passing that organization id, or an arbitrary workspace by id, because the controller uses query.organizationId/query.id directly.",
+    "request_shape": "GET /workspace?organizationId=<victim-org> or GET /workspace?id=<victim-workspace>",
+    "evidence": [
+     {
+      "file": "packages/server/src/enterprise/controllers/workspace.controller.ts",
+      "quote": "",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 12
+   },
+   {
+    "id": "F013",
+    "route_ids": [
+     "GET /workspace/shared/:id"
+    ],
+    "title": "GET /workspace/shared/:id: A user holding workspace:create can enumerate which workspaces an arbitrary item is share\u2026",
+    "cwe": "CWE-639",
+    "claim": "A user holding workspace:create can enumerate which workspaces an arbitrary item is shared with by item id; the controller never verifies the caller owns or can access that item.",
+    "request_shape": "GET /workspace/shared/<victim-item-id>",
+    "evidence": [
+     {
+      "file": "packages/server/src/enterprise/controllers/workspace.controller.ts",
+      "quote": "",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 13
+   },
+   {
+    "id": "F014",
+    "route_ids": [
+     "POST /workspace/shared/:id"
+    ],
+    "title": "POST /workspace/shared/:id: A user holding workspace:create can change sharing for an arbitrary item by id because se\u2026",
+    "cwe": "CWE-639",
+    "claim": "A user holding workspace:create can change sharing for an arbitrary item by id because setSharedWorkspacesForItem forwards req.params.id and req.body.workspaceIds without checking item ownership.",
+    "request_shape": "POST /workspace/shared/<victim-item-id> {\"itemType\":\"<type>\",\"workspaceIds\":[\"<attacker-workspace>\"]}",
+    "evidence": [
+     {
+      "file": "packages/server/src/enterprise/controllers/workspace.controller.ts",
+      "quote": "",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 14
+   },
+   {
+    "id": "F015",
+    "route_ids": [
+     "POST /account/invite"
+    ],
+    "title": "POST /account/invite: A user holding workspace:add-user or users:manage in one workspace can invite a user into\u2026",
+    "cwe": "CWE-639",
+    "claim": "A user holding workspace:add-user or users:manage in one workspace can invite a user into another workspace by supplying data.workspace.id; saveInviteAccount loads that workspace from the body but never checks it against currentUser.activeWorkspaceId.",
+    "request_shape": "POST /account/invite {\"workspace\":{\"id\":\"<victim-workspace>\"},\"role\":{\"id\":\"<victim-role>\"},\"user\":{\"email\":\"attacker@example.com\"}}",
+    "evidence": [
+     {
+      "file": "packages/server/src/enterprise/services/account.service.ts",
+      "quote": "",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 15
+   },
+   {
+    "id": "F016",
+    "route_ids": [
+     "PUT /user"
+    ],
+    "title": "PUT /user: Any authenticated caller can update arbitrary user records because the PUT /user route ha\u2026",
+    "cwe": "CWE-862",
+    "claim": "Any authenticated caller can update arbitrary user records because the PUT /user route has no checkPermission middleware; the controller is invoked directly with the request body.",
+    "request_shape": "PUT /user {\"id\":\"<victim-user>\",\"email\":\"attacker@example.com\"}",
+    "evidence": [
+     {
+      "file": "packages/server/src/enterprise/routes/user.route.ts",
+      "quote": "",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 16
+   },
+   {
+    "id": "F017",
+    "route_ids": [
+     "POST /organizationuser"
+    ],
+    "title": "POST /organizationuser: A user holding users:manage in their own organization can create an organization-user in \u2026",
+    "cwe": "CWE-639",
+    "claim": "A user holding users:manage in their own organization can create an organization-user in another organization because the controller uses req.body.organizationId and req.body.userId without an active-organization binding.",
+    "request_shape": "POST /organizationuser {\"organizationId\":\"<victim-org>\",\"userId\":\"<victim-user>\",\"roleId\":\"<victim-role>\",\"createdBy\":\"<self>\"}",
+    "evidence": [
+     {
+      "file": "packages/server/src/enterprise/controllers/organization-user.controller.ts",
+      "quote": "",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 17
+   },
+   {
+    "id": "F018",
+    "route_ids": [
+     "POST /workspaceuser"
+    ],
+    "title": "POST /workspaceuser: A user holding workspace:add-user in one workspace can add a user to another workspace be\u2026",
+    "cwe": "CWE-639",
+    "claim": "A user holding workspace:add-user in one workspace can add a user to another workspace because the controller passes req.body.workspaceId to createWorkspaceUser without checking the caller's workspace.",
+    "request_shape": "POST /workspaceuser {\"workspaceId\":\"<victim-workspace>\",\"userId\":\"<victim-user>\",\"roleId\":\"<victim-role>\",\"createdBy\":\"<self>\"}",
+    "evidence": [
+     {
+      "file": "packages/server/src/enterprise/controllers/workspace-user.controller.ts",
+      "quote": "",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 18
+   },
+   {
+    "id": "F019",
+    "route_ids": [
+     "POST /role"
+    ],
+    "title": "POST /role: A user holding roles:manage in their own organization can create a role inside another or\u2026",
+    "cwe": "CWE-639",
+    "claim": "A user holding roles:manage in their own organization can create a role inside another organization because the controller passes req.body and RoleService.createRole trusts body.organizationId and body.createdBy.",
+    "request_shape": "POST /role {\"name\":\"pwned\",\"permissions\":\"[]\",\"organizationId\":\"<victim-org>\",\"createdBy\":\"<self>\"}",
+    "evidence": [
+     {
+      "file": "packages/server/src/enterprise/controllers/role.controller.ts",
+      "quote": "",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 19
+   },
+   {
+    "id": "F020",
+    "route_ids": [
+     "POST /workspace"
+    ],
+    "title": "POST /workspace: A user holding workspace:create can create a workspace inside another organization by sup\u2026",
+    "cwe": "CWE-639",
+    "claim": "A user holding workspace:create can create a workspace inside another organization by supplying that organization id and a createdBy user id from the target organization; the service checks those body values but not the caller's membership.",
+    "request_shape": "POST /workspace {\"organizationId\":\"<victim-org>\",\"createdBy\":\"<victim-user>\",\"name\":\"attacker-workspace\"}",
+    "evidence": [
+     {
+      "file": "packages/server/src/enterprise/services/workspace-user.service.ts",
+      "quote": "",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 20
+   },
+   {
+    "id": "F021",
+    "route_ids": [
+     "PUT /organization"
+    ],
+    "title": "PUT /organization: Any authenticated caller can update organization settings because the PUT /organization r\u2026",
+    "cwe": "CWE-862",
+    "claim": "Any authenticated caller can update organization settings because the PUT /organization route has no checkPermission middleware; the handler is invoked directly.",
+    "request_shape": "PUT /organization {\"id\":\"<victim-org>\",\"name\":\"pwned\"}",
+    "evidence": [
+     {
+      "file": "packages/server/src/enterprise/routes/organization.route.ts",
+      "quote": "",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 21
+   },
+   {
+    "id": "F022",
+    "route_ids": [
+     "POST /organization/update-subscription-plan"
+    ],
+    "title": "POST /organization/update-subscription-plan: Any authenticated caller can trigger a subscription-plan change because the route has no \u2026",
+    "cwe": "CWE-862",
+    "claim": "Any authenticated caller can trigger a subscription-plan change because the route has no checkPermission middleware and forwards directly to the organization controller.",
+    "request_shape": "POST /organization/update-subscription-plan {\"subscriptionId\":\"<victim-subscription>\",\"newPlanId\":\"<plan>\",\"prorationDate\":123}",
+    "evidence": [
+     {
+      "file": "packages/server/src/enterprise/routes/organization.route.ts",
+      "quote": "",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 22
+   },
+   {
+    "id": "F023",
+    "route_ids": [
+     "POST /organization/update-additional-seats"
+    ],
+    "title": "POST /organization/update-additional-seats: Any authenticated caller can trigger an additional-seats billing change because the route\u2026",
+    "cwe": "CWE-862",
+    "claim": "Any authenticated caller can trigger an additional-seats billing change because the route has no checkPermission middleware and forwards directly to the organization controller.",
+    "request_shape": "POST /organization/update-additional-seats {\"subscriptionId\":\"<victim-subscription>\",\"quantity\":999,\"prorationDate\":123}",
+    "evidence": [
+     {
+      "file": "packages/server/src/enterprise/routes/organization.route.ts",
+      "quote": "",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 23
+   }
+  ],
+  "ledger": {
+   "total": 0,
+   "cleared": 0,
+   "flagged": 0,
+   "unsure": 0,
+   "missing": 0
+  },
+  "calls": [
+   {
+    "label": "single",
+    "model": "subq-savant-latest",
+    "response_id": "resp_01a2861cb08371a082168ee767561f1b",
+    "input_tokens": 125209,
+    "cached_tokens": 0,
+    "output_tokens": 17091,
+    "reasoning_tokens": 14427,
+    "latency_s": 199.5470000000205,
+    "cost_usd": 0.021066400000000002,
+    "ok": true,
+    "error": null
+   }
+  ],
+  "cost_usd": 0.021066,
+  "wall_s": 224.31,
+  "status": "ok",
+  "error": null
+ }
+}

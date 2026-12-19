@@ -1,0 +1,247 @@
+{
+ "case": {
+  "id": "studiocms-9v82-xrm4-mp52",
+  "repo": "https://github.com/withstudiocms/studiocms",
+  "language": "typescript",
+  "framework": "astro",
+  "vulnerable_commit": "66b634c0b0ecbf501c948cc6b7aa1f584ea2561d",
+  "fixed_commit": "66b30b73e32af52ba4d72fbc994a073ae3397749",
+  "advisory_url": "https://github.com/withstudiocms/studiocms/security/advisories/GHSA-9v82-xrm4-mp52",
+  "fix_url": "https://github.com/withstudiocms/studiocms/commit/66b30b73e32af52ba4d72fbc994a073ae3397749",
+  "affected_routes": [
+   "POST /studiocms_api/dashboard/update-user-notifications"
+  ],
+  "root_files": [
+   "packages/studiocms/frontend/pages/studiocms_api/_handlers/dashboard/users.ts"
+  ],
+  "expected_cwes": [
+   "CWE-639"
+  ]
+ },
+ "kind": "fixed",
+ "run": {
+  "run_id": "studiocms-9v82-xrm4-mp52-fixed",
+  "arm": "full-single",
+  "repo": "https://github.com/withstudiocms/studiocms",
+  "commit": "66b30b73e32af52ba4d72fbc994a073ae3397749",
+  "pack": {
+   "repo": "https://github.com/withstudiocms/studiocms",
+   "commit": "66b30b73e32af52ba4d72fbc994a073ae3397749",
+   "tier": 1,
+   "files": 702,
+   "total_tokens": 771535,
+   "dropped": {
+    "symlink": 2,
+    "ext": 533,
+    "test": 167,
+    "vendored": 3,
+    "locale": 14,
+    "migration": 3,
+    "too_large": 1
+   },
+   "over_budget": false,
+   "unmatched_files": [],
+   "unmatched_done": false,
+   "reverified": true
+  },
+  "auth_model": null,
+  "routes": [],
+  "verdicts": [],
+  "findings": [
+   {
+    "id": "F001",
+    "route_ids": [
+     "GET /studiocms_api/dashboard/search-list"
+    ],
+    "title": "GET /studiocms_api/dashboard/search-list: The searchList handler never reads CurrentUser or any permission level; it only checks wh\u2026",
+    "cwe": "CWE-862",
+    "claim": "The searchList handler never reads CurrentUser or any permission level; it only checks whether the Dashboard API is enabled. The endpoint is protected by AstroLocalsMiddleware, which merely copies locals.StudioCMS.security.userSessionData into context and does not reject a caller without a session, so an anonymous visitor reaches the handler. It returns every folder name and every page from sdk.GET.pages(true) - drafts included - with id, title, slug and draft status, leaking the full content inventory and unpublished drafts to the lowest-privileged principal.",
+    "request_shape": "GET /studiocms_api/dashboard/search-list (no body, no parameters)",
+    "evidence": [
+     {
+      "file": "packages/studiocms/frontend/pages/studiocms_api/_handlers/dashboard/search.ts",
+      "quote": "handlers.handle('searchList', () =>\n...\nsdk.GET.pages(true).pipe(",
+      "line_start": 32,
+      "line_end": 41,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 1
+   },
+   {
+    "id": "F002",
+    "route_ids": [
+     "POST /studiocms_api/integrations/storage/manager"
+    ],
+    "title": "POST /studiocms_api/integrations/storage/manager: The storage manager only calls isAuthorized for the actions hard-coded in authRequiredAct\u2026",
+    "cwe": "CWE-862",
+    "claim": "The storage manager only calls isAuthorized for the actions hard-coded in authRequiredActions (upload, delete, rename, cleanup, mappings, test, list). The `download` action - which returns a presigned GetObject URL for any client-supplied key - is not in that list, nor are `publicUrl`/`resolveUrl`. Since the endpoint's AstroLocalsMiddleware only provides locals and never rejects a missing session, and no role check runs for these actions, anyone who can reach the endpoint can obtain a URL to read an arbitrary stored object (or register a public mapping for it) without the editor permission the other actions enforce.",
+    "request_shape": "POST /studiocms_api/integrations/storage/manager with JSON `{ action: 'download', key: '<object key>' }` (also `{ action: 'publicUrl', key: '<key>' }` and `{ action: 'resolveUrl', identifier: 'storage-file://<key>' }`)",
+    "evidence": [
+     {
+      "file": "packages/@studiocms/s3-storage/src/s3-storage-manager.ts",
+      "quote": "if (authRequiredActions.includes(jsonBody.action) && !(await isAuthorized(type))) {\n...\ncase 'download': {\n...\nconst url = await getSignedUrl(s3Client, command, { expiresIn: 3600 });",
+      "line_start": 200,
+      "line_end": 321,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 2
+   },
+   {
+    "id": "F003",
+    "route_ids": [
+     "POST /studiocms_api/dashboard/profile"
+    ],
+    "title": "POST /studiocms_api/dashboard/profile: The 'basic' mode requires only isVisitor (any logged-in account) and then writes the enti\u2026",
+    "cwe": "CWE-863",
+    "claim": "The 'basic' mode requires only isVisitor (any logged-in account) and then writes the entire client-supplied `StudioCMSUsersTable.Update.omit('id')` payload into the caller's row. That payload includes fields the user should not control through this endpoint - emailVerified, password hash, notifications - so an unverified visitor can send `emailVerified: 1` and satisfy the email-verification gate used at login and by the admin/editor verification checks, or replace their password hash without the current-password check that the 'password' mode performs.",
+    "request_shape": "POST /studiocms_api/dashboard/profile with JSON `{ mode: 'basic', data: { name: 'x', username: 'x', email: 'x@example.com', emailVerified: 1 } }`",
+    "evidence": [
+     {
+      "file": "packages/studiocms/frontend/pages/studiocms_api/_handlers/dashboard/profile.ts",
+      "quote": "userData: { ...data, id: userData.user!.id },",
+      "line_start": 109,
+      "line_end": 109,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 3
+   },
+   {
+    "id": "F004",
+    "route_ids": [
+     "POST /studiocms_api/integrations/db-studio/query"
+    ],
+    "title": "POST /studiocms_api/integrations/db-studio/query: In development builds (import.meta.env.DEV) the owner check is skipped entirely, leaving \u2026",
+    "cwe": "CWE-862",
+    "claim": "In development builds (import.meta.env.DEV) the owner check is skipped entirely, leaving only the demo-mode guard. Because AstroLocalsMiddleware does not reject unauthenticated callers (CurrentUser is satisfied with isLoggedIn:false / permissionLevel 'unknown'), any caller - anonymous included - can run arbitrary SQL (SELECT, UPDATE, DELETE, DDL) against the site database through the driver in dev mode. The owner restriction only applies in production.",
+    "request_shape": "POST /studiocms_api/integrations/db-studio/query with JSON `{ type: 'query', id: 1, statement: 'SELECT * FROM StudioCMSUsersTable' }` or `{ type: 'transaction', id: 1, statements: ['DROP TABLE ...'] }`",
+    "evidence": [
+     {
+      "file": "packages/studiocms/frontend/pages/studiocms_api/_handlers/integration/dbStudio.ts",
+      "quote": "if (!isDev && currentUser.permissionLevel !== 'owner') {",
+      "line_start": 52,
+      "line_end": 52,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 4
+   },
+   {
+    "id": "F005",
+    "route_ids": [
+     "POST /studiocms_api/dashboard/step-2"
+    ],
+    "title": "POST /studiocms_api/dashboard/step-2: The first-time-setup API that creates the initial account has no authentication and, unli\u2026",
+    "cwe": "CWE-862",
+    "claim": "The first-time-setup API that creates the initial account has no authentication and, unlike step-1 (which refuses when a site config already exists), performs no check that setup has not already been completed. While dbStartPage is enabled - the default until the operator disables it - anyone who can reach the server can POST a new account which is then granted the 'owner' rank, taking over or duplicating the installation's owner.",
+    "request_shape": "POST /studiocms_api/dashboard/step-2 with JSON `{ username: 'x', displayname: 'x', email: 'x@example.com', password: '...', confirmPassword: '...' }`",
+    "evidence": [
+     {
+      "file": "packages/studiocms/frontend/setup-pages/studiocms_api/dashboard/step-2.ts",
+      "quote": "const newUser = yield* userUtils.createLocalUser(displayname, username, email, password);\n...\nrank: 'owner',",
+      "line_start": 101,
+      "line_end": 105,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 5
+   },
+   {
+    "id": "F006",
+    "route_ids": [
+     "GET /studiocms_api/dashboard/taxonomy-search"
+    ],
+    "title": "GET /studiocms_api/dashboard/taxonomy-search: The taxonomySearch handler ignores CurrentUser and permission level, unlike the taxonomy \u2026",
+    "cwe": "CWE-862",
+    "claim": "The taxonomySearch handler ignores CurrentUser and permission level, unlike the taxonomy and taxonomyDelete handlers in the same file which require editor/admin. Any caller - including an anonymous visitor, since AstroLocalsMiddleware does not reject a missing session - can dump all categories and tags (name, slug, description, meta, parent hierarchy) that the dashboard reserves for editors.",
+    "request_shape": "GET /studiocms_api/dashboard/taxonomy-search",
+    "evidence": [
+     {
+      "file": "packages/studiocms/frontend/pages/studiocms_api/_handlers/dashboard/taxonomy.ts",
+      "quote": ".handle('taxonomySearch', () =>\n...\nsdk.GET.categories.getAll().pipe(Effect.map(categoriesToTaxonomyNodes)),",
+      "line_start": 271,
+      "line_end": 277,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 6
+   },
+   {
+    "id": "F007",
+    "route_ids": [
+     "POST /studiocms_api/rest/v1/users"
+    ],
+    "title": "POST /studiocms_api/rest/v1/users: The only rank guard on user creation is against creating an owner; there is no comparison\u2026",
+    "cwe": "CWE-863",
+    "claim": "The only rank guard on user creation is against creating an owner; there is no comparison of the requested rank with the caller's own rank. An admin can therefore create a new user with rank 'admin' - equal to their own - whereas the dashboard equivalent rejects `targetPerm >= callerPerm`. The created peer admin is an entitlement the caller did not have, and the new account can then act with full admin rights.",
+    "request_shape": "POST /studiocms_api/rest/v1/users with `Authorization: Bearer <admin token>` and JSON `{ username: 'x', password: '...', email: 'x@example.com', displayname: 'x', rank: 'admin' }`",
+    "evidence": [
+     {
+      "file": "packages/studiocms/frontend/pages/studiocms_api/_handlers/rest-api/v1/secure.ts",
+      "quote": "if (newUserRank === 'owner' && rank !== 'owner') {",
+      "line_start": 1365,
+      "line_end": 1365,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 7
+   }
+  ],
+  "ledger": {
+   "total": 0,
+   "cleared": 0,
+   "flagged": 0,
+   "unsure": 0,
+   "missing": 0
+  },
+  "calls": [
+   {
+    "label": "single",
+    "model": "subq-savant-latest",
+    "response_id": "resp_01a2864903bc7b1dafbc11b6bdcebdaf",
+    "input_tokens": 801692,
+    "cached_tokens": 0,
+    "output_tokens": 32602,
+    "reasoning_tokens": 30356,
+    "latency_s": 324.5,
+    "cost_usd": 0.0964702,
+    "ok": true,
+    "error": null
+   }
+  ],
+  "cost_usd": 0.09647,
+  "wall_s": 324.62,
+  "status": "ok",
+  "error": null
+ }
+}

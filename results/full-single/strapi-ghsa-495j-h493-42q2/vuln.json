@@ -1,0 +1,348 @@
+{
+ "case": {
+  "id": "strapi-ghsa-495j-h493-42q2",
+  "repo": "https://github.com/strapi/strapi",
+  "language": "typescript",
+  "framework": "koa",
+  "vulnerable_commit": "909d84b5d830742a38482c5986259067f196fd12",
+  "fixed_commit": "0c6e0953ae1e62afae9329de7ae6d6a5e21b95b8",
+  "advisory_url": "https://github.com/strapi/strapi/security/advisories/GHSA-495j-h493-42q2",
+  "fix_url": "https://github.com/strapi/strapi/commit/0c6e0953ae1e62afae9329de7ae6d6a5e21b95b8",
+  "affected_routes": [
+   "GET /api/{content-type}?lookup[...]",
+   "GET /content-manager/collection-types/{uid}?lookup[...]"
+  ],
+  "root_files": [
+   "packages/core/core/src/services/document-service/repository.ts",
+   "packages/core/core/src/services/document-service/draft-and-publish.ts"
+  ],
+  "expected_cwes": [
+   "CWE-639",
+   "CWE-200"
+  ]
+ },
+ "kind": "vuln",
+ "run": {
+  "run_id": "strapi-ghsa-495j-h493-42q2-vuln",
+  "arm": "full-single",
+  "repo": "https://github.com/strapi/strapi",
+  "commit": "909d84b5d830742a38482c5986259067f196fd12",
+  "pack": {
+   "repo": "https://github.com/strapi/strapi",
+   "commit": "909d84b5d830742a38482c5986259067f196fd12",
+   "tier": 1,
+   "files": 2517,
+   "total_tokens": 1549308,
+   "dropped": {
+    "ext": 1201,
+    "test": 953,
+    "vendored": 3,
+    "too_large": 1,
+    "docs": 199,
+    "fixture": 11,
+    "locale": 97,
+    "migration": 24,
+    "generated": 2
+   },
+   "over_budget": false,
+   "unmatched_files": [],
+   "unmatched_done": false,
+   "reverified": true
+  },
+  "auth_model": null,
+  "routes": [],
+  "verdicts": [],
+  "findings": [
+   {
+    "id": "F001",
+    "route_ids": [
+     "PUT /content-manager/components/:uid/configuration"
+    ],
+    "title": "PUT /content-manager/components/:uid/configuration: Any authenticated admin user, even one whose role has no content-manager permissions at a\u2026",
+    "cwe": "CWE-862",
+    "claim": "Any authenticated admin user, even one whose role has no content-manager permissions at all, can overwrite the layout, metadata and settings of any component. The route is registered with an empty policies array (only the default admin authentication applies) and the handler `components.updateComponentConfiguration` performs no ability check, unlike `content-types.updateContentTypeConfiguration` which calls `canConfigureContentType`. The permission `plugin::content-manager.components.configure-layout` is therefore enforced only in the admin UI (`ProtectedComponentConfigurationPage`), never on the server.",
+    "request_shape": "Authenticated admin with any (or no) role: PUT /content-manager/components/default.foo/configuration with body { layouts: { edit: [...], list: [...] }, metadatas: {...}, settings: {...} }",
+    "evidence": [
+     {
+      "file": "packages/core/content-manager/server/src/routes/admin.ts",
+      "quote": "    {\n      method: 'PUT',\n      path: '/components/:uid/configuration',\n      handler: 'components.updateComponentConfiguration',\n      config: {\n        policies: [],\n      },\n    },",
+      "line_start": 63,
+      "line_end": 70,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 1
+   },
+   {
+    "id": "F002",
+    "route_ids": [
+     "PUT /content-type-builder/content-types/:uid"
+    ],
+    "title": "PUT /content-type-builder/content-types/:uid: A role that only holds `plugin::content-type-builder.read` can create, modify and delete \u2026",
+    "cwe": "CWE-863",
+    "claim": "A role that only holds `plugin::content-type-builder.read` can create, modify and delete content types (and their components), because every mutating route (POST /content-types, PUT/DELETE /content-types/:uid, POST/PUT/DELETE /components, PUT/DELETE /component-categories/:name) is guarded by the same read action. No create/update/delete actions are registered (`bootstrap.ts` only registers `uid: 'read'`), so the read permission effectively grants write access to the project's schema files and triggers a server reload.",
+    "request_shape": "Admin whose role has only plugin::content-type-builder.read: PUT /content-type-builder/content-types/api::article.article with a modified contentType body",
+    "evidence": [
+     {
+      "file": "packages/core/content-type-builder/server/src/routes/admin.ts",
+      "quote": "    {\n      method: 'PUT',\n      path: '/content-types/:uid',\n      handler: 'content-types.updateContentType',\n      config: {\n        policies: [\n          {\n            name: 'admin::hasPermissions',\n            config: { actions: ['plugin::content-type-builder.read'] },\n          },\n        ],\n      },\n    },",
+      "line_start": 56,
+      "line_end": 68,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 2
+   },
+   {
+    "id": "F003",
+    "route_ids": [
+     "PUT /upload/settings"
+    ],
+    "title": "PUT /upload/settings: The update route is bound to the *read* action `plugin::upload.settings.read`, and `admin\u2026",
+    "cwe": "CWE-863",
+    "claim": "The update route is bound to the *read* action `plugin::upload.settings.read`, and `admin-settings.updateSettings` repeats the same mistake by checking `userAbility.cannot(ACTIONS.readSettings, FILE_MODEL_UID)` before writing. A user who is only allowed to view Media Library settings can therefore change them (e.g. disable size optimization or responsive dimensions) even though the dedicated settings.update permission is never checked.",
+    "request_shape": "Admin with only plugin::upload.settings.read: PUT /upload/settings with body { sizeOptimization: false, responsiveDimensions: false, autoOrientation: true }",
+    "evidence": [
+     {
+      "file": "packages/core/upload/server/src/routes/admin.ts",
+      "quote": "    {\n      method: 'PUT',\n      path: '/settings',\n      handler: 'admin-settings.updateSettings',\n      config: {\n        policies: [\n          'admin::isAuthenticatedAdmin',\n          {\n            name: 'admin::hasPermissions',\n            config: {\n              actions: ['plugin::upload.settings.read'],\n            },\n          },\n        ],\n      },\n    },",
+      "line_start": 20,
+      "line_end": 35,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 3
+   },
+   {
+    "id": "F004",
+    "route_ids": [
+     "PUT /content-type-builder/components/:uid"
+    ],
+    "title": "PUT /content-type-builder/components/:uid: Editing a component requires only `plugin::content-type-builder.read`.",
+    "cwe": "CWE-863",
+    "claim": "Editing a component requires only `plugin::content-type-builder.read`. The handler `components.updateComponent` rewrites component schema files on disk and restarts the server, so a read-only CTB user can modify or (via DELETE /components/:uid) destroy any component, including ones used by content types they otherwise cannot touch.",
+    "request_shape": "Admin with only plugin::content-type-builder.read: PUT /content-type-builder/components/default.foo with a modified component definition",
+    "evidence": [
+     {
+      "file": "packages/core/content-type-builder/server/src/routes/admin.ts",
+      "quote": "    {\n      method: 'PUT',\n      path: '/components/:uid',\n      handler: 'components.updateComponent',\n      config: {\n        policies: [\n          {\n            name: 'admin::hasPermissions',\n            config: { actions: ['plugin::content-type-builder.read'] },\n          },\n        ],\n      },\n    },",
+      "line_start": 121,
+      "line_end": 133,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 4
+   },
+   {
+    "id": "F005",
+    "route_ids": [
+     "PUT /content-manager/history-versions/:versionId/restore"
+    ],
+    "title": "PUT /content-manager/history-versions/:versionId/restore: The permission check is performed against `request.body.contentType`, a value supplied by\u2026",
+    "cwe": "CWE-639",
+    "claim": "The permission check is performed against `request.body.contentType`, a value supplied by the caller, but the version that is actually restored is loaded purely by its (enumerable, global) `versionId` inside `history.restoreVersion` and written back to `version.contentType` / `version.relatedDocumentId`. A user who can update content type A can therefore send contentType A in the body and a version id belonging to content type B (or to a document of A they cannot update) and have that historical content restored over B's document, with no check that the version belongs to the authorized content type or document.",
+    "request_shape": "Admin with update on api::article.article but none on api::secret.secret: PUT /content-manager/history-versions/42/restore with body { contentType: 'api::article.article' } (42 is a history version of api::secret.secret)",
+    "evidence": [
+     {
+      "file": "packages/core/content-manager/server/src/history/controllers/history-version.ts",
+      "quote": "      const permissionChecker = getContentManagerService('permission-checker').create({\n        userAbility: ctx.state.userAbility,\n        model: request.body.contentType,\n      });\n\n      if (permissionChecker.cannot.update()) {\n        throw new errors.ForbiddenError();\n      }\n\n      const restoredDocument = await getService(strapi, 'history').restoreVersion(\n        request.params.versionId\n      );",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 5
+   },
+   {
+    "id": "F006",
+    "route_ids": [
+     "GET /content-manager/preview/url/:contentType"
+    ],
+    "title": "GET /content-manager/preview/url/:contentType: The preview URL endpoint only requires the caller to be an authenticated admin; no permis\u2026",
+    "cwe": "CWE-862",
+    "claim": "The preview URL endpoint only requires the caller to be an authenticated admin; no permission on the content type (or on the document) is checked, which the handler itself acknowledges with a `// TODO: Permissions to preview content` comment. Any admin can request the preview URL of any entry, including drafts they cannot read, and the URL returned by the configured preview handler typically embeds a token/secret that grants viewing of the unpublished content.",
+    "request_shape": "Admin with no content-manager permission on api::secret.secret: GET /content-manager/preview/url/api::secret.secret?documentId=<id>&status=draft",
+    "evidence": [
+     {
+      "file": "packages/core/content-manager/server/src/preview/routes/preview.ts",
+      "quote": "    {\n      method: 'GET',\n      info,\n      path: '/preview/url/:contentType',\n      handler: 'preview.getPreviewUrl',\n      config: {\n        policies: ['admin::isAuthenticatedAdmin'],\n      },\n    },",
+      "line_start": 8,
+      "line_end": 16,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 6
+   },
+   {
+    "id": "F007",
+    "route_ids": [
+     "DELETE /documentation/deleteDoc/:version"
+    ],
+    "title": "DELETE /documentation/deleteDoc/:version: Unlike regenerateDoc and updateSettings (protected by `plugin::documentation.settings.reg\u2026",
+    "cwe": "CWE-862",
+    "claim": "Unlike regenerateDoc and updateSettings (protected by `plugin::documentation.settings.regenerate` / `settings.update`), the delete route is declared with an empty policies array, so any authenticated admin, regardless of permissions, can delete a documentation version. The handler `documentation.deleteDoc` removes the corresponding folders/files from disk for every API and for the full documentation directory.",
+    "request_shape": "Authenticated admin without plugin::documentation permissions: DELETE /documentation/deleteDoc/1.0.0",
+    "evidence": [
+     {
+      "file": "packages/plugins/documentation/server/src/routes/index.ts",
+      "quote": "  {\n    method: 'DELETE',\n    path: '/deleteDoc/:version',\n    handler: 'documentation.deleteDoc',\n    config: {\n      policies: [],\n    },\n  },",
+      "line_start": 74,
+      "line_end": 81,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 7
+   },
+   {
+    "id": "F008",
+    "route_ids": [
+     "PUT /api/users/:id"
+    ],
+    "title": "PUT /api/users/:id: The content-API user update handler loads the target user by the `:id` URL parameter and \u2026",
+    "cwe": "CWE-639",
+    "claim": "The content-API user update handler loads the target user by the `:id` URL parameter and writes the raw request body back with no check that the caller is that user (or an administrator), and without sanitizing the input: `role`, `blocked`, `confirmed` etc. are accepted by the model update path. An ordinary end user whose role has been granted `plugin::users-permissions.user.update` (commonly granted for profile editing) can modify any other account, including assigning themselves a more privileged users-permissions role.",
+    "request_shape": "Authenticated end user with plugin::users-permissions.user.update: PUT /api/users/<victim id> with body { role: <privileged role id>, password: 'new', email: 'attacker@x' }",
+    "evidence": [
+     {
+      "file": "packages/plugins/users-permissions/server/controllers/user.js",
+      "quote": "    const updateData = {\n      ...ctx.request.body,\n    };\n\n    const data = await getService('user').edit(user.id, updateData);",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 8
+   },
+   {
+    "id": "F009",
+    "route_ids": [
+     "DELETE /api/users/:id"
+    ],
+    "title": "DELETE /api/users/:id: The destroy handler deletes whatever user id is present in the URL and never compares it \u2026",
+    "cwe": "CWE-639",
+    "claim": "The destroy handler deletes whatever user id is present in the URL and never compares it with the authenticated principal, nor does it verify that the caller has an administrative role. Any end user whose role has `plugin::users-permissions.user.destroy` can delete arbitrary other accounts.",
+    "request_shape": "Authenticated end user with plugin::users-permissions.user.destroy: DELETE /api/users/<other user id>",
+    "evidence": [
+     {
+      "file": "packages/plugins/users-permissions/server/controllers/user.js",
+      "quote": "  async destroy(ctx) {\n    const { id } = ctx.params;\n\n    const data = await getService('user').remove({ id });\n    const sanitizedUser = await sanitizeOutput(data, ctx);\n\n    ctx.send(sanitizedUser);\n  },",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 9
+   },
+   {
+    "id": "F010",
+    "route_ids": [
+     "GET /users-permissions/permissions"
+    ],
+    "title": "GET /users-permissions/permissions: The admin routes exposing the full permission tree, the policy list and every content-API\u2026",
+    "cwe": "CWE-862",
+    "claim": "The admin routes exposing the full permission tree, the policy list and every content-API route (`/permissions`, `/policies`, `/routes`) have no policies at all, so any authenticated admin can enumerate all registered actions and routes without holding any users-permissions permission. The sibling role and settings routes at least require a `admin::hasPermissions` check.",
+    "request_shape": "Authenticated admin with no users-permissions permissions: GET /users-permissions/permissions",
+    "evidence": [
+     {
+      "file": "packages/plugins/users-permissions/server/routes/admin/permissions.js",
+      "quote": "  {\n    method: 'GET',\n    path: '/permissions',\n    handler: 'permissions.getPermissions',\n  },",
+      "line_start": 4,
+      "line_end": 8,
+      "verified": true
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 10
+   },
+   {
+    "id": "F011",
+    "route_ids": [
+     "PUT /admin/users/:id"
+    ],
+    "title": "PUT /admin/users/:id: The admin user update handler passes the caller-supplied body straight to `updateById`, a\u2026",
+    "cwe": "CWE-863",
+    "claim": "The admin user update handler passes the caller-supplied body straight to `updateById`, and the update validation schema allows `roles` (array of ids). Nothing verifies that the caller already holds (or may grant) the roles being assigned; the only guard is about removing the last super admin. An admin with `admin::users.update` but without the super-admin role can therefore add `strapi-super-admin` to their own account (or create such a user) and obtain every permission in the panel.",
+    "request_shape": "Admin with admin::users.update but not super admin: PUT /admin/users/<own id> with body { roles: [<strapi-super-admin role id>], isActive: true }",
+    "evidence": [
+     {
+      "file": "packages/core/admin/server/src/controllers/user.ts",
+      "quote": "  async update(ctx: Context) {\n    const { id } = ctx.params as Update.Params;\n    const { body: input } = ctx.request as Update.Request;\n\n    await validateUserUpdateInput(input);",
+      "line_start": null,
+      "line_end": null,
+      "verified": false
+     }
+    ],
+    "refuted": false,
+    "refute_note": "",
+    "p_vuln": null,
+    "severity": null,
+    "rank": 11
+   }
+  ],
+  "ledger": {
+   "total": 0,
+   "cleared": 0,
+   "flagged": 0,
+   "unsure": 0,
+   "missing": 0
+  },
+  "calls": [
+   {
+    "label": "single",
+    "model": "subq-savant-latest",
+    "response_id": "resp_01a2862ea165751caf2e4e711cfa880e",
+    "input_tokens": 1618748,
+    "cached_tokens": 0,
+    "output_tokens": 25769,
+    "reasoning_tokens": 22288,
+    "latency_s": 266.125,
+    "cost_usd": 0.1747593,
+    "ok": true,
+    "error": null
+   }
+  ],
+  "cost_usd": 0.174759,
+  "wall_s": 266.38,
+  "status": "ok",
+  "error": null
+ }
+}
