@@ -1,8 +1,10 @@
 import RepoScene from "./RepoScene";
 import { Button } from "@/components/ui/Button";
 import s from "./Hero.module.css";
+import { readSummary } from "@/lib/summary";
 
 export function Hero() {
+  const found = readSummary()?.arms?.["full-fork"]?.recall ?? "N/30";
   return (
     <section className={s.hero}>
       <RepoScene slotId="hero-slot" className={s.scene} />
@@ -33,7 +35,7 @@ export function Hero() {
               <span className={s.dot} aria-hidden="true">
                 ·
               </span>
-              <span className={s.numHi}>N/30</span> found
+              <span className={s.numHi}>{found}</span> found
             </p>
           </div>
           <div id="hero-slot" className={s.slot} aria-hidden="true" />
